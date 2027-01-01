@@ -1525,6 +1525,7 @@ func numbers_shift(d: Vector2) -> void:
 		rover.position += d3
 	if play != null and play.world != null:
 		play.world.shift(d)
+		play.scan.shift(d)
 		if play.surface != null:
 			play.surface.snow.shift(d)
 		if play.mine != null:
@@ -2312,20 +2313,22 @@ func scan_beacon(pos: Vector3) -> Node3D:
 
 
 ## the scan ring from the beacon nearest pos (about 4 s, out to r metres)
-func scan_ping(pos: Vector3, r: float) -> void:
+func scan_ping(pos: Vector3, r: float, tint := Color(0.45, 0.95, 1.0)) -> void:
 	var best: Node3D = null
 	for c in get_children():
 		if c.name.begins_with("ScanBeacon") and c.has_method("ping") and (best == null or c.global_position.distance_to(pos) < best.global_position.distance_to(pos)):
 			best = c
 	if best == null:
 		best = scan_beacon(pos)
+	best._ring_mat.set_shader_parameter("tint", tint)
 	best.ping(r, 4.0)
 
 
 ## the ring of a scan with no beacon or rover under it: his own round his feet, or the ship's
-func scan_ring(at: Vector2, r: float, secs: float) -> void:
+func scan_ring(at: Vector2, r: float, secs: float, tint := Color(0.45, 0.95, 1.0)) -> void:
 	var n: MeshInstance3D = load("res://pixel/fx/scan_ring.gd").new()
 	n.reach = r
+	n.tint = tint
 	n.secs = secs
 	add_child(n)
 	n.global_position = Vector3(at.x, ground.height_at(at.x, at.y) + 0.25, at.y)
@@ -4752,7 +4755,7 @@ func _play_press(id: String, said := false) -> void:
 	if id == "job_kesh_talk" and play.get("story") != null and play.on("story"):
 		convo_say("talk:kesh")
 		return
-	if id == "scan" and hud != null and flight.phase == "ground":
+	if id == "scan" and hud != null and flight.phase == "ground" and play.scan.can(play.scan.way()) and play.scan.kind == "ore":
 		hud.light_up(play.world._here(), play.world.scan_reach())
 	if not said and not _person_of(id).is_empty() and id.split(":")[0] in ["talk", "ask", "job_pitch", "job_hand"]:
 		convo_say(id)
@@ -4865,7 +4868,7 @@ func _group_of(id: String) -> String:
 		return "Mode"
 	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "camp_go", "camp_cook", "camp_charge", "sleep", "fill", "forage", "scrap", "sample"]:
 		return "Body"
-	if head in ["scan_life", "scan_focus", "scan"]:
+	if head in ["scan_life", "scan_focus", "scan", "scan_dig"]:
 		return "Scan"
 	if head in ["crew", "crew_all", "crew_form", "crew_careful", "asks"]:
 		return "Crew"

@@ -26,6 +26,7 @@ func _process(_d) -> bool:
 	if f == 40:
 		main.play.people.said.connect(func(_nd, n, t): said.append([n, t]))
 		cr.press("crew_all:follow")
+		main.play.scan.choose("ore")                # what he sends her to look for
 	if f == 120:
 		var cp: Vector3 = main.captain.global_position
 		t2 = Vector2(cp.x, cp.z) + Vector2(18, 0)
@@ -52,7 +53,10 @@ func _process(_d) -> bool:
 			var w = main.play.world
 			ok(w.live_finds().size() > 0 or cr.last_scan_report.contains("Nothing"), "finds on the chart (%d)" % w.live_finds().size())
 			var r2: Dictionary = w.scan_from(Vector3(807, 0, 141))
-			ok(str(r2["lines"]).contains("water"), "by the creek the scan finds water (%s)" % str(r2["lines"]))
+			ok(r2["lines"].size() > 0, "by the creek the first scan is only rough (%s)" % str(r2["lines"]))
+			r2 = w.scan_from(Vector3(807, 0, 101))      # a second spot
+			r2 = w.scan_from(Vector3(767, 0, 141))
+			ok(str(main.play.scan.echoes.keys()).contains("water") and main.play.scan.echoes.values().any(func(e): return e["sharp"] and String(e["id"]).contains("water")), "by the creek the scan finds water (%s)" % str(r2["lines"]))
 			ok(w.live_finds().all(func(e): return int(e["until"]) - Time.get_ticks_msec() > 280000), "they stay about 5 minutes")
 			ok(b == null or not is_instance_valid(b) or b.is_queued_for_deletion(), "beacon packed up, nothing left in the world")
 			ok(said.any(func(e): return e[0] == "Kaia" and e[1] == "Beacon's packed."), "she says it's packed")

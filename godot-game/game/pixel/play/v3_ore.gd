@@ -11,7 +11,7 @@ extends Node
 ##     iron clamps, copper coils, salt batteries or coolant, crystal fuses, scrap patches or filters
 ## The same square of land always holds the same ore, wherever the planet's numbers stand (Planet.origin).
 ##
-## For the scans (V3World, "Choose what to scan for"):
+## For the scans (V3Scan, the Resources kind):
 ##   near(at, reach) -> [{id, at, ore, left, grade, big, known}]     everything still worth cutting, nearest first
 ##   reveal(id)                                                     it shows its real look from now on
 
@@ -261,29 +261,6 @@ func keep(d: Dictionary) -> void:
 	if int(d["left"]) <= 0:
 		t["gone"] = hours()
 	touched[d["id"]] = t
-
-
-## today's scans show ore too, each in its own reach. by: "" on foot or the beacon, "rover": only the big ones, but far.
-## Returns what to say of it. (The choice of what to scan for will take this hook's place.)
-func scanned(at: Vector2, reach: float, by := "") -> Array:
-	var said := {}
-	var first := {}
-	for e in near(at, reach):
-		if by == "rover" and not e["big"]:
-			continue
-		if _by_id[e["id"]].has("wreck"):
-			continue
-		reveal(e["id"])
-		said[e["ore"]] = int(said.get(e["ore"], 0)) + 1
-		if not first.has(e["ore"]):
-			first[e["ore"]] = e
-		if play.world != null:
-			play.world.finds.append({"pos": e["at"], "name": "%s, %s" % [NAMES[e["ore"]].to_lower(), GRADES[e["grade"]]], "icon": "box", "until": Time.get_ticks_msec() + int(V3World.FIND_S * 1000.0)})
-	var out := []
-	for o in first:
-		var v: Vector2 = first[o]["at"] - at
-		out.append("%s%s, %s %s" % ["big " if first[o]["big"] else "", NAMES[o].to_lower(), V3World.dist_word(v.length()), V3World.dir_word(v)])
-	return out
 
 
 # ------------------------------------------------------------------ the rocks in the land

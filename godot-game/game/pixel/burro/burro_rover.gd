@@ -86,6 +86,8 @@ var _mast := 0.0               # 0 stowed .. 1 up
 var _turret := 0.0
 var _ping_t := -1.0
 var _ping_r := V3World.ROVER_R      # how far the scan now running (or the last one) reaches: fixed when it starts
+var _ping_kind := ""              # what it looks for, and whether the mast was up, when it went out
+var _ping_mast := false
 var _ping: MeshInstance3D
 var _ping_mat: ShaderMaterial
 var _spray: MultiMeshInstance3D     # what the tyres throw up, by the ground (pixel/burro/rover_spray.gd)
@@ -1430,8 +1432,17 @@ func mast_raised() -> bool:
 func scan() -> void:
 	if _mast < 0.95 or _ping_t >= 0.0:
 		return
+	var w = _world()
+	if w != null:
+		var no: String = w.play.scan.spend("mast" if mast_raised() else "rover")
+		if no != "":
+			_say(no)
+			return
+		_ping_kind = w.play.scan.kind
+		_ping_mat.set_shader_parameter("tint", w.play.scan.info()["col"])
 	_ping_t = 0.0
 	_ping_r = ping_range()
+	_ping_mast = mast_raised()
 	_ping.visible = true
 	_say("Scanning…")
 
@@ -1460,34 +1471,20 @@ func _world():
 	return pl.get("world") if pl != null else null
 
 
-## what the ping found within its reach: the crew says it (clues in the live view; a rough mark on the map)
+## what came back: V3Scan keeps the echoes, the crew says the nearest
 func _report() -> void:
-	var p := Vector2(position.x, position.z)
-	var found := []
 	var w = _world()
-	if p.distance_to(ValleyMap.WRECK) < _ping_r:
-		found.append("metal, a lot of it, north-east")
-		if w != null:
-			w.rough_mark("wreck", ValleyMap.WRECK, "Metal?")
-	if p.distance_to(ValleyMap.CAVE) < _ping_r:
-		found.append("a hollow under the south cliffs")
-		if w != null:
-			w.rough_mark("cave", ValleyMap.CAVE, "Hollow?")
-	for id: String in main.scatter.caves:
-		if id != CaveSite.HOME and p.distance_to(WideMap.PLACES[id]["at"]) < _ping_r:
-			found.append("a hollow under the ground here")
-			if w != null:
-				w.rough_mark(id, WideMap.PLACES[id]["at"], "Hollow?")
-	if absf(position.z - ValleyMap.creek_z(position.x)) < minf(_ping_r, V3World.ROVER_R):
-		found.append("running water close by")
-	if w != null and w.play.on("ore"):
-		found.append_array(w.play.ore.scanned(p, _ping_r, "rover"))
-	if found.is_empty() and w != null and w.PLACES.keys().any(func(id): return not w.known.has(id) and (w.PLACES[id]["at"] as Vector2).distance_to(p) < _ping_r):
-		_say("Kaia: Ping's back. Something new on your map.")
-	elif found.is_empty():
+	if w == null:
+		return
+	var d: Dictionary = w.play.scan.ping("mast" if _ping_mast else "rover", Vector2(position.x, position.z), _ping_r, _ping_kind)
+	if d["kind"] == "weather":
+		_say("Kaia: " + String(d["text"]))
+	elif int(d["n"]) == 0:
 		_say("Kaia: Nothing but rock and dust out here.")
+	elif String(d["text"]).begins_with("Same"):
+		_say("Kaia: Same spot, same echo. Let's scan from somewhere else.")
 	else:
-		_say("Kaia: Ping shows " + ", ".join(found) + ".")
+		_say("Kaia: Ping shows " + "; ".join((d["lines"] as Array).slice(0, 3)) + ("." if int(d["n"]) <= 3 else ". %d more on your map." % (int(d["n"]) - 3)))
 
 
 # ------------------------------------------------------------------ taps on the land (Rook's destination)

@@ -329,6 +329,9 @@ func _gather_radar() -> void:
 				if w.PLACES[id]["at"] == e["pos"]:
 					ic = hud.device.PLACE_ICON.get(String(w.PLACES[id].get("kind", "")), "waypoint")
 		contacts.append({"name": "" if k == "crew" and mode == "ship" else e["name"], "icon": ic, "kind": k, "pos": e["pos"]})
+	for e in main.play.scan.charted():      # what the last scans found
+		if (e["pos"] as Vector2).distance_to(here) <= rng and not e.has("place"):
+			contacts.append({"name": "" if not e["sharp"] else e["name"], "icon": e["icon"] if e["sharp"] else "search", "kind": "echo", "pos": e["pos"], "col": ScanKinds.of(e["kind"])["col"]})
 	for ct in w.cities:
 		if (ct["at"] as Vector2).distance_to(here) <= rng:
 			contacts.append({"name": ct["name"], "icon": "city", "kind": "place", "pos": ct["at"]})
@@ -474,6 +477,8 @@ func _own() -> Array:
 
 
 func _col(e: Dictionary) -> Color:
+	if e.has("col"):
+		return e["col"]
 	return V3Style.DANGER_LINE if e["kind"] == "raider" else (V3Style.TEAL_LINE if e["kind"] in ["crew", "ship", "rover"] else V3Style.TEXT)
 
 

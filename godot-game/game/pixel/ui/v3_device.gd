@@ -272,6 +272,56 @@ func _tabs() -> Array:
 	return out
 
 
+func scan_rect() -> Rect2:
+	return V3Style.touch(_tabs()[-1][3])
+
+
+## the finger went on to something else (the choice of what to scan for)
+func drop_touch(t: Dictionary) -> void:
+	for i in hud._touch:
+		if is_same(hud._touch[i], t):
+			for d in [_tap_ok, _list_drag, _drag_key, _drag]:
+				d.erase(i)
+
+
+## what the last scans found: rough circles and sharp marks, each in its kind's colour; a tap on a sharp one reads it
+func _draw_echoes(c, mr: Rect2) -> void:
+	var gp = _play()
+	_echo_at.clear()
+	var shown: Array = []
+	for e in gp.scan.charted():
+		var left: float = V3Scan.KEEP_S - (gp.scan.clock - float(e["born"]))
+		var al := clampf(left / 30.0, 0.0, 1.0)
+		var col: Color = ScanKinds.of(e["kind"])["col"]
+		var p := _w2m(e["pos"])
+		if not e["sharp"]:
+			if e.has("place"):
+				continue                          # (its ring is one of the rough marks below)
+			var rr: float = float(e["r"]) * mr.size.x / span
+			if not mr.grow(rr).has_point(p):
+				continue
+			for q in range(0, 20, 2):
+				c.draw_arc(p, maxf(rr, V3Style.pt(6)), TAU * q / 20.0, TAU * (q + 1) / 20.0, 4, V3Style.a(col, 0.85 * al), maxf(1.0, V3Style.pt(1.4)), true)
+			if mr.has_point(p):
+				V3Style.caps(c, p + Vector2(-V3Style.pt(10), V3Style.pt(4)), "?", 10, V3Style.a(col, al), HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(20), 700)
+			continue
+		if not mr.has_point(p) or shown.any(func(q): return q.distance_to(p) < V3Style.pt(12)):
+			continue
+		shown.append(p)
+		_echo_at.append([e["key"], p])
+		c.draw_circle(p, V3Style.pt(9), V3Style.a(V3Style.SMOKE, 0.9 * al))
+		c.draw_arc(p, V3Style.pt(9), 0, TAU, 24, V3Style.a(col, al * (1.0 if int(e["read"]) == 0 else 0.5)), maxf(1.0, V3Style.pt(1.4)), true)
+		V3Style.icon(c, e["icon"], p, 10, V3Style.a(col, al))
+		if span / maxf(mr.size.x, 1.0) < 3.0:
+			var at := p + Vector2(V3Style.pt(13), V3Style.pt(3))
+			for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+				V3Style.caps(c, at + o, e["name"], 10, V3Style.a(V3Style.SMOKE, 0.9 * al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+			V3Style.caps(c, at, e["name"], 10, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+
+
+var _echo_at: Array = []              # [key, where on the map] of the sharp ones
+
+
 func _map_rect() -> Rect2:
 	return _body().grow_individual(0, -V3Style.pt(2), 0, -V3Style.pt(2))
 
@@ -410,17 +460,19 @@ func _find(pl: Dictionary) -> void:
 
 
 func scan() -> void:
-	if hud._t - _scan_t < 5.0:
-		return
-	_scan_t = hud._t
 	var p := _you()
-	_scan_at = p
 	var gp = _play()
 	if gp != null and gp.world != null:
-		_scan_r = gp.world.scan_reach()
 		if not signal_ok():
-			_scan_t = -10.0
-		if hud.has_method("light_up") and signal_ok():
+			hud.toast(V3Cave.NO_SIGNAL)
+			return
+		if not gp.scan.can(gp.scan.way()):
+			hud.toast("The scanner is still charging.")
+			return
+		_scan_t = hud._t
+		_scan_at = p
+		_scan_r = gp.world.scan_reach()
+		if gp.scan.kind == "ore":
 			hud.light_up(p, _scan_r)
 		var t: String = gp.press("scan")
 		if t != "":
@@ -428,6 +480,10 @@ func scan() -> void:
 		_seen_tex.update(gp.world.seen_image())
 		_seen_wide_tex.update(gp.world.seen_wide_image())
 		return
+	if hud._t - _scan_t < 5.0:
+		return
+	_scan_t = hud._t
+	_scan_at = p
 	var r := V3World.SCAN_R
 	_reveal(p, r)
 	var found := []
@@ -607,6 +663,11 @@ func _map_tap(p: Vector2) -> void:
 		if (t[1] as Rect2).grow(V3Style.pt(4)).has_point(p):
 			_guide_to(t[0]["id"], t[0]["name"])
 			return
+	for e in _echo_at:
+		if (e[1] as Vector2).distance_to(p) < V3Style.pt(18):
+			close()
+			hud.scans.tap_echo(e[0])
+			return
 	# a known place near the tap takes the waypoint (Guide me); otherwise the spot itself
 	for pl in _places():
 		if pl["known"] and _w2m(pl["at"]).distance_to(p) < V3Style.pt(20):
@@ -763,11 +824,13 @@ func _draw_front() -> void:
 	for t in _tabs():
 		var r: Rect2 = t[3]
 		if t[0] == "scan":
-			var cool: bool = hud._t - _scan_t < 5.0
+			var sc = _play().scan if _play() != null else null
+			var cool: bool = sc != null and not sc.can(sc.way())
 			c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER_DOWN if cool else V3Style.AMBER, 1.0), Color(0, 0, 0, 0), 6), r)
 			var lw := V3Style.caps_width("SCAN", 11, 600)
 			var x0 := r.get_center().x - (lw + V3Style.pt(18)) * 0.5
-			_diamond(c, Vector2(x0 + V3Style.pt(5), r.get_center().y), V3Style.pt(5), V3Style.SMOKE)
+			V3Style.icon(c, sc.info()["icon"] if sc != null else "scan", Vector2(x0 + V3Style.pt(5), r.get_center().y), 14, V3Style.SMOKE)
+			V3Style.hold_mark(c, r.position + Vector2.ONE * V3Style.pt(14), V3Style.pt(14))
 			V3Style.caps(c, Vector2(x0 + V3Style.pt(16), r.get_center().y + V3Style.pt(4.5)), "SCAN", 11, V3Style.SMOKE, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 			continue
 		var on: bool = tab == t[0]
@@ -867,7 +930,7 @@ func _draw_map(c: Control) -> void:
 	var st: float = hud._t - _scan_t
 	if st < 1.6:
 		var rr := (st / 1.6) * _scan_r * mr.size.x / span
-		c.draw_arc(_w2m(_scan_at), rr, 0, TAU, 64, V3Style.a(V3Style.TEAL, 1.0 - st / 1.6), maxf(1.0, V3Style.pt(1.5)), true)
+		c.draw_arc(_w2m(_scan_at), rr, 0, TAU, 64, V3Style.a(_play().scan.info()["col"] if _play() != null else V3Style.TEAL, 1.0 - st / 1.6), maxf(1.0, V3Style.pt(1.5)), true)
 	# worn roads, as much of them as he has seen (his land outside those stretches stays dark)
 	if main.land != null and main.land.roads != null and _world() != null:
 		var wd = _world()
@@ -994,24 +1057,7 @@ func _draw_map(c: Control) -> void:
 					c.draw_arc(cpm, rr, 0, TAU, 48, V3Style.a(V3Style.TEAL, 0.35 * clampf(left / 30.0, 0.0, 1.0)), maxf(1.0, V3Style.pt(1)), true)
 					if mr.has_point(cpm):
 						V3Style.icon(c, "beacon", cpm, 11, V3Style.a(V3Style.TEAL, clampf(left / 30.0, 0.0, 1.0)))
-		if w.has_method("live_finds"):
-			var shown: Array = []
-			for e in w.live_finds():
-				var fp := _w2m(e["pos"])
-				if not mr.has_point(fp) or shown.any(func(q): return q.distance_to(fp) < V3Style.pt(10)):
-					continue
-				shown.append(fp)
-				var al := clampf((int(e["until"]) - nowms) / 30000.0, 0.0, 1.0)
-				var ic := String(e["icon"])
-				for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-					V3Style.icon(c, ic, fp + o * maxf(1.0, V3Style.pt(0.9)), 11, V3Style.a(V3Style.SMOKE, 0.9 * al))
-				V3Style.icon(c, ic, fp, 11, V3Style.a(V3Style.TEXT, al))
-				if span / maxf(mr.size.x, 1.0) < 3.0:
-					var nm := String(e["name"]).to_upper()
-					var at := fp + Vector2(V3Style.pt(9), V3Style.pt(3))
-					for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-						V3Style.caps(c, at + o, nm, 10, V3Style.a(V3Style.SMOKE, 0.9 * al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
-					V3Style.caps(c, at, nm, 10, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+		_draw_echoes(c, mr)
 		# rough marks from rover scans: a dashed ring round roughly where, with Kaia's word for it
 		var rgh = w.get("rough")
 		if rgh is Dictionary:

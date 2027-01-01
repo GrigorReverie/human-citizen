@@ -54,6 +54,7 @@ var camp: V3Camp                      ## camps, the charging station, cooking (1
 var cave: V3Cave
 var props: V3Props
 var cargo: V3Cargo
+var scan: V3Scan                    # what he scans for, echoes, the forecast (2027-01-01)
 var ore: V3Ore                      # ore in the land, what he carries of it, what the ship makes of it
 var mine: V3Mine                    # cutting a rock
 var surface: V3Surface         ## water, mud, wet and cold for everyone (12-29)
@@ -150,6 +151,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	ground = V3Ground.new()
 	add_child(ground)
 	ground.setup(m, self)
+	scan = V3Scan.new()
+	add_child(scan)
+	scan.setup(m, self)
 	world = V3World.new()
 	add_child(world)
 	world.setup(m, self)
@@ -203,6 +207,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("care", care.save_state, care.load_state)
 	save.register("ground", ground.save_state, ground.load_state)
 	save.register("world", world.save_state, world.load_state)
+	save.register("scan", scan.save_state, scan.load_state)
 	save.register("combat", combat.save_state, combat.load_state)
 	save.register("cave", cave.save_state, cave.load_state)
 	save.register("props", props.save_state, props.load_state)
@@ -508,6 +513,7 @@ func markers() -> Array:
 		out.append_array(jobs.markers())
 	if on("cargo"):
 		out.append_array(cargo.markers())
+	out.append_array(scan.markers())
 	if on("ore"):
 		out.append_array(ore.markers())
 	if on("crew"):
@@ -818,6 +824,8 @@ func _press(id: String) -> String:
 		return crew.press(id)
 	if id.begins_with("cargo_"):
 		return cargo.press(id)
+	if id.begins_with("scan_dig:"):
+		return scan.dig(id.substr(9))
 	if id.begins_with("ore_"):
 		return ore.press(id)
 	if id.begins_with("asks"):

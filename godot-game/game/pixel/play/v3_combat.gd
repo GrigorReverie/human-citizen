@@ -753,13 +753,25 @@ func _raider(r: Dictionary, delta: float) -> void:
 	match st:
 		"calm":
 			var goal := _post(r)
+			if r.has("look"):                    # he heard a scan (V3Scan): over there, a look round, and back
+				r["look"]["left"] = float(r["look"]["left"]) - delta
+				if p2.distance_to(r["look"]["at"]) < 4.0:
+					r["look"]["t"] = float(r["look"]["t"]) - delta
+					cs.facing = cs.facing.rotated(sin(float(r["look"]["t"]) * 1.3) * delta * 1.2)
+					goal = p2
+				else:
+					goal = r["look"]["at"]
+				if float(r["look"]["t"]) <= 0.0 or float(r["look"]["left"]) <= 0.0:
+					r.erase("look")
 			var d := goal - p2
 			if d.length() > 0.6:
 				speed = 1.5
 				_move(r, d.normalized(), speed, delta, goal)
 			else:
 				r["wait"] = float(r["wait"]) - delta
-				if r["job"] == "sit":
+				if r.has("look"):
+					pass
+				elif r["job"] == "sit":
 					cs.facing = (CAMP - p2).normalized() if p2.distance_to(CAMP) > 0.3 else cs.facing
 				elif r["job"] == "haul" and not _night() and p2.distance_to(ValleyMap.WRECK) < 40.0:
 					stance = 1                   # stripping the wreck

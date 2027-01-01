@@ -57,7 +57,7 @@ func _process(_d) -> bool:
 			if k == 102:
 				var r: String = main.play.press("scan")
 				ok(w.known.has("wreck") and r.contains("Crashed hauler"), "his own scan finds the wreck 17 m off (%s)" % r)
-				ok(not w.pings.is_empty(), "scan pings kept for the map")
+				ok(main.play.scan.echoes.has("place:wreck"), "the echo is kept for the map")
 				ok(main.play.press("scan_life").contains("hand scanner"), "life scan needs the hand scanner")
 				main.play.kit.pack.add("scanner", 1)
 				_put(Vector2(-29, 60))
@@ -94,6 +94,11 @@ func _process(_d) -> bool:
 				var r = main.rover
 				r.global_position = Vector3(ValleyMap.POOL.x + 230, main.ground.height_at(ValleyMap.POOL.x + 230, ValleyMap.POOL.y), ValleyMap.POOL.y)
 				r._ping_t = 3.95
+			if k == 150:
+				ok(w.rough.has("pool") or main.play.scan.echoes.has("place:pool"), "from 230 m the pool is a rough echo")
+				var r2 = main.rover
+				r2.global_position = Vector3(ValleyMap.POOL.x + 150, main.ground.height_at(ValleyMap.POOL.x + 150, ValleyMap.POOL.y + 120), ValleyMap.POOL.y + 120)
+				r2._ping_t = 3.95
 			if k == 156:
 				ok(w.known.has("pool"), "the rover's ping finds the seep pool")
 				main.play.press("guide:pool")

@@ -804,7 +804,7 @@ func _things() -> void:
 		if _flip("camp", body.camp.is_empty()):
 			one("tent")
 	var world = play.get("world")
-	if world != null and world.get("last_scan") is Dictionary and _flip("scan", world.last_scan.get("t", -1.0)):
+	if world != null and world.get("last_scan") is Dictionary and _flip("scan", world.last_scan.get("t", -1.0)) and world.last_scan.get("way", "foot") in ["foot", "ship"]:
 		one("scan")
 	var kit = play.get("kit")
 	if kit != null:

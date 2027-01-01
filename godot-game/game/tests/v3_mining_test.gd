@@ -157,6 +157,7 @@ func _land() -> void:
 				shot("before")
 				go(1)
 		1:
+			main.play.scan.choose("ore")
 			var t := String(main.play.press("scan"))
 			print("   ", t)
 			var c := Vector2(main.captain.position.x, main.captain.position.z)
@@ -164,7 +165,9 @@ func _land() -> void:
 			go(2)
 		2:
 			var c := Vector2(main.captain.position.x, main.captain.position.z)
-			var said: Array = ore.scanned(c, 250.0, "rover")
+			var said: Array = main.play.scan.ping("rover", c, 250.0, "ore", "Kaia")["lines"]
+			main.play.scan.ping("rover", c + Vector2(70, 40), 250.0, "ore", "Kaia")      # a second spot makes them sharp
+			main.play.scan.ping("rover", c + Vector2(-60, 90), 250.0, "ore", "Kaia")
 			print("   rover: ", said)
 			var l: Array = ore.near(c, 240.0).filter(func(e): return e["big"])
 			ok(l.size() > 0 and l.all(func(e): return e["known"]), "the rover's scan finds the big ones (%d)" % l.size())
