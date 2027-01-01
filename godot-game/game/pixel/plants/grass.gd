@@ -133,6 +133,58 @@ func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
 	mat.set_shader_parameter("focus", focus)
 	mat.set_shader_parameter("reach", n.x * S * 0.5 if n.x * S < view * aspect else 1.0e6)
 	mat.set_shader_parameter("show", show)
+	_look_land(focus, maxf(Vector2(n).length() * S, 0.0))
+
+
+## the planet's ground round the view for the tufts (grass_land.gdshader): worked out again when he has walked 8 m, the
+## view has grown, or the game has moved the planet under him
+const LAND_N := 160
+const LAND_STEP := 8.0
+var _land_vp: SubViewport
+var _land_mat: ShaderMaterial
+var _land_key := []
+
+
+func setup_land(tex_h: Texture2D, tex_k: Texture2D, pl: Planet) -> void:
+	planet = pl
+	mat.set_shader_parameter("hmap", tex_h)
+	mat.set_shader_parameter("kmap", tex_k)
+	if planet == null:
+		return
+	_land_vp = SubViewport.new()
+	_land_vp.size = Vector2i(LAND_N * 2, LAND_N)
+	_land_vp.transparent_bg = true                    # (all four channels are kept)
+	_land_vp.disable_3d = true
+	var r := ColorRect.new()
+	r.size = Vector2(_land_vp.size)
+	_land_mat = ShaderMaterial.new()
+	_land_mat.shader = load("res://pixel/plants/grass_land.gdshader")
+	_land_mat.set_shader_parameter("hmap", tex_h)
+	_land_mat.set_shader_parameter("kmap", tex_k)
+	_land_mat.set_shader_parameter("at", Vector4(0, 0, 1, LAND_N))
+	r.material = _land_mat
+	_land_vp.add_child(r)
+	add_child(_land_vp)
+	_land_vp.render_target_update_mode = SubViewport.UPDATE_ONCE      # (drawn once while loading: its program is ready then)
+	mat.set_shader_parameter("land", _land_vp.get_texture())
+
+
+func _look_land(focus: Vector2, across: float) -> void:
+	if _land_vp == null or Planet.weight(focus.x + across * signf(focus.x), focus.y + across * signf(focus.y)) <= 0.5:
+		return
+	var span := ceilf((across + 2.0 * LAND_STEP) / 32.0) * 32.0      # (in steps: a pinch doesn't bake every frame)
+	var c := (focus / LAND_STEP).round() * LAND_STEP
+	var key := [c, span, planet.uv()]
+	if key == _land_key:
+		return
+	_land_key = key
+	var cell := span / (LAND_N - 2)
+	var at := Vector4(c.x - cell * LAND_N * 0.5, c.y - cell * LAND_N * 0.5, cell, LAND_N)
+	var base := floorf(planet.ground(c.x, c.y).x) - 128.0
+	for m in [_land_mat, mat]:
+		m.set_shader_parameter("at" if m == _land_mat else "land_at", at)
+		m.set_shader_parameter("base" if m == _land_mat else "land_base", base)
+	_land_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _process(dt: float) -> void:

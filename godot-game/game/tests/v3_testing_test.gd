@@ -172,6 +172,21 @@ func part_a(tt: V3Testing, credits: int) -> void:
 	ok(play.world.known.size() == play.world.PLACES.size(), "the whole map is known")
 	await pick("world", "readout")
 	await pick("world", "readout")
+	await pick("world", "speed")
+	ok(main.has_node("SpeedCheck") and not hud.tester.open, "the speed check runs, the menu is out of its way")
+	var sc = main.get_node_or_null("SpeedCheck")
+	var said := [""]
+	if sc != null:
+		sc.done = func(t): said[0] = t
+		var got: Dictionary = sc.got
+		for i in 20000:
+			if said[0] != "":
+				break
+			await process_frame
+		ok(got.size() == SpeedCheck.PARTS.size(), "every part was timed: %s" % str(got))
+		await wait(2)
+		ok(main.ground.near.layers == 1 and main.grass.layers == 1 and not main.has_node("SpeedCheck"), "and the picture is whole again: " + said[0])
+		RenderingServer.render_loop_enabled = false
 	# Rep
 	var s0: float = play.jobs.standing
 	await pick("rep", "town:halden:1")

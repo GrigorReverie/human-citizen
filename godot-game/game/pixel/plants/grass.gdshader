@@ -27,6 +27,9 @@ uniform vec4 cloud = vec4(0.0);
 uniform vec4 glow_p[16];
 uniform vec4 glow_c[16];
 uniform int glow_n = 0;
+uniform sampler2D land : filter_nearest, repeat_disable;      // the planet's ground round the view (grass_land.gdshader)
+uniform vec4 land_at = vec4(0.0);                             // x, z of its corner, metres a cell, cells
+uniform float land_base = 0.0;
 uniform vec4 clear_at[4];     // spots kept clear (the parked ship and such): x, z, radius
 
 global uniform vec3 sun_dir;
@@ -63,6 +66,20 @@ varying float up;             // 0 root .. 1 tip
 varying float far;
 varying flat float root;      // how dark the foot is: dark where it stands thick, the ground's own light at the ragged edge
 varying flat float rect_l;    // (the low tufts' pictures are darker than the tall ones')
+
+// the planet's ground at a place: height, metres of water (pl_ground's x and w), and what grows in which colour
+void land_read(vec2 xz, out vec2 hw, out vec4 grow) {
+	vec2 t = clamp((xz - land_at.xy) / land_at.z - 0.5, vec2(0.0), vec2(land_at.w - 1.001));
+	ivec2 i = ivec2(t);
+	t -= vec2(i);
+	vec4 w = vec4((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y);
+	vec4 a = texelFetch(land, i, 0) * w.x + texelFetch(land, i + ivec2(1, 0), 0) * w.y
+			+ texelFetch(land, i + ivec2(0, 1), 0) * w.z + texelFetch(land, i + ivec2(1, 1), 0) * w.w;
+	hw = (a.rb * 65280.0 + a.ga * 255.0) / 65535.0 * vec2(256.0, 64.0) + vec2(land_base, -32.0);
+	i.x += int(land_at.w);
+	grow = texelFetch(land, i, 0) * w.x + texelFetch(land, i + ivec2(1, 0), 0) * w.y
+			+ texelFetch(land, i + ivec2(0, 1), 0) * w.z + texelFetch(land, i + ivec2(1, 1), 0) * w.w;
+}
 
 float h21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -111,17 +128,12 @@ void vertex() {
 	vec2 m = textureLod(mask, (xz - VAL.xy) / VAL.zw, 0.0).rg;
 	// out on the planet each land has its own (PlanetRecipe "feel"), in the greens and straw of its ground
 	vec4 own = vec4(0.0);
-	vec4 pg = vec4(0.0);
-	if (land_planet(xz) > 0.5) {
-		vec4 feel = land_feel(xz);
-		vec2 gro = pl_grove(xz);
-		m = vec2(land_long(feel.x, gro) * (feel.x > 0.0 ? step(land_snow(xz), 0.15) : 0.0), 1.0);      // (none stands up through snow)
-		if (m.r > 0.05 && show > 0.01) {
-			pg = pl_ground(xz);
-			m.r *= step(pg.w, -0.2) * step(land_mud(feel.y, pg.w, gro.y), 0.4);
-			m.r *= pg.x + pg.w > PL_SEA + 0.1 ? 1.0 : smoothstep(2.0, 4.0, -pg.w);
-			own = land_paint(xz);
-		}
+	vec2 pg = vec2(0.0);
+	if (land_at.w > 0.0 && land_planet(xz) > 0.5) {
+		land_read(xz, pg, own);
+		m = vec2(own.a, 1.0);
+		m.r *= step(pg.y, -0.2) * (pg.x + pg.y > PL_SEA + 0.1 ? 1.0 : smoothstep(2.0, 4.0, -pg.y));
+		own.a = 1.0;
 	}
 	if (m.r > 0.05 && show > 0.01) {              // (most of the desert: nothing more to work out)
 		float patchy = n21(mod(xz, 1024.0) / 2.6);

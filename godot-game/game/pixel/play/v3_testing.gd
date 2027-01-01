@@ -172,6 +172,7 @@ func _go_rows() -> Array:
 
 func _world_rows() -> Array:
 	var out := []
+	out.append({"k": "row", "id": "speed", "label": "Speed check", "sub": "Stand where it lags. The picture flickers for 15 s", "icon": "bolt"})
 	if main.storm != null:
 		out.append(_sec("Weather: " + main.storm.now_name()))
 		for w in WEATHER:
@@ -301,6 +302,9 @@ func press(id: String) -> String:
 		"reveal": return reveal()
 		"readout":
 			main.show_readout = not main.show_readout
+		"speed":
+			SpeedCheck.start(main, func(t): main.hud.toast(t, 8.0))
+			return "Stand still for 15 seconds."
 		"save": return play.press("save")
 		"back": return back()
 		"keep": return keep()
@@ -378,7 +382,7 @@ func press(id: String) -> String:
 
 ## does the menu shut itself for this one, so that he sees what it did?
 func closes(id: String) -> bool:
-	return id.get_slice(":", 0) in ["street", "jump", "raiders", "meet", "ship", "rover", "ships_home", "squad", "idea", "talks"]
+	return id.get_slice(":", 0) in ["street", "jump", "raiders", "meet", "ship", "rover", "ships_home", "squad", "idea", "talks", "speed"]
 
 
 # ------------------------------------------------------------------ places
