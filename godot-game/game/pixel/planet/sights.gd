@@ -553,6 +553,9 @@ func step(c: Vector2, hurry := false) -> void:
 		for k in _tab_has.keys():
 			if maxi(absi(k.x - m.x), absi(k.y - m.y)) > TAB / 2 - 1:
 				_tab_has.erase(k)
+	elif _wait_w and Time.get_ticks_msec() > _ask_w:
+		_ask_w = Time.get_ticks_msec() + 400
+		_look_wonder(c)
 	if _ring <= SEE:
 		var t0 := Time.get_ticks_usec()
 		while _ring <= SEE:
@@ -634,16 +637,20 @@ func _slot_of(id: String) -> int:
 	return _slot[id]
 
 
+var _wait_w := false                             # a great wonder is near and its pictures aren't here yet
+var _ask_w := 0
 func _look_wonder(c: Vector2) -> void:
 	var near := {}
-	var d := 9000.0
+	var d := 14000.0
 	for w in wonders:
-		if not FileAccess.file_exists(DIR + "big/" + w["id"] + ".bin") and not OutfitPack.fetch("wonder_" + w["id"], DIR + "big/" + w["id"] + ".tres"):
-			continue
 		var at := pl.here_of(w["at"], c)
 		if at.distance_to(c) < d:
 			d = at.distance_to(c)
 			near = w
+	# (its pictures are sent for on the way there, and may come long after he does)
+	_wait_w = not near.is_empty() and not OutfitPack.fetch("wonder_" + near["id"], DIR + "big/" + near["id"] + ".tres")
+	if _wait_w or d > 9000.0:
+		near = {}
 	if near.is_empty():
 		if not wonder.is_empty():
 			wonder = {}

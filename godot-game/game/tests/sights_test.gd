@@ -1,6 +1,7 @@
 extends SceneTree
 ## The land's natural sights (01-01): do people stand on the ground that is drawn there, and do they do what they look like?
 ## heights: drawn: xvfb-run -a -s "-screen 0 393x852x24" godot --path . --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 -s res://tests/sights_test.gd -- part=0..4
+## late:    (the pictures come after he does, as in a browser) as rules, with part=late
 ## rules:   godot --headless --path . --fixed-fps 30 -s res://tests/sights_test.gd -- part=rules
 const SETS := [["lava", "forest"], ["high", "grass"], ["snow", "wetland"], ["canyon", "dunes", "salt"], ["old_ember", "thunder", "serpent"]]
 var main
@@ -90,6 +91,8 @@ func _run() -> void:
 	await _wait(60, 1)
 	if part == "rules":
 		await _rules()
+	elif part == "late":
+		await _late()
 	else:
 		for id in SETS[int(part)]:
 			var c: Vector2 = await _go(id)
@@ -124,6 +127,27 @@ func _find(e: Dictionary, f: Callable) -> Vector2:
 		if f.call(q):
 			return q
 	return Vector2.INF
+
+
+## he is there and stands still, and only then the pictures come (01-01: the volcano never showed in a browser)
+func _late() -> void:
+	for o in ["sights", "wonder_thunder"]:
+		OutfitPack.slow[o] = 1 << 40
+	var at := await _go("thunder")
+	var si: PlanetSights = main.ground.planet.sights
+	_ok(si.wonder.is_empty() and not si.ready, "without its pictures the land is plain")
+	_put(at)
+	await _wait(60)
+	var was: float = main.ground.height_at(at.x, at.y)
+	OutfitPack.slow.erase("sights")
+	await _wait(40)
+	_ok(si.ready and si.wonder.is_empty(), "the small ones come first")
+	OutfitPack.slow.erase("wonder_thunder")
+	for k in 200:
+		await _wait(1)
+		OS.delay_msec(5)
+	_ok(si.wonder.get("id", "") == "thunder", "the falls stand there once theirs are here, though he never moved")
+	_ok(absf(main.ground.height_at(at.x, at.y) - was) > 1.0, "and the ground took their shape (%.1f m)" % (main.ground.height_at(at.x, at.y) - was))
 
 
 func _rules() -> void:
