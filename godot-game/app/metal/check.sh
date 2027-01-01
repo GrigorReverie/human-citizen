@@ -1,15 +1,18 @@
 #!/bin/bash
-# check.sh GODOT OUT: the trial's places in both ways, one after the other (they would slow each other), twice each
+# check.sh GODOT OUT: on a Mac with Apple's own graphics, in a copy that make.py has readied: does Metal take every drawing
+# program of the game, and do a few places come out as they do with OpenGL (one after the other, they would slow each other)
 G=$1; out=$2; mkdir -p "$out"
 system_profiler SPDisplaysDataType | grep -iE "chipset|metal" | head -4
-run() {   # way place round
-  if [ "$1" = gl ]; then how=(--rendering-driver opengl3 --rendering-method gl_compatibility); else how=(--rendering-method mobile --rendering-driver metal); fi
-  mkdir -p "$out/$1"
-  "$G" "${how[@]}" --disable-vsync --fixed-fps 30 --resolution 393x852 --path . -s res://tests/metal_shot.gd -- app=1 only=$2 out="$out/$1" > "$out/$1_$2_$3.log" 2>&1 &
-  p=$!; for i in $(seq 150); do kill -0 $p 2>/dev/null || break; sleep 1; done; kill -9 $p 2>/dev/null && echo "$1 $2: stopped after 150 s"
-  mv "$out/$1/$2.png" "$out/$1_$2.png" 2>/dev/null
-  echo "$1 $(grep -h "SPEED" "$out/$1_$2_$3.log" || echo "$2 no result")"
-  grep -hE "^ERROR|SCRIPT ERROR|Metal|OpenGL API" "$out/$1_$2_$3.log" | sort | uniq -c | sort -rn | head -6
-}
-for n in 1 2; do for s in ${PLACES:-pad50 halden26 field50}; do run gl $s $n; run mt $s $n; done; done
+cp ../app/metal/programs.gd ../app/metal/metal_shot.gd tests/
+how() { if [ "$1" = gl ]; then echo "--rendering-driver opengl3 --rendering-method gl_compatibility"; else echo "--rendering-method mobile --rendering-driver metal"; fi; }
+guard() { p=$1; for i in $(seq $2); do kill -0 $p 2>/dev/null || return; sleep 1; done; kill -9 $p 2>/dev/null && echo "stopped after $2 s"; }
+"$G" $(how mt) --resolution 320x240 --path . -s res://tests/programs.gd > "$out/programs.log" 2>&1 & guard $! 240
+grep -hE "PROGRAMS|^ERROR|SCRIPT ERROR" "$out/programs.log" | sort | uniq -c | sort -rn | head -12
+for s in ${PLACES:-pad50 halden26 grass50 wood14 street26}; do for w in gl mt; do
+  mkdir -p "$out/$w"
+  "$G" $(how $w) --disable-vsync --fixed-fps 30 --resolution 590x1278 --path . -s res://tests/metal_shot.gd -- app=1 only=$s out="$out/$w" > "$out/${w}_$s.log" 2>&1 & guard $! 200
+  mv "$out/$w/$s.png" "$out/${w}_$s.png" 2>/dev/null
+  echo "$w $(grep -h "SPEED" "$out/${w}_$s.log" || echo "$s no result")"
+  grep -hE "^ERROR|SCRIPT ERROR" "$out/${w}_$s.log" | sort | uniq -c | sort -rn | head -6
+done; done
 rmdir "$out/gl" "$out/mt" 2>/dev/null; true

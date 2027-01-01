@@ -68,6 +68,9 @@ jobs:
           printf 'app %s %s\n' "$(date -u '+%m-%d %H:%MZ')" "${GITHUB_SHA:0:7}" > pixel/build.txt
           echo "LINE=$(tail -1 ../app/release.txt)" >> "$GITHUB_ENV"
           python3 ../app/check_shaders.py .
+          # the app is drawn with Apple's Metal (the browser can't be): this copy of the game is readied for it
+          python3 ../app/metal/check_names.py .
+          python3 ../app/metal/make.py .
           "$GODOT" --headless --import > "$RUNNER_TEMP/import.log" 2>&1 || true
           mkdir -p ../app/build "$RUNNER_TEMP/packs"
           "$GODOT" --headless --export-release "iPhone" ../app/build/HaldenFlats.ipa 2>&1 | tail -30

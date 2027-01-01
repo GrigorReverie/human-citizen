@@ -1,5 +1,5 @@
-# The graphics trial on a Mac with Apple's own graphics: the same places drawn with today's OpenGL and with Metal, with
-# the time each picture takes. Changing godot-game/app/metal/check.txt runs it. Pictures go to the release "metal-trial".
+# The app's copy of the game on a Mac with Apple's own graphics: every drawing program tried with Metal, and some places drawn
+# with OpenGL and with Metal, with the time each picture takes. Changing godot-game/app/metal/check.txt runs it. Pictures go to the release "metal-trial".
 name: Metal check
 on:
   push:
@@ -12,10 +12,10 @@ permissions:
 jobs:
   check:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Godot and the trial's copy
+      - name: Godot and the app's copy of the game
         run: |
           curl -sSfL -o "$RUNNER_TEMP/g.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable/Godot_v4.7.1-stable_macos.universal.zip
           unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP"
@@ -30,5 +30,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           find "$RUNNER_TEMP/shots" -type f -empty -delete
-          gh release view metal-trial >/dev/null 2>&1 || gh release create metal-trial --prerelease --target "$GITHUB_SHA" --title "Graphics trial checks" --notes "Halden drawn with OpenGL and with Metal on a Mac."
+          gh release view metal-trial >/dev/null 2>&1 || gh release create metal-trial --prerelease --target "$GITHUB_SHA" --title "Metal checks" --notes "Places drawn with OpenGL and with Metal on a Mac."
           gh release upload metal-trial "$RUNNER_TEMP"/shots/* --clobber
