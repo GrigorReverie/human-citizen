@@ -4,7 +4,10 @@ extends Node
 ## temperature through some interesting camera effects"; he picked "Temperature"). What each land's air is like: LandMoods.
 ## Here: whose air it is, slowly passing from one to the next, and what the day, the weather, a roof and height do to it.
 ## - the two lights take the land's tint (valley_main._day), so everything in the picture follows and lamps do not
-## - haze, mist, embers and frost are one pass over the picture (pixel/fx/mood.gdshader), under the buttons
+## - haze over the far land and frost at the edges are one pass over the picture (pixel/fx/mood.gdshader), under the buttons
+## - mist, blown snow and blown sand lie on the ground itself (pixel/fx/ground_air.gdshader)
+## - the lava's own heat, sparks and smoke are the lava's (PlanetSights, SightsAir), not the air's
+## 01-01 Grigor: "a little less and also perhaps more tied to the surface ... a little bit too over everything"
 ## - hot ground swims a little (ground.gdshader "heat"); people, plants and ships stay sharp
 ## Link mood=0: none of it. mood=<land>: that land's air wherever he is (for pictures).
 
@@ -14,6 +17,7 @@ const PASS := 5.0                 # seconds to pass from one air into another
 const HIGH := Vector2(170.0, 620.0)     # metres of picture: from here the air thins, and here it is gone
 const FROST_AIR := Vector2(4.0, -8.0)   # C: first ice at the edges, all of it
 const HEAT_AIR := Vector2(20.0, 32.0)   # C: the ground begins to swim, all of it
+const SWIM := 1.0                 # art pixels the hottest ground swims by
 const ICE_IN := 14.0              # seconds for the frost to grow
 const ICE_OUT := 5.0              # and to thaw
 
@@ -29,8 +33,8 @@ var _t := 0.0
 var _clock := 0.0
 var _q: MeshInstance3D
 var _m: ShaderMaterial
-var _pin := Vector2.ZERO
-var _last := Vector3.INF
+var _sheet: MeshInstance3D         # what lies on the ground
+var _sm: ShaderMaterial
 var _only := ""
 
 
@@ -109,9 +113,8 @@ func _process(delta: float) -> void:
 	heat = smoothstep(HEAT_AIR.x, HEAT_AIR.y, air) * float(now["dry"]) * (1.0 - night) * (1.0 - wet) * (1.0 - fog) * high * open
 	_ground_heat(view, p)
 	var thin: float = high * open * (1.0 - 0.85 * dust)
-	var k4 := Vector4(float(now["veil"]) * (1.0 - 0.5 * night), float(now["mist"]) * (1.0 - fog), float(now["ember"]) * (1.0 - 0.8 * wet) * (1.0 - smoothstep(90.0, 220.0, view)), 0.0) * thin
-	k4.w = frost
-	_draw(k4, p, view, night)
+	_draw(Vector2(float(now["veil"]) * (1.0 - 0.5 * night) * thin, frost), p, view, night)
+	_lay(Vector2(float(now["mist"]) * (1.0 - fog), float(now["blown"]) * (1.0 - wet) * (1.0 - smoothstep(50.0, 120.0, view))) * thin, p, view, night)
 
 
 func _air() -> float:
@@ -126,7 +129,7 @@ func _ground_heat(view: float, p: Vector3) -> void:
 	_hot = hot
 	var px: float = view / _tall()
 	for m in main.ground.materials():
-		m.set_shader_parameter("heat", Vector4(heat * 2.4 if hot else 0.0, px, _clock, view))
+		m.set_shader_parameter("heat", Vector4(heat * SWIM if hot else 0.0, px, _clock, view))
 		m.set_shader_parameter("heat_at", Vector2(p.x, p.z))
 
 
@@ -135,8 +138,8 @@ func _tall() -> float:
 	return float(main.rig.camera.get_viewport().get_visible_rect().size.y) if main.pixel == null or main.pixel.pix == 0 else float(main.pixel.low_size().y)
 
 
-func _draw(k4: Vector4, p: Vector3, view: float, night: float) -> void:
-	var seen := maxf(maxf(k4.x, k4.y), maxf(k4.z, k4.w)) > 0.004
+func _draw(k2: Vector2, p: Vector3, view: float, night: float) -> void:
+	var seen := maxf(k2.x, k2.y) > 0.004
 	if _q == null:
 		if not seen:
 			return
@@ -145,20 +148,12 @@ func _draw(k4: Vector4, p: Vector3, view: float, night: float) -> void:
 	if not seen:
 		return
 	var px: float = view / _tall()
-	var cam: Camera3D = main.rig.camera
-	if _last != Vector3.INF and _last.distance_to(p) < 200.0:
-		var d: Vector3 = p - _last
-		_pin += Vector2(d.dot(cam.global_basis.x), d.dot(cam.global_basis.y)) / px
-	_last = p
-	_pin = _pin.posmod(8192.0)
-	var day := 1.0 - 0.78 * night
-	_m.set_shader_parameter("k", k4)
+	_m.set_shader_parameter("k", k2)
 	_m.set_shader_parameter("haze", now["haze"])
-	_m.set_shader_parameter("light", Vector3(day, day, lerpf(day, 1.0, 0.14 * night)))
+	_m.set_shader_parameter("light", _light(night))
 	_m.set_shader_parameter("him", p + Vector3(0, 1.0, 0))
 	_m.set_shader_parameter("st", _clock)
 	_m.set_shader_parameter("px", px)
-	_m.set_shader_parameter("pin", _pin.floor())
 
 
 func _make() -> void:
@@ -176,3 +171,49 @@ func _make() -> void:
 	_q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	main.rig.camera.add_child(_q)
 	_q.position = Vector3(0, 0, -2)
+
+
+## the light there is for the air to catch
+func _light(night: float) -> Vector3:
+	var day := 1.0 - 0.78 * night
+	return Vector3(day, day, lerpf(day, 1.0, 0.14 * night))
+
+
+const CELLS := 72
+func _lay(lies: Vector2, p: Vector3, view: float, night: float) -> void:
+	var seen := maxf(lies.x, lies.y) > 0.01
+	if _sheet == null:
+		if not seen:
+			return
+		_sheet = MeshInstance3D.new()
+		_sheet.name = "MoodGround"
+		var q := PlaneMesh.new()
+		q.size = Vector2.ONE
+		q.subdivide_width = CELLS - 1
+		q.subdivide_depth = CELLS - 1
+		_sheet.mesh = q
+		_sm = ShaderMaterial.new()
+		_sm.shader = load("res://pixel/fx/ground_air.gdshader")
+		_sm.render_priority = 95                   # on the ground and what stands there, under blown-up snow and shots (100)
+		for k in ["hmap", "kmap", "wide_on"]:
+			_sm.set_shader_parameter(k, main.ground.mat.get_shader_parameter(k))
+		_sm.set_shader_parameter("noise_tex", V3Storm.NOISE)
+		_sheet.material_override = _sm
+		_sheet.extra_cull_margin = 16384.0
+		_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		main.add_child(_sheet)
+	_sheet.visible = seen
+	if not seen:
+		return
+	# (its corners stand on a grid that grows in doublings with the view: the sheet does not creep over the land as he walks)
+	var s: Vector2 = main.rig.camera.get_viewport().get_visible_rect().size
+	var cell := pow(2.0, ceilf(log(view * maxf(1.6, s.x / maxf(s.y, 1.0) * 1.15) / CELLS) / log(2.0)))
+	var at := Vector2(snappedf(p.x, cell), snappedf(p.z, cell))
+	_sheet.global_transform = Transform3D(Basis.from_scale(Vector3(cell * CELLS, 1.0, cell * CELLS)), Vector3(at.x, 0.0, at.y))
+	_sm.set_shader_parameter("lies", lies)
+	_sm.set_shader_parameter("haze", now["haze"])
+	_sm.set_shader_parameter("light", _light(night))
+	_sm.set_shader_parameter("st", _clock)
+	_sm.set_shader_parameter("mid_at", Vector2(p.x, p.z))
+	_sm.set_shader_parameter("half_m", cell * (CELLS * 0.5 - 1.0))
+	_sm.set_shader_parameter("lift", 0.30 + 0.10 * cell)
