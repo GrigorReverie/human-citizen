@@ -65,6 +65,7 @@ var ghost := false
 var hd_pack := "rover_hd"
 var body_xf := Transform3D.IDENTITY # her body now, in the world (seats, lamps, muzzle)
 var _hd := false
+var lift := 0.0                      # the turret rides up on its neck (the mining arm, V3MineFx)
 var _js := {}
 var _mat := ShaderMaterial.new()
 var _gmat: ShaderMaterial
@@ -264,7 +265,7 @@ func pose() -> void:
 	_put("dome", 0, 0, false, body_xf * (MAST + Vector3(0, 0.28 + ma + mb, 0)), lean, false)
 	var ti := posmod(roundi((rad_to_deg(turret) - 45.0) / STEP), 32)
 	var tq := Basis(Vector3.UP, deg_to_rad(45.0 + ti * STEP))
-	_put("tur_" + tool, 0, ti, false, body_xf * TURRET - tq.x * kick * 0.12, lean, false)
+	_put("tur_" + tool, 0, ti, false, body_xf * TURRET - tq.x * kick * 0.12 + Vector3(0, lift, 0), lean, false)
 	_mm.visible_instance_count = _n
 
 

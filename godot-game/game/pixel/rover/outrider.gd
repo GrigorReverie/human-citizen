@@ -275,7 +275,8 @@ func set_low(on: bool) -> void:
 
 
 func _top() -> float:
-	return kind.low_v if stay_low else lerpf(VMAX, kind.low_v, low)
+	var load: float = main.play.ore.rover_factor() if main.get("play") != null and main.play.ore != null else 1.0      # (ore in her bed, a blast she took)
+	return (kind.low_v if stay_low else lerpf(VMAX, kind.low_v, low)) * load
 
 
 func _lock() -> float:
@@ -285,6 +286,8 @@ func _lock() -> float:
 
 
 func _held(_delta: float) -> bool:
+	if main.get("play") != null and main.play.mine != null and main.play.mine.holds_rover():
+		return true                      # cutting a rock: she stays exactly where he stopped her
 	if pole.holds(driving and main._stick.length() > 0.3 or auto_to != null,          # off again with the mast up: it folds first, then she rolls
 			func(): _say("Rook: Mast's coming down first." if crew.has("Rook") and crew["Rook"]["state"] == "in" else "Mast coming down first.")):
 		return true

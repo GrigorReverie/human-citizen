@@ -54,6 +54,8 @@ var camp: V3Camp                      ## camps, the charging station, cooking (1
 var cave: V3Cave
 var props: V3Props
 var cargo: V3Cargo
+var ore: V3Ore                      # ore in the land, what he carries of it, what the ship makes of it
+var mine: V3Mine                    # cutting a rock
 var surface: V3Surface         ## water, mud, wet and cold for everyone (12-29)
 var moves: V3Moves                    # the earlier versions' moves, one set of rules for everyone
 var black_box: V3BlackBox
@@ -71,7 +73,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "care", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "ore", "mine", "body", "wear", "care", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
 var off := {}
 
 
@@ -130,6 +132,12 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	cargo = V3Cargo.new()
 	add_child(cargo)
 	cargo.setup(m, self)
+	ore = V3Ore.new()
+	add_child(ore)
+	ore.setup(m, self)
+	mine = V3Mine.new()
+	add_child(mine)
+	mine.setup(m, self)
 	body = V3Body.new()
 	add_child(body)
 	body.setup(m, self)
@@ -199,6 +207,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("cave", cave.save_state, cave.load_state)
 	save.register("props", props.save_state, props.load_state)
 	save.register("cargo", cargo.save_state, cargo.load_state)
+	save.register("ore", ore.save_state, ore.load_state)
 	save.register("surface", surface.save_state, surface.load_state)
 	save.register("roles", roles.save_state, roles.load_state)
 	save.register("story", story.save_state, story.load_state)
@@ -499,6 +508,8 @@ func markers() -> Array:
 		out.append_array(jobs.markers())
 	if on("cargo"):
 		out.append_array(cargo.markers())
+	if on("ore"):
+		out.append_array(ore.markers())
 	if on("crew"):
 		out.append_array(crew.markers())
 	if on("wear") and wear.has_method("markers"):
@@ -510,7 +521,7 @@ func markers() -> Array:
 	if on("kit"):
 		for km in kit.markers():
 			if km["key"] == "kit_brask":
-				km["items"] = km["items"] + (body.ship_items() if on("body") else []) + (wear.ship_items() if on("wear") else [])
+				km["items"] = km["items"] + (body.ship_items() if on("body") else []) + (wear.ship_items() if on("wear") else []) + (ore.ship_items() if on("ore") else [])
 			out.append(km)
 	if on("body"):
 		out.append_array(body.markers())
@@ -544,14 +555,14 @@ func person_items(node: Node) -> Array:
 
 func self_items() -> Array:
 	var out: Array = []
-	for n in ["cargo", "ground", "cave", "combat", "body", "kit", "world", "crew", "roles", "asks"]:
+	for n in ["cargo", "ore", "ground", "cave", "combat", "body", "kit", "world", "crew", "roles", "asks"]:
 		if on(n):
 			out.append_array(get(n).self_items())
 	return out
 
 
 ## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
-const _PACE := ["kit", "cargo", "body", "ground", "combat", "cave", "surface"]
+const _PACE := ["kit", "cargo", "ore", "body", "ground", "combat", "cave", "surface"]
 
 
 func speed_factor() -> float:
@@ -732,7 +743,7 @@ func stance() -> int:
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
 	var out: Array = []
-	for n in ["kit", "body", "combat", "cave", "camp", "encounters"]:
+	for n in ["kit", "body", "combat", "cave", "camp", "encounters", "mine"]:
 		if on(n):
 			out.append_array(get(n).lamps())
 	return out
@@ -807,6 +818,8 @@ func _press(id: String) -> String:
 		return crew.press(id)
 	if id.begins_with("cargo_"):
 		return cargo.press(id)
+	if id.begins_with("ore_"):
+		return ore.press(id)
 	if id.begins_with("asks"):
 		return asks.press(id)
 	if id.begins_with("idea"):

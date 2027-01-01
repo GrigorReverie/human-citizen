@@ -1520,6 +1520,9 @@ func numbers_shift(d: Vector2) -> void:
 		play.world.shift(d)
 		if play.surface != null:
 			play.surface.snow.shift(d)
+		if play.mine != null:
+			play.mine.fx.shift(d3)
+			play.ore.changed()
 	if hud != null and hud.device != null:
 		hud.device.shift(d)
 	ground.planet_moved()
@@ -3375,6 +3378,8 @@ func ui_actions() -> Array:
 			# the turret: his right thumb aims it, the big button works what he picked (never the stick itself)
 			out.append({"id": "r_fire", "label": rover.fire_label(), "icon": {"gun": "combat", "scan": "scan", "light": "torch"}[rover.tool], "main": true})
 			out.append({"id": "r_tool", "label": {"gun": "Gun", "scan": "Scanner", "light": "Light"}[rover.tool], "icon": "more"})
+		if play != null and play.on("ore"):
+			out.append_array(play.ore.actions())           # ore in the laser's reach, or her bed at the ship
 		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": not rover.turret_on})
 		if rover.turret_on:
 			# (Grigor 12-30: "tapping on the rover or tap and hold on the rover and then more options through it that way, so it
@@ -3431,6 +3436,10 @@ func ui_actions() -> Array:
 		for it in bd.gather_options():
 			if String(it[1]) in ["fill", "forage"]:
 				out.append({"id": "p:" + String(it[1]), "label": _short_cap(String(it[0])), "icon": "water" if it[1] == "fill" and V3Style.ICONS.has("water") else ("leaf" if V3Style.ICONS.has("leaf") else "more"), "main": out.is_empty()})
+	if play != null and play.on("ore") and captain.visible and not auto_busy():
+		for it in play.ore.actions():                     # a rock he can cut, or what he brought to the ship
+			it["main"] = it.get("main", false) and not out.any(func(a): return a.get("main", false))
+			out.append(it)
 	# by the wreck's leaking fuel and coolant (where the crew pull theirs on): his packed hazmat suit, one tap
 	var kt = play.get("kit") if play else null
 	if kt != null and captain.visible and _cap2().distance_to(ValleyMap.WRECK) < 55.0 and not kt.haz_wearing() \
@@ -3517,6 +3526,8 @@ func _outrider_ring() -> Array:
 			if m.get("key", "") == "cargo_rover":
 				for it in m["items"]:
 					items.append({"id": "p:" + String(it[1]), "label": _short(String(it[0]).capitalize()), "icon": "crate"})
+	if play and play.on("ore") and not play.ore.bed.is_empty():
+		more.append({"id": "p:ore_bed", "label": "Ore %d/%d" % [play.ore.bed.size(), V3Ore.BED], "icon": "crate"})
 	if play and play.kit.rover_near():
 		more.append({"id": "r_box", "label": "Rover box", "icon": "cargo"})
 	more.append({"id": "r_lights", "label": "Lights: auto" if rover.lights_on else "Lights on", "icon": "sun"})

@@ -277,6 +277,7 @@ const ICONS := {
 	"sun": [["C", 7, 7, 3.2], ["L", Vector2(7, 0), Vector2(7, 2)], ["L", Vector2(7, 12), Vector2(7, 14)], ["L", Vector2(0, 7), Vector2(2, 7)], ["L", Vector2(12, 7), Vector2(14, 7)],
 			["L", Vector2(2, 2), Vector2(3, 3)], ["L", Vector2(11, 11), Vector2(12, 12)], ["L", Vector2(12, 2), Vector2(11, 3)], ["L", Vector2(2, 12), Vector2(3, 11)]],
 	"water_can": [["L", Vector2(4, 1), Vector2(10, 1)], ["L", Vector2(3, 3), Vector2(11, 3), Vector2(11, 13), Vector2(3, 13), Vector2(3, 3)], ["R", 5, 7, 4, 4]],
+	"pick": [["L", Vector2(1, 6), Vector2(4, 2), Vector2(8, 1), Vector2(12, 2), Vector2(14, 4)], ["L", Vector2(1, 6), Vector2(5, 4), Vector2(9, 3), Vector2(14, 4)], ["L", Vector2(8, 3), Vector2(3, 14)], ["L", Vector2(9, 3), Vector2(4, 14)]],
 	"bolt": [["L", Vector2(9, 0), Vector2(3, 8), Vector2(7, 8), Vector2(5, 14), Vector2(11, 6), Vector2(7, 6), Vector2(9, 0)]],
 	"crate": [["L", Vector2(1, 3), Vector2(13, 3), Vector2(13, 13), Vector2(1, 13), Vector2(1, 3)], ["L", Vector2(1, 3), Vector2(13, 13)], ["L", Vector2(13, 3), Vector2(1, 13)], ["R", 0, 1, 15, 1]],
 	"box": [["L", Vector2(1, 5), Vector2(13, 5), Vector2(13, 13), Vector2(1, 13), Vector2(1, 5)], ["L", Vector2(0, 2), Vector2(14, 2), Vector2(14, 5), Vector2(0, 5), Vector2(0, 2)], ["R", 5, 8, 4, 1]],

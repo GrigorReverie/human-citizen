@@ -433,6 +433,8 @@ func _busy(cs: CaptainSprite, s: Dictionary, kind: String, _stance: int) -> void
 			cs.load_up = play.cargo != null and play.cargo.carrying()
 			if play.kit.working != "":
 				cs.act = "work"
+			elif play.mine != null and play.mine.hands_busy():
+				cs.act = "work"
 			elif play.body.resting:
 				cs.act = "rest"
 		"crew":

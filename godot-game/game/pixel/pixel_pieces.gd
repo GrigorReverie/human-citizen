@@ -83,6 +83,11 @@ func _init() -> void:
 		var ld: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/lands/lands.json"))
 		lib["pieces"].merge(ld["pieces"], true)
 		lib["atlases"].merge(ld["atlases"], true)
+	# ore in the land (blender/pixel_ore/ore.py): the valley's boulders with what is in them showing (V3Ore)
+	if FileAccess.file_exists("res://pixel/ore/ore.json"):
+		var oe: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ore/ore.json"))
+		lib["pieces"].merge(oe["pieces"], true)
+		lib["atlases"].merge(oe["atlases"], true)
 	# generated caves (blender/pixel_town/cave_gen.py): the rock round the mouth and the cutaway, a pack each (art_here)
 	if FileAccess.file_exists("res://pixel/caves/caves.json"):
 		var cv: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/caves/caves.json"))
