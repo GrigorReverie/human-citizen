@@ -375,6 +375,11 @@ func height_at(x: float, z: float) -> float:
 	return h
 
 
+## lava lies here or within r metres (PlanetSights.lava): no place to set down a ship, a tent or a person
+func lava_near(x: float, z: float, r := 1.0) -> bool:
+	return planet != null and planet.sights.lava(x, z).x > -r
+
+
 func _valley_h(x: float, z: float) -> float:
 	var tx := (x - rect.x) / rect.z * _hw - 0.5
 	var tz := (z - rect.y) / rect.w * _hh - 0.5

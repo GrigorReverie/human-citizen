@@ -31,6 +31,9 @@ var _t := 0.0
 var _might := 0.0
 var _jumps := -1
 var _lamps := []
+var _nearest := Vector3.INF               # the open lava closest to him, and where the lamp there is by now
+var _close := Vector3.INF
+var _beside: Lamp
 var _order := []
 
 
@@ -106,6 +109,14 @@ func _build() -> void:
 	_spit.spread = 55.0
 	(_spit.mesh as QuadMesh).material = dot
 	(_spit.mesh as QuadMesh).size = Vector2.ONE * 0.06
+	_beside = Lamp.new()
+	_beside.name = "LavaLight"
+	_beside.color = Color(1.0, 0.40, 0.12)
+	_beside.reach = 13.0
+	_beside.cone_deg = 180.0
+	_beside.shadows = false
+	_beside.on = false
+	add_child(_beside)
 	_singe = _rising(14, 1.5, Color(0.42, 0.36, 0.34, 0.0), Color(0.30, 0.27, 0.27, 0.50), Color(0.45, 0.42, 0.42, 0.0))
 	_singe.gravity = Vector3(0.4, 0.3, -0.3)
 	_singe.initial_velocity_min = 0.6
@@ -149,6 +160,9 @@ func _process(delta: float) -> void:
 			_embers.emitting = false
 			_smoke.emitting = false
 			_lamps = []
+			_nearest = Vector3.INF
+			_close = Vector3.INF
+			_beside.on = false
 		return
 	if _pass == null:
 		_build()
@@ -165,6 +179,12 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("might", _might * (1.0 - smoothstep(WIDEST * 0.6, WIDEST, view)))
 	_smoke.color = Color(1, 1, 1, lerpf(0.9, 0.55, main.night) * smoothstep(8.0, 40.0, view))
 	_burning(f)
+	_close = _nearest if _close == Vector3.INF or _nearest == Vector3.INF or _close.distance_to(_nearest) > 12.0 else _close.lerp(_nearest, 1.0 - exp(-delta * 5.0))
+	# the lava right beside him lights him, his people and the rover from below (MovingLights: everybody is lit by those)
+	_beside.on = _close != Vector3.INF
+	if _beside.on:
+		_beside.global_position = _close + Vector3(0, 0.7, 0)
+		_beside.power = (1.0 - smoothstep(4.0, 15.0, f.distance_to(_close))) * _might * (0.94 + 0.06 * sin(_clock * 2.9)) * lerpf(0.45, 2.4, main.night)
 	_t -= delta
 	if _t <= 0.0 or _jumps != main.jumps:
 		if _jumps != main.jumps:
@@ -179,7 +199,7 @@ func _process(delta: float) -> void:
 func _fill(f: Vector3, view: float) -> void:
 	var c := Vector2i(floori(f.x / (CELL * SQ)), floori(f.z / (CELL * SQ)))
 	var reach := minf(view * 0.78 + 14.0, CELL * N * 0.5 - 16.0) / (CELL * SQ)
-	var left := 2
+	var left := 1
 	for o: Vector2i in _order:
 		if Vector2(o).length() > reach:
 			break
@@ -193,7 +213,7 @@ func _fill(f: Vector3, view: float) -> void:
 		left -= 1
 		if left == 0:
 			break
-	if left < 2:
+	if left < 1:
 		_img = Image.create_from_data(N, N, false, Image.FORMAT_RGBAF, _data.to_byte_array())
 		_img.convert(Image.FORMAT_RGBAH)
 		_tex.update(_img)
@@ -259,9 +279,14 @@ func _rise(f: Vector3, view: float) -> void:
 	_smoke.emitting = not big.is_empty() and view < 130.0
 	if not big.is_empty():
 		_smoke.emission_points = big
+	_nearest = Vector3.INF
+	for e in near:
+		for p: Vector3 in e[1][0]:
+			if p.distance_squared_to(f) < _nearest.distance_squared_to(f):
+				_nearest = p
 	# its light on what stands beside it: a few lamps lying in the nearest lava
 	near.sort_custom(func(p, q): return p[0] < q[0])
-	_lamps = near.slice(0, 5).map(func(e): return e[1])
+	_lamps = near.slice(0, 4).map(func(e): return e[1])
 
 
 ## somebody's boots, or a tyre, stand in lava: sparks and smoke there for as long as this is called
@@ -294,7 +319,7 @@ func lamps() -> Array:
 		var k := (1.0 - smoothstep(24.0, 46.0, d)) * _might * (clampf(a[2] / 16.0, 0.5, 1.0) if a[3] else clampf(a[2] / 8.0, 0.2, 0.5))
 		if k > 0.02:
 			var fl := 0.94 + 0.06 * sin(_clock * 2.3 + i * 2.0) * sin(_clock * 0.9 + i)
-			out.append([a[1] + Vector3(0, 1.1, 0), Color(1.0, 0.36, 0.09) * k * fl * lerpf(0.22, 2.3, main.night), 15.0 if a[3] else 8.0, -0.1, true])
+			out.append([a[1] + Vector3(0, 1.1, 0), Color(1.0, 0.36, 0.09) * k * fl * lerpf(0.22, 1.7, main.night), 15.0 if a[3] else 8.0, -0.1, true])
 	return out
 
 

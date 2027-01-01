@@ -249,7 +249,7 @@ func _camp(k: Dictionary, h: Vector2) -> bool:
 
 func _flat(q: Vector2, r: float) -> bool:
 	var h: float = main.ground.height_at(q.x, q.y)
-	if main.ground.kinds_at(q.x, q.y).g > 0.04:
+	if main.ground.kinds_at(q.x, q.y).g > 0.04 or main.ground.lava_near(q.x, q.y, r + 3.0):
 		return false
 	for i in 8:
 		var e := q + Vector2.from_angle(TAU * i / 8.0) * r

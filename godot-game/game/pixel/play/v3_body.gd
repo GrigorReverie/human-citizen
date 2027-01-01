@@ -337,7 +337,7 @@ func can_camp() -> bool:
 	if town.has_point(p) or p.distance_to(ValleyMap.PAD) < 70.0:
 		return false
 	var k: Color = main.ground.kinds_at(p.x, p.y)
-	return k.g < 0.05
+	return k.g < 0.05 and not main.ground.lava_near(p.x, p.y, 9.0)
 
 
 ## the camp itself (kit, crew at work, cooking, power) is V3Camp now; `camp` here stays the word that there is one

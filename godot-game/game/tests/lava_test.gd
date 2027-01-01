@@ -159,6 +159,13 @@ func _run() -> void:
 	# the squad's way: round a red one when that is near, across when it is not
 	var r0: Array = main.walker().route(Vector3((red - way * 8.0).x, 0, (red - way * 8.0).y), Vector3((red + way * 8.0).x, 0, (red + way * 8.0).y))
 	_ok(not r0.is_empty(), "the squad finds a way to the other side (%d corners)" % r0.size())
+	# ships
+	_ok(not main.play.land_check(red)["ok"] and not main.play.land_check(wide)["ok"], "no ship sets down on it")
+	var clear := 0
+	for i in 12:
+		var q = main.jumper.dry(c + Vector2(400.0 + i * 260.0, 0).rotated(i * 2.4))
+		clear += 1 if q != null and main.play.land_check(q)["ok"] else 0
+	_ok(clear >= 11, "and there is room for her beside it (%d of 12 places)" % clear)
 	# ash
 	var n := 0
 	var sum := 0.0

@@ -1136,7 +1136,7 @@ void fragment() {
 		// and lights the ground beside it, far out at night; by day the sun is the stronger only some steps away
 		float wide = lav.y <= LV_THIN ? 0.50 : 1.0;
 		float dark = 1.0 - smoothstep(0.0, 0.45, sun_dir.y);
-		float gl = exp(lav.x / (1.6 + 1.6 * wide)) * 1.35 * mix(0.75, 1.0, wide) + (exp(lav.x / 9.0) - 0.07) * (0.20 + 0.75 * dark) * wide;
+		float gl = exp(lav.x / (1.6 + 1.6 * wide)) * 1.35 * mix(0.75, 1.0, wide) + (exp(lav.x / 9.0) - 0.07) * (0.20 + 1.15 * dark) * wide;
 		own_light = (base * 0.95 + 0.045) * vec3(1.0, 0.32, 0.07) * max(gl, 0.0) * (0.94 + 0.06 * sin(TIME * time_k * 1.3 + px_noise(nz / 17.0) * 6.0));
 		if (cold > 0.0) {
 			own_light += sp_crust_glow(nz, -lav.x, TIME * time_k, max(px_m, 0.01)) * cold;
