@@ -45,6 +45,11 @@ func rest(p: Vector2, s := 0.35) -> void:
 	hud._holds(0.0)
 
 
+func tap(p: Vector2) -> void:
+	hud._down(0, p)
+	hud._up(0, p)
+
+
 func stand(p: Vector2) -> void:
 	main.captain.position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
 
@@ -60,18 +65,20 @@ func _process(_d) -> bool:
 	var pt := V3Style.pt(1)
 	match f:
 		45:
-			ok(btn("scan") != Vector2.ZERO, "SCAN has its own button on foot")
-			hud._down(0, btn("scan"))
-			hud._up(0, btn("scan"))
+			ok(btn("scan") == Vector2.ZERO, "no SCAN on the main screen on foot")
+			hud.device.open("crew")
+		50:
+			tap(hud.device.scan_rect().get_center())
 			ok(ui.list_open and sc.charge == 4.0, "his very first tap asks what to scan for")
-		52:
+		56:
 			snap("choice")
 			var r: Rect2 = ui.row_rect(4)
 			hud._down(0, r.get_center())
 			hud._up(0, r.get_center())
+			ok(hud.device.tab == "map", "the watch turns to its map for the answer")
 			ok(not ui.list_open and sc.kind == "tech" and sc.charge < 3.2, "a tap on Machines scans for machines and takes a charge")
 			ok(sc.echoes.values().all(func(e): return e["kind"] == "tech") and sc.echoes.has("tech:rover") and sc.echoes["tech:rover"]["sharp"], "one kind per scan: %s" % str(sc.echoes.keys()))
-			var p := btn("scan")
+			var p: Vector2 = hud.device.scan_rect().get_center()
 			rest(p)
 			ok(ui.list_open, "holding it opens the choice")
 			hud._move(0, p - Vector2(60 * pt, 0))
@@ -85,8 +92,27 @@ func _process(_d) -> bool:
 			hud._down(0, Vector2(20, 300))
 			hud._up(0, Vector2(20, 300))
 			ok(not ui.list_open and sc.kind == "ore", "a tap outside closes it")
+			ok(hud.device.is_open(), "... and the watch stays open")
 		70:
 			snap("ore_me")
+			main.play.press("crew_join:Kaia")
+			hud.device.open("crew")
+			hud.device.crew_open = "Kaia"
+		74:
+			snap("crew")
+			var at := Vector2.ZERO
+			for r in hud.device._rows:
+				if r[1] == "crew_scan":
+					at = (r[0] as Rect2).get_center()
+			ok(at != Vector2.ZERO, "Kaia's orders on the watch have her beacon scan")
+			rest(at)
+			ok(ui.list_open and ui._list_way == "beacon", "holding it opens the same choice")
+			var q: Vector2 = ui.row_rect(5).get_center()
+			hud._up(0, at)
+			tap(q)
+			ok(sc.kind == "under" and String(main.play.crew._then.get("Kaia", "")) == "scan", "picking sends her to scan for it")
+			main.play.press("crew_all:follow")
+			hud.device.close()
 		100:
 			# a far place: rough, the same from the same spot, sharp from another one
 			w.PLACES["t_far"] = {"name": "Test ruin", "kind": "view", "at": base + Vector2(150, 0), "see": 0.0}
@@ -143,10 +169,12 @@ func _process(_d) -> bool:
 			var t := String(main.play.press("scan_dig:" + String(c["id"])))
 			ok(t.begins_with("Dug up"), t)
 			ok(sc.markers().is_empty() or not sc.caches[c["id"]]["dug"], "what is dug up is gone")
+			var was: String = sc.kind
 			var s: Dictionary = sc.save_state()
 			sc.caches = {}
+			sc.kind = "place" if was != "place" else "ore"
 			sc.load_state(JSON.parse_string(JSON.stringify(s)))
-			ok(sc.caches.has(c["id"]) and sc.kind == "ore", "the save remembers")
+			ok(sc.caches.has(c["id"]) and sc.kind == was, "the save remembers")
 			stand(base)
 		170:
 			sc.kind = "under"
@@ -172,6 +200,10 @@ func _process(_d) -> bool:
 			ok(main.storm.next_kind() == "sand", "and what it says is what comes")
 		225:
 			snap("weather")
+			hud.device.open("map")
+			ok(ui.sky_rect().size.x > 0.0, "the forecast shows with the watch open")
+			ok(not ui.sky_rect().intersects(hud.device.sheet()), "... beside it, not over it")
+			hud.device.close()
 			main.storm.auto = false
 		230:
 			# a storm halves the reach

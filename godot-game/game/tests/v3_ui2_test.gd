@@ -128,6 +128,7 @@ func _process(_d):
 				if t[0] == "map":
 					tap((t[3] as Rect2).get_center())
 		84:
+			main.play.scan.chosen = true           # (his very first tap would ask what to scan for)
 			for t in hud.device._tabs():
 				if t[0] == "scan":
 					tap((t[3] as Rect2).get_center())

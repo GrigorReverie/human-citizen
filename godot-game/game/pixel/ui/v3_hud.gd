@@ -1331,8 +1331,8 @@ func _scan_hold(t: Dictionary) -> bool:
 			if not h.is_empty():
 				close_ring()
 		"device":
-			if device.scan_rect().has_point(t["pos"]) and signal_here():
-				h = {"way": scans.scan.way(), "fire": func(): device.scan()} if scans.ready_() else {}
+			h = scans.holds(device.scan_id(t["pos"]))
+			if not h.is_empty():
 				device.drop_touch(t)
 	if h.is_empty():
 		return false
