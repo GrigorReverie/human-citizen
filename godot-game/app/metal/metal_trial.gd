@@ -4,11 +4,16 @@ extends CanvasLayer
 ## same three views in either way and keeps both results side by side. Another way needs a new start of the app.
 
 const CFG := "user://graphics.cfg"
-const BOOK := "user://graphics_trial.json"
+const BOOK := "user://graphics_trial_2.json"
 const START := {"save": "0", "at": "-12,38", "t": "16"}
-const VIEWS := [["Landing pad", Vector2(-12, 38), 50.0], ["Halden", Vector2(100, -20), 50.0], ["Market, close", Vector2(100, -20), 26.0], ["Open grass", Vector2(66, -190), 50.0]]
-const MEM := "Memory for pictures, MB"
+const FOOT := "user://app_mem.txt"     # the whole app's memory as iOS counts it, written once a second by mem_watch.cpp
+const MARKET := Vector2(100, -20)
+# name, where, how wide the view, how many times the pixels that are worked out: the screen hides what lies above its own rate
+const VIEWS := [["Landing pad", Vector2(-12, 38), 50.0, 1.0], ["Market, close", MARKET, 26.0, 1.0], ["Market, 2x the work", MARKET, 26.0, 2.0],
+	["Market, 4x the work", MARKET, 26.0, 4.0], ["Market, 8x the work", MARKET, 26.0, 8.0]]
+const MEM := "Whole app's memory, MB"
 const SETTLE := 5.0
+const SETTLE_SAME := 2.0             # (the same place once more, only heavier)
 const TAKE := 4.0
 const NAMES := {"gl": "TODAY'S GRAPHICS", "metal": "METAL"}
 const INK := Color(0.055, 0.052, 0.05, 0.94)
@@ -31,6 +36,7 @@ var _slow := 0.0
 var _fps := 0.0
 var _tick := 0.0
 var _back := {}
+var _scale := 1.0
 var _hits := {}
 var _f: Font = load("res://ui/fonts/BarlowCondensed-SemiBold.ttf")
 var _fm: Font = load("res://ui/fonts/BarlowCondensed-Medium.ttf")
@@ -51,6 +57,8 @@ func _ready() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(BOOK)) if FileAccess.file_exists(BOOK) else null
 	if d is Dictionary:
 		book = d
+	else:
+		book["want"] = way            # (the first start of this build: whichever way the last one was left in)
 	if book["want"] != way:
 		note = "Metal didn't start, so this is today's graphics."
 		open = true
@@ -98,6 +106,9 @@ func measure() -> void:
 	FrameCap.idle = false
 	RenderingServer.render_loop_enabled = true
 	main.time_run = false
+	_back["q"] = main.quality.auto if main.get("quality") != null else false
+	if main.get("quality") != null:
+		main.quality.auto = false       # (nothing may give way by itself while it measures)
 	main.hour = 16.0
 	at = -1
 	_next()
@@ -116,6 +127,11 @@ func _next() -> void:
 	main.captain.global_position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
 	main.rig._goal = VIEWS[at][2]
 	main.rig.size = VIEWS[at][2]
+	if VIEWS[at][3] > 1.0:
+		if VIEWS[at - 1][3] == 1.0:
+			_scale = get_viewport().scaling_3d_scale
+		main.pixel.set_process(false)
+		get_viewport().scaling_3d_scale = minf(_scale * sqrt(VIEWS[at][3]), 2.0)
 
 
 func _over() -> void:
@@ -124,6 +140,9 @@ func _over() -> void:
 	main.rig._goal = _back["z"]
 	main.hour = _back["h"]
 	main.time_run = _back["r"]
+	main.pixel.set_process(true)
+	if main.get("quality") != null:
+		main.quality.auto = _back["q"]
 	Engine.max_fps = int(FrameCap.cap_fps)
 	main.frame_cap.set_process(FrameCap.cap_fps > 0.0)
 	_keep()
@@ -139,16 +158,22 @@ func _process(_d: float) -> void:
 	if at >= 0:
 		Engine.max_fps = 0
 		_t += minf(ms, 500.0) / 1000.0
-		if _t > SETTLE:
+		if main.get("grass") != null:
+			main.grass._slow = 0.0
+		var wait := SETTLE if VIEWS[at][3] == 1.0 else SETTLE_SAME
+		if _t > wait:
 			_n += 1
 			_sum += ms
 			_slow = maxf(_slow, ms)
-		if _t > SETTLE + TAKE and _n >= 5:
+		if _t > wait + TAKE and _n >= 5:
 			if not book["res"].has(way):
 				book["res"][way] = {}
 			book["res"][way][VIEWS[at][0]] = [snappedf(1000.0 * _n / _sum, 0.1), snappedf(_slow, 0.1)]
-			var mb := roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
-			book["res"][way][MEM] = [maxi(mb, int(book["res"][way].get(MEM, [0])[0]) if at > 0 else 0)]      # (the most of the four views)
+			if VIEWS[at][3] == 1.0:
+				var mb := int(FileAccess.get_file_as_string(FOOT)) if FileAccess.file_exists(FOOT) else 0
+				if mb == 0:                    # (on a computer: the engine's own count)
+					mb = roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+				book["res"][way][MEM] = [maxi(mb, int(book["res"][way].get(MEM, [0])[0]) if at > 0 else 0)]
 			_next()
 	_tick += ms
 	if _tick > 400.0:

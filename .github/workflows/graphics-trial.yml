@@ -78,6 +78,8 @@ jobs:
           mkdir -p ../app/build
           "$GODOT" --headless --export-release "iPhone" ../app/build/HaldenFlats.ipa 2>&1 | tail -30
           ls -la ../app/build
+          d=$(find ../app/build -name dummy.cpp | head -1)
+          [ -n "$d" ] && cat ../app/metal/mem_watch.cpp >> "$d" && grep -c MemWatch "$d"
 
       - name: Build
         working-directory: godot-game/app/build
