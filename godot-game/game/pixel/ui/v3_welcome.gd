@@ -687,6 +687,9 @@ func rows() -> Array:
 	if _cap0 > 0.0:
 		out += [["Phone"], ["pace", "Smoothness", ["Cooler", "30 a second", "Up to 60"], 0 if cool else 2 if fast else 1] if AppBuild.on() \
 			else ["cool", "Cooler phone", ["Off", "On"], int(cool)]]
+	if AppGraphics.here():
+		var w := AppGraphics.next()
+		out += [["gfx", "Graphics" if w == AppGraphics.way() else "Close the app and open it", ["As before", "Metal"], int(w == "metal")]]
 	return out
 
 
@@ -731,6 +734,8 @@ func _choose(id: String, i: int) -> void:
 		"cool":
 			cool = i == 1
 			_save_cfg()
+		"gfx":
+			AppGraphics.choose("metal" if i == 1 else "before")
 
 
 # ------------------------------------------------------------------ sheets

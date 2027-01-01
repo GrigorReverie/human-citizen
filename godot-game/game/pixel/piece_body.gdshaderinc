@@ -87,7 +87,11 @@ uniform float inside = 0.0;         // (its own copy of the material: instance u
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
 // its cutaway picture has replaced it (x, 0..1). The swap is an ordered dither, so the pixel look holds.
 #ifndef DEPTH_K
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define DEPTH_K 0.5
+#else
+#define DEPTH_K 1.0
+#endif
 #endif
 
 // An iPhone takes at most 16 handed-on values in one program (the rover's had 17, so Godot refused it there and she was

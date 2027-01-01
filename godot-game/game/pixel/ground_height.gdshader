@@ -30,4 +30,9 @@ void fragment() {
 	float lo = v - hi * 256.0;
 	vec3 c = vec3(hi / 255.0, lo / 255.0, 0.0);
 	ALBEDO = out_srgb > 0.5 ? to_lin(c) : c;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// (Metal draws these into numbers that lose nothing; the shadows are tuned to what the browser's 8 bits make of them)
+	c = c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
+	ALBEDO = floor(max(1.055 * pow(c, vec3(0.416666667)) - 0.055, vec3(0.0)) * 255.0 + 0.5) / 255.0;
+#endif
 }

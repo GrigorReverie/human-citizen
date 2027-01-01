@@ -151,6 +151,7 @@ func _ready() -> void:
 	_env.background_color = Color(0.1, 0.1, 0.12)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	MetalLook.fit(_env)
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
