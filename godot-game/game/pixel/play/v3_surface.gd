@@ -680,6 +680,9 @@ func pace_cap() -> float:
 	var c := cave_at(p)
 	if c > 0.0:
 		return SWIM_V / 1.9 if c >= SWIM_IN else depth_pace(c)
+	var lava = main.get("play").get("lava") if main.get("play") != null else null
+	if lava != null and lava.leaping(main.cs):
+		return 1.0                                     # loose ground can't hold anyone who is over it
 	return pace(p)
 
 

@@ -28,7 +28,7 @@ const LANE_OF := [0, 0, 0, 0, 3, 4, 3, 4, 3, 4, 1, 2, 1, 2, 1, 2]
 const MUD := Color(0.30, 0.20, 0.13)
 const SOIL := {&"mud": Color(0.30, 0.20, 0.13), &"sand": Color(0.78, 0.64, 0.45), &"dust": Color(0.66, 0.52, 0.40),
 		&"salt": Color(0.86, 0.84, 0.80),
-		&"ash": Color(0.47, 0.45, 0.46), &"red": Color(0.66, 0.36, 0.25), &"snow": Color(0.92, 0.95, 1.0), &"paving": Color(0.5, 0.48, 0.45)}
+		&"ash": Color(0.47, 0.45, 0.46), &"red": Color(0.57, 0.36, 0.27), &"snow": Color(0.92, 0.95, 1.0), &"paving": Color(0.5, 0.48, 0.45)}
 
 var wet := PackedFloat32Array()
 var mud := PackedFloat32Array()

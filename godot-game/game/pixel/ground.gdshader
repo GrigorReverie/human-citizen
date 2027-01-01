@@ -459,7 +459,7 @@ void step_look(inout vec3 c, inout vec3 n, vec4 b, vec4 who, vec2 xz, float wet,
 		// grass: no hole, the blades lie flat the way he went, paler in the middle, a dark edge where the others stand
 		float laid = smoothstep(0.22, 0.5, who.z);
 		c *= 1.0 - smoothstep(0.02, 0.15, who.z) * (1.0 - laid) * 0.42;
-		c = mix(c, c * mix(vec3(1.30, 1.24, 1.02), vec3(1.85, 1.70, 1.22), step(0.45, gr)) + vec3(0.025, 0.022, 0.0), laid * 0.9);
+		c = mix(c, c * mix(vec3(1.22, 1.18, 1.00), vec3(1.58, 1.48, 1.16), step(0.45, gr)) + vec3(0.018, 0.016, 0.0), laid * 0.9);
 		c *= 1.0 - b.x * 0.30 * step(gr, 0.35);
 		lean = 0.0;
 	} else if (kd == 6) {
