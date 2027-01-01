@@ -184,7 +184,7 @@ func _wheels(h: float) -> PackedFloat32Array:
 	return y
 
 
-## [how high her middle rides, nose up or down, leaning]
+## [how high her middle rides, nose up +, right side up +]
 func _lean(y: PackedFloat32Array) -> Array:
 	var n := y.size()
 	var left := 0.0
@@ -194,4 +194,4 @@ func _lean(y: PackedFloat32Array) -> Array:
 			left += y[i]
 		else:
 			right += y[i]
-	return [(y[0] + y[1] + y[n - 2] + y[n - 1]) * 0.25, atan2((y[0] + y[1]) * 0.5 - (y[n - 2] + y[n - 1]) * 0.5, AXLE_F - AXLE_R), atan2((left - right) / (n * 0.5), TRACK * 2.0)]
+	return [(y[0] + y[1] + y[n - 2] + y[n - 1]) * 0.25, atan2((y[0] + y[1]) * 0.5 - (y[n - 2] + y[n - 1]) * 0.5, AXLE_F - AXLE_R), atan2((right - left) / (n * 0.5), TRACK * 2.0)]

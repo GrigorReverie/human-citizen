@@ -208,7 +208,7 @@ func _place(delta: float) -> void:
 	o.global_position = position
 	o.heading = heading
 	o.pitch = _pitch + _squat
-	o.roll = -_roll
+	o.roll = _roll                       # (right side up +. Until 01-01 it was turned round: on any side slope she leaned out over her low wheels)
 	o.low = low
 	o.ramp = ramp
 	o.mast = mast
