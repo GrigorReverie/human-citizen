@@ -1,7 +1,8 @@
 class_name AppHealth
 extends CanvasLayer
 ## How the app runs, written down in the background (1-1, Grigor: "integrate in terms of measuring performance, looking at
-## what might be breaking ... more on the background for the developer side of it"). Only in the iPhone app.
+## what might be breaking ... more on the background for the developer side of it"). For the iPhone app; in Game in
+## Claude it runs without a page and keeps nothing, and only feeds the bug reports (pixel/play/bug_reports.gd).
 ## Every second of play goes to the place and way of moving it was spent in: usual and lowest speed, slowest picture,
 ## most video memory. What the engine reports as broken is kept too, and how each session ended (V3BlackBox judges that).
 ## It stays on the phone: nothing is sent, nobody pays for it. The page (YOU, "How the app runs") puts it all on one
@@ -12,6 +13,7 @@ const SAVE_EVERY := 20.0
 const SPOTS := 9                   # on the page
 const MAX_SPOTS := 60              # kept
 const MAX_ERRS := 12
+const SLOW := 20.0                 # pictures a second, over 20 s in one place: a bug report
 
 var fb: FeedbackHook
 var book := {"build": "", "spots": {}, "errs": {}, "ends": []}
@@ -26,12 +28,17 @@ class Ears extends Logger:
 	var lock := Mutex.new()
 	var got: Array = []
 
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _traces: Array[ScriptBacktrace]) -> void:
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, traces: Array[ScriptBacktrace]) -> void:
 		if error_type == ERROR_TYPE_WARNING:
 			return
+		var via := ""
+		for t in traces:
+			if not t.is_empty():
+				via = t.format(0, 2)
+				break
 		lock.lock()
 		if got.size() < 40:
-			got.append("%s (%s:%d %s)" % [(rationale if rationale != "" else code).left(120), file.get_file(), line, function])
+			got.append([via, "%s (%s:%d %s)" % [(rationale if rationale != "" else code).left(200), file.get_file(), line, function]])
 		lock.unlock()
 
 	func take() -> Array:
@@ -72,7 +79,9 @@ func ended(title: String, doing: String, up: float) -> void:
 func second(spot: String, doing: String, fps: float, slow_ms: float, mb: int) -> void:
 	_up += 1.0
 	_t += 1.0
-	for e in _ears.take():
+	for g in _ears.take():
+		var e: String = g[1]
+		BugReports.tell("error", e, {"stack": String(g[0]).left(900)})
 		if book["errs"].has(e) or book["errs"].size() < MAX_ERRS:
 			book["errs"][e] = int(book["errs"].get(e, 0)) + 1
 	var s: Dictionary = book["spots"]
@@ -86,12 +95,16 @@ func second(spot: String, doing: String, fps: float, slow_ms: float, mb: int) ->
 		o["slow"] = maxf(o["slow"], roundf(slow_ms))
 		o["mb"] = maxi(int(o["mb"]), mb)
 		s[spot] = o
+		if int(o["n"]) >= 20 and float(o["sum"]) / int(o["n"]) < SLOW:
+			BugReports.tell("slow place", spot, {"usual": roundi(float(o["sum"]) / int(o["n"])), "slowest_ms": o["slow"]})
 	if _t >= SAVE_EVERY:
 		write()
 
 
 func write() -> void:
 	_t = 0.0
+	if not AppBuild.on():
+		return
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(book))

@@ -19,7 +19,7 @@ const LOG_FILE := "user://black_box_log.json"
 const BEAT := 2.0
 const WATCH := 0.5
 const SHOW_AFTER := 4.0
-const MAX_EVENTS := 12
+const MAX_EVENTS := 15
 const MAX_LOG := 8
 const AMBER := Color("e0a43a")
 
@@ -263,6 +263,11 @@ func _note(text: String) -> void:
 	_events.append({"at": int(uptime), "e": text})
 	while _events.size() > MAX_EVENTS:
 		_events.pop_front()
+
+
+## the last things that happened, with the second they happened in
+func trail() -> Array:
+	return _events.map(func(e): return "%d s: %s" % [e["at"], e["e"]])
 
 
 func _beat() -> void:

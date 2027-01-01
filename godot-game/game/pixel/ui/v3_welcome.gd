@@ -748,6 +748,7 @@ func unstick() -> void:
 	if m.play.combat.in_fight():
 		hud.toast("Not in the middle of a fight.")
 		return
+	BugReports.tell("said: I'm stuck", "at %s" % str(m.captain.position.round()))
 	var at: Vector3 = m.play.kit.ramp() + Vector3(-1.5, 0, 1.5)
 	m.captain.position = Vector3(at.x, m.ground.height_at(at.x, at.z), at.z)
 	m.ctl.goto = null

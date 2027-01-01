@@ -47,8 +47,11 @@ jobs:
 
       - name: Game into an Xcode project
         working-directory: godot-game/game
+        env:
+          REPORT_FORM: ${{ secrets.REPORT_FORM }}
         run: |
           set -e
+          python3 ../app/form.py pixel/report_to.txt
           # (the working name on the phone; the game's own name is not settled)
           sed -i '' 's|^config/name=.*|config/name="Halden Flats"|; s|^config/description=.*|config/description=""|' project.godot
           sed -i '' "s|^application/version=.*|application/version=\"$GITHUB_RUN_NUMBER\"|" export_presets.cfg

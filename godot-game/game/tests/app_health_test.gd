@@ -10,6 +10,7 @@ func _process(_d: float) -> bool:
 	f += 1
 	if f == 2:
 		DirAccess.remove_absolute(AppHealth.FILE)
+		DirAccess.remove_absolute(BugReports.FILE)
 		V3Style.phys = root.size.x / root.get_visible_rect().size.x
 		V3Style.unit = 1.0 / V3Style.phys
 		fb = FeedbackHook.new()
@@ -27,6 +28,19 @@ func _process(_d: float) -> bool:
 		ok(t.contains("Halden, on foot: 29 / 17"), "usual and lowest speed")
 		ok(not t.contains("the pad"), "resting isn't counted")
 		ok(t.contains("a test error") and t.contains("x2"), "errors are kept and counted")
+		var r: Array = fb.reports.waiting
+		var e: Array = r.filter(func(x): return x["kind"] == "error" and x["text"].contains("a test error"))
+		ok(e.size() == 1 and e[0]["times"] == 2 and String(e[0]["stack"]).contains("app_health_test"), "an error reports itself once, with its count and call stack")
+		var sl: Array = r.filter(func(x): return x["kind"] == "slow place")
+		ok(sl.is_empty(), "22 a second is no slow place")
+		for i in 21:
+			h.second("the wreck, on foot", "on foot", 12.0, 90.0, 300)
+		ok(r.any(func(x): return x["kind"] == "slow place" and x["usual"] == 12), "a slow place reports itself")
+		for i in 50:
+			BugReports.tell("x", "n%d" % i)
+		ok(r.size() <= BugReports.MOST, "no more than 20 a session")
+		ok(JSON.parse_string(FileAccess.get_file_as_string(BugReports.FILE))["waiting"].size() == r.size(), "kept on the phone until sent")
+		print(JSON.stringify(e[0]))
 		h.write()
 		var g := AppHealth.new()
 		g.setup(fb)
@@ -37,5 +51,6 @@ func _process(_d: float) -> bool:
 	if f == 8:
 		root.get_texture().get_image().save_png("/tmp/health.png")
 		DirAccess.remove_absolute(AppHealth.FILE)
+		DirAccess.remove_absolute(BugReports.FILE)
 		return true
 	return false

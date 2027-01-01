@@ -2123,6 +2123,7 @@ func _unstick() -> void:
 			q.y = ground.height_at(q.x, q.z)
 			if not _trapped(q) and not _cliff_locked(q):
 				captain.position = q
+				BugReports.tell("trapped at the start", str(c.round()))
 				print("V3: captain started trapped at %s, moved to %s" % [str(c.round()), str(q.round())])
 				return
 
