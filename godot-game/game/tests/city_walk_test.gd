@@ -1,7 +1,7 @@
 extends SceneTree
 ## The city street (12-31): in at the door by a tap, every floor by its stairs and back, the stick up a flight, what there
 ## is to do, the people, out again. xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30
-##   --path . -s res://tests/city_walk_test.gd -- part=up|down|do      (all without part; out=DIR for stills)
+##   --path . -s res://tests/city_walk_test.gd -- part=up|down|do|lanes      (all without part; out=DIR for stills)
 var main
 var fails := 0
 var out := ""
@@ -35,6 +35,8 @@ func _initialize():
 		plan += [["do", _ground], ["do", func(): _at("", Vector2(-9.5, 1.5))], ["wait", 1.2], ["tap", Vector3(-1.0, 4.5, 6.0)], ["until", func(): return lv() == "0" and not main.auto_busy(), 25.0, "a tap on the front walks him in"], ["wait", 0.6], ["shot", "1_bar"],
 			["stair", "up1", "1"], ["wait", 0.6], ["shot", "2_clinic"], ["stair", "up2", "2"], ["wait", 0.6], ["shot", "3_rooms"], ["stair", "up2", "1"], ["stair", "up1", "0"], ["stair", "down", "c"], ["wait", 0.9], ["shot", "4_cellar"], ["stair", "down", "0"],
 			["tapout", Vector2(-9.0, 0.0)], ["until", func(): return lv() == "" and main.captain.position.z > c().hp.z + 6.5, 40.0, "a tap on the street from inside walks him out"], ["wait", 1.0], ["shot", "5_out"]]
+	if part == "lanes":
+		plan += [["do", _ground]]
 	if part in ["", "down"]:
 		plan += [["do", func(): _at("0", Vector2(0.5, -5.0))], ["wait", 0.5], ["stick", Vector3(1, 0, 0), func(): return lv() == "1" and rel().y > 3.4, 12.0, "up a flight by the stick"],
 			["do", func(): _at("0", c().nearest("0", -2.6, -3.6))], ["wait", 0.5], ["stick", Vector3(0, 0, -1), func(): return rel().z < -4.5 or lv() != "0", 3.0, "the rail of the cellar stairs holds him", true],
@@ -103,6 +105,16 @@ func _through(a: Vector2, b: Vector2) -> bool:
 				been[k] = true
 				if free.call(q + d):
 					todo.append(q + d)
+	# (where it stops: # = blocked, o = reached from a; north and east up and right)
+	var y := box.end.y
+	while y > box.position.y:
+		var row := ""
+		var x := box.position.x
+		while x < box.end.x:
+			row += "#" if not free.call(Vector2(x, y)) else "o" if been.has(Vector2i((Vector2(x, y) / g).round())) else "."
+			x += g
+		print("  %6.2f %s" % [y, row])
+		y -= g
 	return false
 
 

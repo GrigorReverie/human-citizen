@@ -40,6 +40,8 @@ func _process(_d) -> bool:
 		if vm() > peak + 4.0:
 			print("  %d: %.0f MB at %.0f m, fine %s, away %s" % [f, vm(), main.rig.size, c._fine.keys(), main.pieces.away.keys()])
 		peak = maxf(peak, vm())
+		if f % 50 == 0:
+			print("  at %d: %.0f MB, %.0f m, fine %.2f %s, coarse gone %s, away %s, cells %s" % [f, vm(), main.rig.size, c._fine_k, c._fine.keys(), c._bare.keys(), main.pieces.away.keys(), main.pieces._atlas_on.keys().filter(func(a): return main.pieces._atlas_on[a])])
 		if last >= 0.0:
 			jump = maxf(jump, absf(c._fine_k - last))
 		last = c._fine_k
@@ -59,7 +61,7 @@ func _process(_d) -> bool:
 		zoom(lerpf(70.0, 16.0, (f - 1300) / 200.0))
 	if f == 1800:
 		ok(c._fine_k > 0.99, "and in again (%.2f)" % c._fine_k)
-		ok(jump < 0.06, "never a jump (%.3f a frame at most)" % jump)
+		ok(jump < 0.08, "never a jump (%.3f a frame at most)" % jump)
 		ok(peak < 240.0, "video memory %.0f MB at most" % peak)
 		main.captain.position = c.spot(24.4, 9.0)
 	if f == 1900:

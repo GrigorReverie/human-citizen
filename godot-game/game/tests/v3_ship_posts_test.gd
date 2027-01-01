@@ -35,7 +35,7 @@ func go(s: String) -> void:
 
 func late(s: int, what: String) -> bool:
 	if f - t0 > 30 * s:
-		ok(false, what + " (%s)" % str(main.play.crew.posts.who.get("Tomas", {})))
+		ok(false, what + " (%s)" % str(main.play.crew.posts.who.get("Kaia" if stage == "come" else "Tomas", {})))
 		end()
 		return true
 	return false
@@ -118,7 +118,7 @@ func _process(_d: float) -> bool:
 				if shots != "":
 					main.get_viewport().get_texture().get_image().save_png("%s/posts_%s.png" % [shots, l[4]])
 				if k == 1:
-					ok(cr.markers().any(func(m): return m["key"] == "crew_Tomas" and m["items"][1][0] == "COME WITH ME"), "his mark offers TALK and COME WITH ME")
+					ok(cr.markers().any(func(m): return m["key"] == "crew_Tomas" and m["items"][0][0] == "TALK" and m["items"][-1][0] == "COME WITH ME"), "his mark offers TALK and COME WITH ME")
 				k += 1
 				go("looks" if k < looks.size() else "call")
 		"call":

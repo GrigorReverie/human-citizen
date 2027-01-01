@@ -74,7 +74,7 @@ func _process(dt: float) -> void:
 	var hrs: float = play.people.game_hours()
 	var dh := maxf(0.0, hrs - _hours_seen) if _hours_seen >= 0.0 else 0.0
 	_hours_seen = hrs
-	var flying: bool = not main._parked
+	var flying: bool = main.in_air()
 	var core = main.get("core")
 	if flying and core != null:
 		bump("engines", dt / 6000.0)
@@ -83,9 +83,9 @@ func _process(dt: float) -> void:
 		last_landing_vs = maxf(0.0, -float(core.vy))
 		if core != _core_done:
 			_apply(core)
-	if main._parked and not _was_parked:
+	if not flying and not _was_parked:
 		hard_landing(last_landing_vs)
-	_was_parked = main._parked
+	_was_parked = not flying
 	bump("coils", dt / 30000.0 + dh * 0.002)
 	bump("filter", dh * 0.02)
 	bump("seals", dh * 0.008)
@@ -131,11 +131,15 @@ func _repaired() -> void:
 	if part == "":
 		return
 	var spare: String = parts_t[part][1]
-	if play.kit.pack.take(spare, 1) <= 0:
-		state.supplies.take(spare, 1)
+	_use_spare(part, spare)
 	state.parts[part] = maxf(float(state.parts[part]), FIX_TO)
 	dirt[part] = 0.0
 	play.note("%s replaced: now %s." % [parts_t[part][0], word(eff(part))])
+
+
+func _use_spare(_part: String, spare: String) -> void:
+	if play.kit.pack.take(spare, 1) <= 0:
+		state.supplies.take(spare, 1)
 
 
 func clean() -> String:

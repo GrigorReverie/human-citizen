@@ -369,6 +369,9 @@ func press(id: String) -> String:
 		"squad_up":
 			play.combat.crew_down.clear()
 			play.combat.crew_hits.clear()
+			play.care.hurt.clear()
+			for n in play.care.tired:
+				play.care.tired[n] = 0.0
 			return "Everyone is back on their feet."
 	return ""
 
@@ -423,6 +426,8 @@ func well() -> void:
 
 # ------------------------------------------------------------------ people and trouble near him
 func _him() -> Vector2:
+	if main.aloft.on:
+		return Vector2(main.where().x, main.where().z)
 	var t: Node3D = main.captain if main.captain.visible else main.rig.target
 	return Vector2(t.global_position.x, t.global_position.z)
 
@@ -431,7 +436,7 @@ func _him() -> Vector2:
 func _outside() -> String:
 	if main.city != null:
 		return "Go back to your game first."
-	if not main._parked and main.rig.target != main.rover:
+	if not main.landed() and main.rig.target != main.rover:
 		return "Land first."
 	if play.cave != null and play.cave.inside:
 		return "Come out of the cave first."

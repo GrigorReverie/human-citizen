@@ -83,6 +83,11 @@ func _init() -> void:
 		var ld: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/lands/lands.json"))
 		lib["pieces"].merge(ld["pieces"], true)
 		lib["atlases"].merge(ld["atlases"], true)
+	# ore in the land (blender/pixel_ore/ore.py): the valley's boulders with what is in them showing (V3Ore)
+	if FileAccess.file_exists("res://pixel/ore/ore.json"):
+		var oe: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ore/ore.json"))
+		lib["pieces"].merge(oe["pieces"], true)
+		lib["atlases"].merge(oe["atlases"], true)
 	# generated caves (blender/pixel_town/cave_gen.py): the rock round the mouth and the cutaway, a pack each (art_here)
 	if FileAccess.file_exists("res://pixel/caves/caves.json"):
 		var cv: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/caves/caves.json"))
@@ -491,6 +496,16 @@ func art_here(atlas: String) -> bool:
 	return not a.has("pack") or OutfitPack.fetch(a["pack"], a["col"])
 
 
+## a copy of an atlas's material that a few cards draw with: its pictures come and go with the atlas's own (12-31: the
+## rockfall in the cave held the town's pictures, 14 MB, wherever he was)
+var _twins := {}                    # atlas -> [ShaderMaterial, ...]
+
+func twin(a: String) -> ShaderMaterial:
+	var m := (mats[a] as ShaderMaterial).duplicate() as ShaderMaterial
+	_twins[a] = _twins.get(a, []) + [m]
+	return m
+
+
 func _need(a: String) -> void:
 	_atlas_idle[a] = 0.0
 	if _atlas_on.get(a, false) or not mats.has(a) or not lib["atlases"].has(a):
@@ -498,7 +513,18 @@ func _need(a: String) -> void:
 	var m: ShaderMaterial = mats[a]
 	m.set_shader_parameter("col", load(lib["atlases"][a]["col"]))
 	m.set_shader_parameter("nh", load(lib["atlases"][a]["nh"]))
+	for t in _twins.get(a, []):
+		t.set_shader_parameter("col", m.get_shader_parameter("col"))
+		t.set_shader_parameter("nh", m.get_shader_parameter("nh"))
 	_atlas_on[a] = true
+
+
+## these will not be wanted again soon: gone at the next look round unless something still uses them (ShipAloft: her rooms
+## and the land below at once were 255 MB)
+func done_with(list: Array) -> void:
+	for a in list:
+		if _atlas_on.get(a, false):
+			_atlas_idle[a] = 99.0
 
 
 ## Grigor 12-23 (video memory 255-260 MB at Halden and the farm, budget 256): every atlas and every landmark's shadow
@@ -508,6 +534,7 @@ func _need(a: String) -> void:
 ## 12-31 close_r > 0: he is zoomed in where fine pictures wait (ZoomDetail): what stands further off than this (m) lets its
 ## pictures go to make room, and they come back one at a time as he zooms out or walks up to them
 var close_r := 0.0
+var close_more := {}                # atlas -> m: pictures far bigger than the spot they are laid at (a ship), held that much longer
 var _held_back := {}                # atlas -> true: let go for the close view
 
 func making_room() -> bool:
@@ -515,12 +542,18 @@ func making_room() -> bool:
 
 
 var _stream_t := 0.0
+var lead := 160.0                    # m past the reach where a set of pictures is fetched (valley_main)
+
 func stream(focus: Vector2, reach: float, dt: float) -> void:
 	_stream_t += dt
 	if _stream_t < 0.25:
 		return
 	dt = _stream_t
 	_stream_t = 0.0
+	if AppBuild.on():                 # an installed app has the room: nothing in reach is put away for a close view
+		close_r = 0.0
+		deep = false
+		street = false
 	var near_atlas := {}
 	var let_go := {}
 	for e in _cells:
@@ -529,9 +562,9 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			var mi: MultiMeshInstance3D = e[0]
 			if not is_instance_valid(mi):
 				continue
-			var near: bool = d < reach + 160.0 and (close_r <= 0.0 or _any_near(e[5], focus, close_r))
+			var near: bool = d < reach + lead and (close_r <= 0.0 or _any_near(e[5], focus, close_r + float(close_more.get(e[2], 0.0))))
 			mi.visible = near and (_atlas_on.get(e[2], false) or not _held_back.has(e[2]))
-			if near or close_r <= 0.0 and d < reach + 250.0:
+			if near or close_r <= 0.0 and d < reach + lead + 90.0:
 				near_atlas[e[2]] = true
 			elif close_r > 0.0 and _atlas_on.get(e[2], false):
 				let_go[e[2]] = true
@@ -549,7 +582,7 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		for c in chunks[k].get_children():
 			if c is MultiMeshInstance3D and c.has_meta("real_atlas") and not String(c.get_meta("atlas")).contains("|"):
 				var a: String = c.get_meta("real_atlas")
-				if close_r > 0.0 and not _any_near(c.get_meta("spots"), focus, close_r):
+				if close_r > 0.0 and not _any_near(c.get_meta("spots"), focus, close_r + float(close_more.get(a, 0.0))):
 					if c.visible:
 						c.visible = false
 						c.set_meta("far_off", true)
@@ -578,10 +611,11 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		if not _atlas_on[a] or near_atlas.has(a):
 			continue
 		_atlas_idle[a] = float(_atlas_idle.get(a, 0.0)) + dt
-		if _atlas_idle[a] > (2.0 if away.has(a) else 0.5 if close_r > 0.0 else 8.0):
+		if _atlas_idle[a] > (120.0 if AppBuild.on() else (0.8 if street else 2.0) if away.has(a) else 0.5 if close_r > 0.0 else 8.0):
 			var m: ShaderMaterial = mats[a]
-			m.set_shader_parameter("col", null)
-			m.set_shader_parameter("nh", null)
+			for t in [m] + _twins.get(a, []):
+				t.set_shader_parameter("col", null)
+				t.set_shader_parameter("nh", null)
 			_atlas_on[a] = false
 
 
@@ -662,6 +696,8 @@ var _close_turn := 0
 var _close_size := 0.0
 
 func look_close(cam: Camera3D, own: Variant) -> void:
+	if AppBuild.on():
+		cam = null
 	if cam == close_cam and (cam == null or str(own) == str(close_own)):
 		return
 	close_cam = cam
@@ -685,7 +721,8 @@ func look_close(cam: Camera3D, own: Variant) -> void:
 			if stay.has(a):
 				continue
 			if str(k) == str(own):
-				_own_atlas = a
+				if _own_atlas == "":         # (her body comes first; what moves on her may lie on another sheet)
+					_own_atlas = a
 				continue
 			if not _close_at.has(a):
 				_close_at[a] = []
@@ -753,7 +790,7 @@ var out_of_sight := {}               # chunk key -> true
 var _coming := {}                    # atlas -> its first picture, on the way in
 
 func sight(key: Variant, cam: Camera3D, soon: float) -> void:
-	if deep or not away.is_empty() and close_cam == null or not chunks.has(key):
+	if AppBuild.on() or deep or not away.is_empty() and close_cam == null or not chunks.has(key):
 		return
 	var win := get_viewport().get_visible_rect().size
 	var half := Vector2(cam.size * 0.5 * win.x / maxf(win.y, 1.0), cam.size * 0.5)

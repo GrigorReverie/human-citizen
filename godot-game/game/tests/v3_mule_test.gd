@@ -88,7 +88,7 @@ func _process(_d) -> bool:
 				ok(main.cs.visible and not main.captain.visible, "he is seen in the pilot's seat")
 				snap("4_seat")
 				main.ui_press("step_stand")
-			if el == 60:
+			if el == 110:                    # (out of the chair and a step to beside it: 2.3 s since 12-31)
 				ok(main.captain.visible and not main.aboard_parked and not main.auto_busy(), "STAND UP: free inside her (%s)" % str(rel()))
 				ok(not main._trapped(main.captain.global_position), "not stuck standing by the seat")
 				_go("roam")

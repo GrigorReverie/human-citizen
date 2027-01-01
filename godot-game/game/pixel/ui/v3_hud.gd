@@ -17,10 +17,14 @@ const HoldsScript := preload("res://pixel/ui/v3_holds.gd")
 const BatchScript := preload("res://pixel/ui/v3_batch.gd")
 const TestScript := preload("res://pixel/ui/v3_test_menu.gd")
 const FootScript := preload("res://pixel/ui/v3_foot.gd")
+const DialScript := preload("res://pixel/ui/v3_dial.gd")
 
 var main: Node
 var canvas: Control
 var device: Control
+var dial: Control                      # which way, how far (pixel/ui/v3_dial.gd): top right, a tap opens it across the top
+var dial_open: bool:
+	get: return dial != null and dial.open
 var tester: Control                    # the testing menu behind the wrench (pixel/ui/v3_test_menu.gd)
 var hidden_t := 0.0                  # PHOTO: everything hidden (PHOTO_HOLD = until a tap in the top right corner)
 ## Grigor NOTE 12-24 15:07Z: photo mode "should stay activated until I tap around the top right corner of the screen"
@@ -100,6 +104,7 @@ var _toast_t := 0.0
 var _t := 0.0
 var safe_top := 0.0
 var safe_bottom := 0.0
+var side := 0.0                 ## sideways in the installed app: room for the camera cut-out at both ends (0 in a browser)
 var _bat                               # the canvas stand-in: shapes in one batch (pixel/ui/v3_batch.gd)
 var foot                               # V2's on-foot controls: corner switch, Chill / Action, the bar (pixel/ui/v3_foot.gd)
 var steer_hidden := false              # Chill: a drag steers him through an unseen stick (only a faint dot shows)
@@ -133,6 +138,10 @@ func setup(m: Node) -> void:
 	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	canvas.draw.connect(_draw_all)
 	add_child(canvas)
+	dial = DialScript.new()
+	dial.name = "Dial"
+	add_child(dial)
+	dial.setup(self, m)
 	device = DevScript.new()
 	device.name = "Device"
 	device.hud = self
@@ -154,6 +163,8 @@ func _measure() -> void:
 		_dpr_t = 2.0
 		_win_last = win
 		_dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+	elif AppBuild.on():
+		_dpr = AppBuild.dpr()
 	var dpr := _dpr
 	if main.get("opts") is Dictionary and main.opts.has("dpr"):
 		dpr = float(main.opts["dpr"])               # tests: a phone's pixel ratio on the desktop (stills at phone size)
@@ -162,6 +173,11 @@ func _measure() -> void:
 	V3Style.phys = win.x / maxf(vs.x, 1.0)          # screen px per game px
 	safe_top = V3Style.pt(8)
 	safe_bottom = V3Style.pt(14)
+	var e := AppBuild.edges(win) / maxf(V3Style.phys, 0.001)
+	if e != Vector4.ZERO:                 # the installed app has the whole glass: clear of the camera and the home bar
+		safe_top = maxf(safe_top, e.y)
+		safe_bottom = maxf(safe_bottom, e.w)
+		side = maxf(maxf(e.x, e.z) - V3Style.pt(8), 0.0)
 
 
 func vsize() -> Vector2:
@@ -229,29 +245,40 @@ func _exit_tree() -> void:
 func _layout() -> void:
 	_buttons.clear()
 	if hidden_t > 0.0:
+		dial.hide_now()
 		return
 	var vs := vsize()
 	var pt := V3Style.unit
-	# the wrist device button (top left)
-	if got("device"):
-		_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
-	if ring_open or stack_open or tester.open or device.is_open() or (squad != null and squad.cmd) or talking():
+	if mining():
+		dial.hide_now()
+		return                             # both thumbs are on the rock (V3MineView)
+	var alone: bool = ring_open or stack_open or tester.open or device.is_open() or (squad != null and squad.cmd) or talking()
+	if alone:
+		dial.hide_now()
+	else:
+		dial.layout()
+	# the wrist device button (top left; the open dial lies over it when the phone is upright)
+	if got("device") and not (dial.open and dial.panel.intersects(Rect2(Vector2.ZERO, Vector2(side + pt * 50, safe_top + pt * 46)))):
+		_buttons.append({"id": "device", "kind": "square", "c": Vector2(side + pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
+	if alone:
 		return                             # (a conversation: only the wrist device keeps its corner)
 	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
-	# under the test page's NOTE button (Grigor NOTE 12-24 15:07Z: "hidden by the notes button. Move it down a bit")
-	if got("extras"):
-		_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
+	# under the dial, which has the corner (12-31; feedback.gd moves the test page's NOTE button out of its way)
+	if dial.shown and not dial.open:
+		_buttons.append({"id": "dial", "kind": "dial", "c": dial.c, "r": dial.r, "rect": dial.rect()})
+	if got("extras") and not (dial.open and not dial.wide):
+		_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - side - pt * 98, safe_top + pt * 26) if dial.wide else Vector2(vs.x - side - pt * 26, safe_top + pt * 122), "r": pt * 15, "icon": "camera"})
 	# testing (switched on in YOU): the wrench beside it
-	if tester.offered():
-		_buttons.append({"id": "test", "kind": "test", "c": Vector2(vs.x - pt * (70 if vs.x < vs.y else 86), safe_top + pt * 66), "r": pt * 17, "icon": "wrench"})
+	if tester.offered() and not (dial.open and not dial.wide):
+		_buttons.append({"id": "test", "kind": "test", "c": Vector2(vs.x - side - pt * 136, safe_top + pt * 26) if dial.wide else Vector2(vs.x - side - pt * 70, safe_top + pt * 122), "r": pt * 17, "icon": "wrench"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
 	if not got("ride"):
 		acts = acts.filter(func(a): return not a["id"] in ["fly", "r_drive", "r_ramp"])
 	var main_r := pt * 33
-	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
+	var mc := Vector2(vs.x - side - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
 	var first := true
 	var k := 0
-	var flying: bool = main.flight.phase == "air"
+	var flying: bool = main.flight.phase == "air" and not changing_over()
 	var drv := driving()
 	for a in acts:
 		if a.get("main", false) and first:
@@ -326,6 +353,9 @@ func footprints(with_small := true) -> Array:
 	var out := []
 	if talking():
 		out.append(["talk", talk.rect()])
+	if mining():
+		out.append_array(main.play.mine.view.footprints())
+		return out
 	for b in _buttons:
 		match String(b["kind"]):
 			"small":
@@ -336,11 +366,13 @@ func footprints(with_small := true) -> Array:
 				out.append([String(b["id"]), r])
 				# the speed / height number to its left
 				out.append([String(b["id"]) + "_read", Rect2(Vector2(r.position.x - pt * 50, r.get_center().y - pt * 14), Vector2(pt * 46, pt * 32))])
-			"pill":
+			"pill", "dial":
 				out.append([String(b["id"]), b["rect"]])
 			_:
 				var rr: float = b["r"]
 				out.append([String(b["id"]), Rect2(b["c"] - Vector2(rr, rr), Vector2(rr, rr) * 2.0)])
+	if dial_open:
+		out.append(["dial", dial.rect()])
 	if stack_open:
 		out.append(["stack", stack_rects()["sheet"]])
 	if tester.open:
@@ -388,7 +420,7 @@ func _settle() -> void:
 			mc = b["c"]
 			mr = b["r"]
 	if mc == Vector2.ZERO:
-		mc = Vector2(vs.x - pt * 55, vs.y - safe_bottom - pt * 55)
+		mc = Vector2(vs.x - side - pt * 55, vs.y - safe_bottom - pt * 55)
 	var taken := []
 	for f in footprints(false):
 		taken.append((f[1] as Rect2).grow(pt * 3))
@@ -549,8 +581,12 @@ func _down(i: int, p: Vector2) -> void:
 		# photo mode: the picture is his; only the top right corner brings the interface back, every other touch is
 		# swallowed (so framing taps don't walk him off)
 		t["role"] = "photo"
-		if p.x > vsize().x - V3Style.pt(PHOTO_CORNER) and p.y < safe_top + V3Style.pt(PHOTO_CORNER):
+		if p.x > vsize().x - side - V3Style.pt(PHOTO_CORNER) and p.y < safe_top + V3Style.pt(PHOTO_CORNER):
 			photo_off()
+		return
+	if mining():
+		t["role"] = "mine"
+		main.play.mine.view.down(i, p)
 		return
 	if stack_open:
 		t["role"] = "stack"                # the list owns the screen: a row, a drag to scroll, or outside closes it
@@ -612,6 +648,9 @@ func _down(i: int, p: Vector2) -> void:
 		return
 	if squad != null and squad.button_at(p):
 		t["role"] = "sqbtn"                # tap = COMMAND, hold = the shouts
+		return
+	if dial.contains(p):
+		t["role"] = "dial"                 # a tap on the open dial folds it
 		return
 	var hb: String = holds.hit(p) if holds != null else ""
 	if hb != "":
@@ -713,6 +752,8 @@ func _move(i: int, p: Vector2) -> void:
 		t["last"] = p
 		return
 	match t["role"]:
+		"mine":
+			main.play.mine.view.move(i, p)
 		"test":
 			tester.finger_move(p)
 		"stick":
@@ -767,7 +808,12 @@ func _up(i: int, p: Vector2) -> void:
 	_touch.erase(i)
 	# real time, not frames: a slow frame must not turn a tap into a hold
 	var tap: bool = t["moved"] < V3Style.pt(12) and Time.get_ticks_msec() - int(t["ms"]) < 450
+	if tap and dial_open and t["role"] in ["dial", "stick", "hstick", "world", "look", "go"]:
+		tap = false                        # tap outside closes (project rule), and does nothing else; steering leaves it open
+		dial.close()
 	match t["role"]:
+		"mine":
+			main.play.mine.view.up(i, p)
 		"stick":
 			_end_stick()
 			if tap:
@@ -902,6 +948,9 @@ func _press(id: String) -> void:
 	if id == "device":
 		device.toggle()
 		return
+	if id == "dial":
+		dial.toggle()
+		return
 	if id == "test":
 		tester.show_it()
 		return
@@ -996,9 +1045,14 @@ func _end_stick() -> void:
 		main._stick = Vector2.ZERO
 
 
+## he is sitting down or getting up in flight (ShipAloft): a moment without flight controls
+func changing_over() -> bool:
+	return main.get("aloft") != null and main.aloft.busy()
+
+
 ## the height stick (twin sticks in the air)
 func twin_air() -> bool:
-	return main.flight.phase == "air" and main.get("core") != null and _ctl() != null and _ctl().twin()
+	return not changing_over() and main.flight.phase == "air" and main.get("core") != null and _ctl() != null and _ctl().twin()
 
 
 ## aboard the Outrider the right thumb aims her turret (12-30, Grigor: "two joysticks. One for driving and one for the turret")
@@ -1400,6 +1454,8 @@ func _toast_sync() -> void:
 
 
 func _toast_tick(delta: float) -> void:
+	if mining():
+		return                             # they wait until his hands are free
 	for e in _toasts:
 		e[1] = float(e[1]) - delta
 	_toasts = _toasts.filter(func(e): return float(e[1]) > 0.0)
@@ -1440,18 +1496,29 @@ func _draw_layers(c) -> void:
 	if hidden_t > 0.0:
 		return
 	# readout (project rule: fps etc. top centre), small and quiet
-	if readout != "":
+	if readout != "" and not dial_open:
 		var fs := V3Style.pt(9.5)
-		var w := V3Style.text_size(readout, 9.5).x
-		var at := Vector2(vs.x * 0.5 - w * 0.5, safe_top + V3Style.pt(12))
-		V3Style.text(c, at + Vector2(0, pt), readout, 9.5, Color(0, 0, 0, 0.55))
-		V3Style.text(c, at, readout, 9.5, V3Style.a(V3Style.TEXT, 0.78))
+		# between the N beside the wrist device and the dial: too long for that = two lines
+		var x0 := pt * 70
+		var room := vs.x - pt * (116 if dial.wide else 84) - x0
+		var lines: Array = [readout]
+		if V3Style.text_size(readout, 9.5).x > room:
+			var bits := readout.split(" · ")
+			var half := int(ceil(bits.size() * 0.5))
+			lines = [" · ".join(bits.slice(0, half)), " · ".join(bits.slice(half))]
 		if readout2 != "":
-			var w2 := V3Style.text_size(readout2, 9.5).x
-			var at2 := Vector2(vs.x * 0.5 - w2 * 0.5, at.y + fs * 1.35)
-			V3Style.text(c, at2 + Vector2(0, pt), readout2, 9.5, Color(0, 0, 0, 0.55))
-			V3Style.text(c, at2, readout2, 9.5, V3Style.a(V3Style.TEXT, 0.78))
-	if not talking():
+			lines.append_array(Array(readout2.split("\n")))
+		var ry := safe_top + V3Style.pt(12)
+		for ln in lines:
+			var w := V3Style.text_size(ln, 9.5).x
+			var at := Vector2(clampf(vs.x * 0.5 - w * 0.5, x0, maxf(x0, x0 + room - w)), ry)
+			V3Style.text(c, at + Vector2(0, pt), ln, 9.5, Color(0, 0, 0, 0.55))
+			V3Style.text(c, at, ln, 9.5, V3Style.a(V3Style.TEXT, 0.78))
+			ry += fs * 1.35
+	if mining():
+		main.play.mine.view.draw(c, get_process_delta_time())
+		_flush(c)
+	elif not talking():
 		_draw_cones(c)
 		_draw_goto(c)
 		_draw_nav(c)
@@ -1509,25 +1576,36 @@ func _draw_layers(c) -> void:
 		var fs := int(round(V3Style.pt(17)))
 		c.draw_multiline_string(f, Vector2(hr.position.x, hr.position.y + fs * 1.4), _head, HORIZONTAL_ALIGNMENT_CENTER, hw, fs, 3, V3Style.a(V3Style.TEXT, ha))
 	_flush(c)
-	var ty := safe_top + V3Style.pt(90 if _buttons.any(func(b): return b["id"] == "test") else 58)      # (never on the wrench)
+	var wrench := _buttons.any(func(b): return b["id"] == "test")
+	var ty := safe_top + V3Style.pt(145 if wrench and not dial.wide else 58)      # (never on the wrench)
 	var rails: bool = squad != null and squad.cmd and not squad.cards.is_empty()
 	if rails:
 		# Command's rails (12-26): toasts drop from under the title, between the faces and the squad's buttons
 		ty = maxf(squad.title_r.end.y, squad.detail_r.end.y) + V3Style.pt(8)
-	var up := false
-	var room := vs.x
+	var tx0 := V3Style.pt(30)
+	var tx1 := vs.x - V3Style.pt(30)
 	if tester.open and tester.wide():      # sideways the menu has the right side: what it says goes beside it
-		room = tester.sheet().position.x
-	for ti in range(_toasts.size() - 1, -1, -1):          # newest at the top, older ones below it
+		tx1 = tester.sheet().position.x - V3Style.pt(30)
+	if not rails and dial.shown:
+		# clear of the dial (12-31): under it on an upright phone, beside it sideways
+		if dial.wide:
+			tx0 = dial.panel.end.x + V3Style.pt(10) if dial.open else V3Style.pt(130)
+			tx1 = vs.x - V3Style.pt(162 if wrench else 130)
+		else:
+			ty = dial.panel.end.y + V3Style.pt(8) if dial.open else maxf(ty if wrench else 0.0, dial.rect().end.y + V3Style.pt(6))
+			if dial.open:
+				tx0 = V3Style.pt(88)              # (test builds: NOTE stands to the left there)
+	var up := false
+	for ti in range(_toasts.size() - 1 if not mining() else -1, -1, -1):          # newest at the top, older ones below it
 		var e: Array = _toasts[ti]
 		var al := clampf(float(e[1]) * 3.0, 0.0, 1.0)
 		var f := V3Style.font(400, 100.0, 0.0)
 		var fs := int(round(V3Style.pt(12)))
-		var maxw := room - V3Style.pt(136 if rails else 60)
+		var maxw := vs.x - V3Style.pt(136) if rails else tx1 - tx0
 		var tsz := f.get_multiline_string_size(String(e[0]), HORIZONTAL_ALIGNMENT_CENTER, maxw - V3Style.pt(24), fs)
 		var tw := minf(tsz.x + V3Style.pt(28), maxw)
 		var h := tsz.y + V3Style.pt(16)
-		var r := Rect2(Vector2(room * 0.5 - tw * 0.5, ty - (h if up else 0.0)), Vector2(tw, h))
+		var r := Rect2(Vector2((tx0 + tx1) * 0.5 - tw * 0.5, ty - (h if up else 0.0)), Vector2(tw, h))
 		e[2] = r
 		if ti == _toasts.size() - 1:
 			_toast_r = r
@@ -1557,13 +1635,6 @@ func _draw_device_btn(c, b: Dictionary) -> void:
 	c.draw_polyline(tick, V3Style.a(V3Style.TEXT, 0.85), maxf(1.0, V3Style.pt(1.3)))
 	V3Style.caps(c, Vector2(nx - V3Style.pt(6), ny + V3Style.pt(15)), "N", 8, Color(0, 0, 0, 0.55), HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(12), 600)
 	V3Style.caps(c, Vector2(nx - V3Style.pt(6), ny + V3Style.pt(14)), "N", 8, V3Style.a(V3Style.TEXT, 0.9), HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(12), 600)
-	# the waypoint, if set: distance under the device button (the live view stays clean)
-	var wd: String = device.waypoint_line()
-	if wd != "":
-		var dp := Vector2(r.position.x + V3Style.pt(4), r.end.y + V3Style.pt(10))
-		device._diamond(c, dp, V3Style.pt(4), V3Style.AMBER)
-		V3Style.caps(c, Vector2(dp.x + V3Style.pt(8), r.end.y + V3Style.pt(14)), wd, 8.5, Color(0, 0, 0, 0.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
-		V3Style.caps(c, Vector2(dp.x + V3Style.pt(8), r.end.y + V3Style.pt(13)), wd, 8.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 
 
 func _draw_main(c, b: Dictionary) -> void:
@@ -1703,7 +1774,7 @@ func _draw_stick(c) -> void:
 		if stick_used or ring_open or device.is_open() or (_ctl() != null and _ctl().hint_done):
 			return
 		var vs := vsize()
-		var o := Vector2(V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R)
+		var o := Vector2(side + V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R)
 		if _ctl() != null:
 			_ctl().hint_seen(get_process_delta_time())
 		var al := (0.55 + 0.25 * sin(_t * 2.4)) * (clampf((_ctl().HINT_S - _ctl().hint_t) / 2.0, 0.0, 1.0) if _ctl() != null else 1.0)
@@ -1821,7 +1892,7 @@ func _draw_bubbles(c) -> void:
 		var r := Rect2(Vector2(head.x - w * 0.5, head.y - h - V3Style.pt(10)), Vector2(w, h))
 		var vs := vsize()
 		r.position.x = clampf(r.position.x, V3Style.pt(8), vs.x - w - V3Style.pt(8))
-		r.position.y = clampf(r.position.y, safe_top + V3Style.pt(54), vs.y - h - V3Style.pt(8))
+		r.position.y = clampf(r.position.y, dial.panel.end.y + V3Style.pt(4) if dial_open and not dial.wide else safe_top + V3Style.pt(54), vs.y - h - V3Style.pt(8))
 		for q in placed:
 			if q.intersects(r):
 				r.position.y = q.position.y - h - V3Style.pt(6)
@@ -2457,7 +2528,7 @@ func _draw_status(c) -> void:
 		return
 	var vs := vsize()
 	var x := vs.x - V3Style.pt(12)
-	var y := safe_top + V3Style.pt(90)          # under the faint photo camera
+	var y := safe_top + V3Style.pt(144)         # under the dial and the faint photo camera
 	var lines := []
 	if pl.combat != null and String(pl.combat.status) != "relaxed":
 		var st := String(pl.combat.status)
@@ -2522,6 +2593,11 @@ func cave_meters() -> Array:
 
 # ------------------------------------------------------------------ conversations (the window: v3_talk_window.gd)
 var convo := {}                       # {who: Node3D, items: [[short, press id, his line, tag, crew, hint]]}: the town's own talk
+
+
+## he is cutting a rock: the screen is the rock's (pixel/play/v3_mine.gd)
+func mining() -> bool:
+	return main.play != null and main.play.mine != null and main.play.mine.on
 
 
 func talking() -> bool:
@@ -2678,6 +2754,8 @@ func nav_dir():
 func _focus_at() -> Vector3:
 	if main.flight.phase == "air":
 		return main._fly_focus.global_position
+	if main.aloft.on:
+		return main.where()
 	if main.rover and main.rover.aboard:
 		return main.rover.global_position
 	return main.captain.global_position
@@ -2852,7 +2930,7 @@ func _draw_pedal(c, b: Dictionary) -> void:
 ## driving: the left thumb's stick is a steering bar (left / right only)
 func _draw_steer(c, R: float) -> void:
 	var vs := vsize()
-	var o := stick_o if stick_on else Vector2(V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R * 0.5)
+	var o := stick_o if stick_on else Vector2(side + V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R * 0.5)
 	var al := 1.0 if stick_on else 0.55
 	var h := V3Style.pt(40)
 	var bar := Rect2(o - Vector2(R * 1.1, h * 0.5), Vector2(R * 2.2, h))

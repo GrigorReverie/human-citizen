@@ -653,7 +653,7 @@ func _kesh_step(delta: float) -> void:
 func _ride_at() -> Vector2:
 	if main.rover != null and main.rover.aboard:
 		return Vector2(main.rover.position.x, main.rover.position.z)
-	if main._parked:
+	if main.landed():
 		var r: Vector3 = play.kit.ramp()
 		return Vector2(r.x - 3.0, r.z)
 	return Vector2.INF
@@ -668,7 +668,7 @@ func _left() -> void:
 func _ride(delta: float) -> void:
 	_ride_t += delta
 	var lines: Array = RIDE_LIFT if active.get("kind", "") == "lift" else (RIDE_CASE if _has_case() else RIDE_NONE)
-	if active.get("kind", "") == "lift" and main._parked:
+	if active.get("kind", "") == "lift" and main.landed():
 		_ride_t = 0.0                         # still on the ground: nothing to look at yet
 	if _ride_n < lines.size() and _ride_t >= float(lines[_ride_n][0]):
 		_kesh_say(lines[_ride_n][1])
@@ -851,7 +851,7 @@ func press(id: String) -> String:
 				ppl.say(ppl.by_id[arg], t2)
 			return accept_from(arg)
 		"job_load":
-			if _hauling() and main._parked and _ship2().distance_to(ValleyMap.PAD) < PAD_NEAR:
+			if _hauling() and main.landed() and _ship2().distance_to(ValleyMap.PAD) < PAD_NEAR:
 				var n: int = play.cargo.hire_load()
 				if n > 0:
 					credits -= V3Cargo.HIRE_LOAD
@@ -859,7 +859,7 @@ func press(id: String) -> String:
 					play.note("Senna's crew carries %d crate%s up the ramp. %d cr." % [n, "" if n == 1 else "s", V3Cargo.HIRE_LOAD])
 					return ""
 		"job_unload":
-			if _hauling() and main._parked and play.cargo.ship_there():
+			if _hauling() and main.landed() and play.cargo.ship_there():
 				var n2: int = play.cargo.hire_unload()
 				if n2 > 0:
 					credits -= V3Cargo.HIRE_UNLOAD
@@ -914,7 +914,7 @@ func _process(delta: float) -> void:
 	_add_book()
 	_look_round()
 	_kesh_step(delta)
-	var parked: bool = main._parked
+	var parked: bool = main.landed()
 	if parked and not _was_parked:
 		_day_done()
 	if active.get("kind", "") == "haul":

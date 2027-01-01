@@ -26,7 +26,7 @@ extends Node
 const TRAITS := {"nerve": "Nerve", "heart": "Heart", "wits": "Wits"}
 const SKILLS := {"mech": "Mechanics", "med": "Medicine", "survey": "Survey", "trade": "Trade"}
 const START := {"nerve": 2, "heart": 3, "wits": 2, "mech": 1, "med": 1, "survey": 1, "trade": 2}
-const CREW := {"Kaia": {"survey": 3}, "Rook": {"mech": 3}, "Mira": {"med": 2, "survey": 2}, "Odile": {"trade": 3}, "Sefu": {"med": 3}}
+const CREW := {"Kaia": {"survey": 3}, "Rook": {"mech": 3}, "Mira": {"med": 2, "survey": 2}, "Odile": {"trade": 3}, "Sefu": {"med": 3}, "Ines": {"survey": 2}, "Tomas": {"mech": 3}}
 const LEVEL_MAX := 4
 const LEARN := 3
 const CREW_R := 16.0
@@ -303,12 +303,13 @@ func can_ask(pr: Dictionary) -> bool:
 
 
 ## a real talk with one of the squad: false when they can't (V3Asks then says its own short line)
-func crew_talk(who: String) -> bool:
-	if not CREW.has(who) or play.crew == null or not play.on("crew") or not play.on("story") or not main.captain.visible \
+## radio = from his watch (Grigor 12-31): wherever they are, with him or at the ship
+func crew_talk(who: String, radio := false) -> bool:
+	if not CREW.has(who) or play.crew == null or not play.on("crew") or not play.on("story") or not main.captain.visible and not radio \
 			or (play.combat != null and (play.combat.in_fight() or play.combat.crew_down.has(who))):
 		return false
-	var nd: Node3D = play.crew.node_of(who)
-	if nd == null or not nd.is_visible_in_tree() or nd.global_position.distance_to(main.captain.global_position) > V3People.TALK_R + 2.5:
+	var nd: Node3D = play.crew.node_of(who) if play.crew.node_of(who) != null else play.crew.home_node(who)
+	if nd == null or not radio and (not nd.is_visible_in_tree() or nd.global_position.distance_to(main.captain.global_position) > V3People.TALK_R + 2.5):
 		return false
 	main.convo_say("talk:" + who.to_lower())
 	return main.hud.talking()
@@ -322,7 +323,7 @@ func person(id: String) -> Dictionary:
 			others[id] = {"id": id, "name": who, "role": play.roles.role_of(who), "group": "Crew", "kind": "crew", "tie": 40.0, "met": false,
 				"last_talk": -99.0, "greet_t": 1e9, "said": []}
 			_from_save(id)
-		others[id]["node"] = play.crew.node_of(who)
+		others[id]["node"] = play.crew.node_of(who) if play.crew.node_of(who) != null else play.crew.home_node(who)     # (at the ship: on the radio)
 		return others[id]
 	if play.jobs.book.folk.has(id):
 		return play.jobs.book.person(id)

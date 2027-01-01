@@ -163,7 +163,7 @@ func _process(delta: float) -> void:
 	tilt = move_toward(tilt, tilt_goal, delta / 2.0)
 	if hd_data != "" and visible:
 		var gp := Vector2(global_position.x, global_position.z)
-		var want := view_m < (40.0 if _hd else 34.0) and gp.distance_to(focus) < view_m * 1.3 + 12.0
+		var want := view_m < (40.0 if _hd else 34.0) * (1.5 if AppBuild.on() else 1.0) and gp.distance_to(focus) < view_m * 1.3 + 12.0
 		if want and not _hd:
 			var probe := hd_data.get_basename() + "_col.png"
 			if hd_pack == "" or OutfitPack.fetch(hd_pack, probe):

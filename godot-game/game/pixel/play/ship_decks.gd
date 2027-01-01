@@ -13,7 +13,7 @@ const SPLIT := 4.3                   # between the storeys: over this he sees th
 const STEP := 0.05
 const RISE := 0.35                   # most the floor may differ from one step to the next
 const LIFT_V := 1.35                 # m/s
-const CLIMB_V := 1.25
+const CLIMB_V := 1.25               # m/s, the step or two to a ladder
 const DOOR_R := 1.5
 const DOOR_S := 0.32
 const FADE_S := 0.35
@@ -409,6 +409,56 @@ func route(la: String, a: Vector2, lb: String, b: Vector2, spd := JOG) -> Array:
 	return best
 
 
+## the same by the lift, for the long way to the pilot's seat and back (Grigor 12-31: "when I say go up and fly the brask, I want
+## him to use the lift instead of the ladders"). The car is sent for as he sets off. la "ground" = he stands beside it under her
+func route_lift(la: String, a: Vector2, lb: String, b: Vector2, spd := JOG) -> Array:
+	if la == lb:
+		return _steps(path(la, a, b), spd)
+	var off := _beside(lb, b)
+	var y := path(lb, off, b)
+	var x := []
+	if la != "ground":
+		x = path(la, a, _beside(la, a))
+		if x.is_empty():
+			return route(la, a, lb, b, spd)
+	if y.is_empty():
+		return route("main" if la == "ground" else la, a, lb, b, spd)
+	var st := [{"k": "call", "fn": func(): car_to = stop_y(la)}] + _steps(x, spd)
+	st.append({"k": "until", "fn": func(): return absf(car_y - stop_y(la)) < 0.005, "max": 8.0})
+	st.append({"k": "walk", "to": main._ship_at + Vector3(lift.x, 0, lift.y), "spd": 1.6, "max": 4.0})
+	st.append({"k": "wait", "dur": 0.35})
+	st.append({"k": "lift", "to": lb})
+	st.append({"k": "walk", "to": main._ship_at + Vector3(off.x, 0, off.y), "spd": 1.6, "max": 4.0})
+	return st + _steps(y, spd)
+
+
+## where one steps on or off the car on that storey, on the side of p: the open floor next to it with the shortest way to p
+func _beside(lv: String, p: Vector2) -> Vector2:
+	var best := Vector2.INF
+	var bl := INF
+	var r: float = float(js["lift"]["r"]) + 0.35
+	for i in 8:
+		var q := lift + Vector2.from_angle(TAU * i / 8.0) * r
+		if room(lv, q.x, q.y) <= 0 or _on_lift(lv, q.x, q.y) or not _clear_to_car(lv, q):
+			continue
+		var w := path(lv, q, p)
+		if w.is_empty():
+			continue
+		var l := _len(q, w)
+		if l < bl:
+			bl = l
+			best = q
+	return best if best != Vector2.INF else lift
+
+
+func _clear_to_car(lv: String, q: Vector2) -> bool:
+	for i in 12:
+		var s := q.lerp(lift, float(i) / 12.0)
+		if room(lv, s.x, s.y) <= 0:
+			return false
+	return true
+
+
 func _stairs_mid() -> Vector2:
 	return Vector2(js["stairs_mid"][0], js["stairs_mid"][1])
 
@@ -418,15 +468,12 @@ func _steps(pts: Array, spd: float) -> Array:
 
 
 func _climb(l: Dictionary, to: String) -> Array:
-	var a := Vector3(l["x"], l["y0"], l["z0"])
-	var b := Vector3(l["x"], l["y1"], l["z1"])
-	var top := Vector3(l["s1"][0], l["y1"], l["s1"][1])
-	var foot := Vector3(l["s0"][0], l["y0"], l["s0"][1])
-	return [{"k": "climb", "pts": [a, b, top] if to == "up" else [b, a, foot], "lv": to}]
+	return [{"k": "climb", "ride": LadderRide.new(l, to == "up"), "id": l["id"], "lv": to}]
 
 
 # ------------------------------------------------------------------ the steps valley_main's _auto_step hands over: "climb" and "lift"
 var _ride := 0
+var ride_id := ""                     # the ladder he is on
 
 
 ## he is on a ladder or in the moving lift: his height is the ride's
@@ -453,26 +500,40 @@ func ride_step(s: Dictionary, delta: float) -> bool:
 			level = "up" if car_y > SPLIT else "main"
 		cap.position = main._ship_at + at
 		return done
-	var pts: Array = s["pts"]
-	var left := CLIMB_V * delta
-	while left > 0.0 and not pts.is_empty():
-		var q: Vector3 = pts[0]
-		var d := at.distance_to(q)
-		if d > left:
-			at += (q - at) / d * left
-			left = 0.0
-		else:
-			at = q
-			left -= d
-			pts.pop_front()
-	level = "up" if at.y > SPLIT + 0.4 else "main"
-	cap.position = main._ship_at + at
-	if pts.size() != 1:
-		main.cs.facing = Vector2(0, -1)                       # his face to the rungs
-		cap.facing = main.cs.facing
-	if pts.is_empty():
-		level = String(s["lv"])
-	return pts.is_empty()
+	# to the foot of it (or beside its opening), then the way of the pictures (LadderRide), and on his feet again
+	var r: LadderRide = s["ride"]
+	ride_id = s["id"]
+	var cs: CaptainSprite = main.cs
+	if not s.has("on"):
+		if main.play != null and main.play.crew != null and main.play.crew.posts != null and main.play.crew.posts.crew_on(s["id"]) and float(s.get("t", 0.0)) < 9.0:
+			s["wait"] = float(s.get("wait", 0.0)) + delta      # one of the crew is on it: he lets them off first
+			return false
+		var d := r.start - at
+		if d.length() > CLIMB_V * delta and float(s.get("t", 0.0)) - float(s.get("wait", 0.0)) < 3.0:
+			at += d.normalized() * CLIMB_V * delta
+			cs.facing = Vector2(d.x, d.z).normalized() if Vector2(d.x, d.z).length() > 0.1 else r.face
+			cap.facing = cs.facing
+			cap.position = main._ship_at + at
+			return false
+		s["on"] = 0.0
+	var was: float = s["on"]
+	s["on"] = was + delta
+	var a := r.at(s["on"])
+	cap.position = main._ship_at + (a["p"] as Vector3)
+	level = "up" if (a["p"] as Vector3).y > SPLIT + 0.4 else "main"
+	r.show_on(cs, a)
+	cap.facing = cs.facing
+	if r.rung(was) != r.rung(s["on"]) and main.play != null and main.play.sound != null:
+		main.play.sound.life.one("st_deck", null, 0.55)
+	if s["on"] < r.time:
+		return false
+	LadderRide.done_on(cs)
+	level = String(s["lv"])
+	var f := nearest(level, r.end.x, r.end.z, 0.4)      # (the floor map is in 10 cm squares)
+	if f != Vector2.INF:
+		cap.position.x = main._ship_at.x + f.x
+		cap.position.z = main._ship_at.z + f.y
+	return true
 
 
 # ------------------------------------------------------------------ the lift
@@ -523,8 +584,7 @@ func show(on: bool) -> void:
 	_have = []
 	_bits = []
 	_up_k = 1.0 if level == "up" else 0.0
-	if main.pieces.mats.has(main.sk.pic_atlas):
-		(main.pieces.mats[main.sk.pic_atlas] as ShaderMaterial).set_shader_parameter("own_room", 1.0 if on else 0.0)
+	main._pic_set("own_room", 1.0 if on else 0.0)
 	if not on:
 		for c in ["walkin", "walkin_up", "walkin_bits"]:
 			main.pieces.drop_chunk(c)
@@ -550,9 +610,9 @@ func _show_tick(delta: float) -> void:
 	var r := 1 if main._shut_k > 0.5 else 0
 	var have := [_up_k < 1.0, _up_k > 0.0, r, main._ship_at]
 	if have != _have:
-		if _have.is_empty() or have[0] != _have[0]:
+		if _have.is_empty() or have[0] != _have[0] or have[3] != _have[3]:
 			_chunk("walkin", [[js["decks"]["main"]["cut"], Vector3.ZERO]] if have[0] else [])
-		if _have.is_empty() or have[1] != _have[1]:
+		if _have.is_empty() or have[1] != _have[1] or have[3] != _have[3]:
 			_chunk("walkin_up", [[js["decks"]["up"]["cut"], Vector3.ZERO]] if have[1] else [])
 		_have = have
 		_bits = []
@@ -623,7 +683,7 @@ func markers() -> Array:
 		var its := []
 		if s["id"] == "lift":
 			for e in [["up", "UPPER DECK"], ["main", "MAIN DECK"], ["ground", "GROUND"]]:
-				if e[0] != here():
+				if e[0] != here() and not (e[0] == "ground" and main.in_air()):
 					its.append([e[1], "deck:lift:" + e[0], its.is_empty()])
 		elif s["id"] == "seat":
 			its = [["SIT DOWN", "sys:sit", true]]

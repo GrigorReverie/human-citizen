@@ -55,7 +55,7 @@ var weather: StringName = &""   # &"cold", &"wind", &"rain", &"dust", &"hail", &
 var slope: StringName = &""     # &"up" / &"down" on steep ground (SlopeGrip.way)
 var health: StringName = &""    # &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick" or &""
 var coat := CaptainCoat.new()   # what his clothes have been through (see captain_coat.gd)
-var cave_move := ""              # set by the captain on a cave map: "walk:<posture>", "act:<kind>", "ladder:<ladder|pitch>" ("" = off)
+var cave_move := ""              # set by the captain on a cave map: "walk:<posture>", "act:<kind>", "ladder:<ladder|steel|pitch>" ("" = off)
 var cave_t := 0.0               # 0..1 through the current climb / jump, or up the ladder / rope
 var cave_h := 4.0               # metres of ladder or rope (one hand-over-hand cycle per 0.6 m)
 var _t := 0.0
@@ -399,11 +399,13 @@ const PACKS := {
 	"slides": ["fall_fwd", "slide_fwd", "getup_fwd", "fall_back", "slide_back", "getup_back"],
 	"slopes": ["slope_up", "slope_down"],
 	"climb": ["rope", "rig", "squeeze", "crawl", "crawlin", "prone", "hop_down"],
+	"ship": ["ladder", "ladder_on", "ladder_side", "sit_down", "seated"],
 	"acts": ["talk", "wave", "point", "pickup", "drink", "med", "press", "work", "rest", "carry", "carry_idle", "heat_idle"]}
 ## a crew look's own later moves (its first pack has idle, walk, run, crouch, kneel and the seated poses)
 const CREW_EXTRA := ["lowrun", "limp", "arm_walk", "arm_idle", "pant_idle", "faint", "down", "getup", "slip", "flinch", "fall_fwd", "slide_fwd", "getup_fwd", "fall_back",
 		"slide_back", "getup_back", "slope_up", "slope_down", "teeter", "rope", "squeeze", "crawl", "hop_down",
-		"talk", "wave", "point", "pickup", "drink", "work", "rest", "carry", "carry_idle", "heat_idle"]
+		"talk", "wave", "point", "pickup", "drink", "work", "rest", "carry", "carry_idle", "heat_idle",
+		"ladder", "ladder_on", "ladder_side", "sit_down", "seated"]
 ## one gesture and back; walking off ends it
 const SOFT := ["wave", "point", "pickup", "drink", "med", "press", "talk", "heat_idle", "rig"]
 const EXTRA_AFTER_MS := 12000
@@ -782,9 +784,9 @@ func _let_go(mv: String) -> void:
 			# the captain's everyday sheets stay; his weapon and water ones go once it is over. 12-30 (the phone read 30 to
 			# 50 MB more video memory than a fresh start here): every fall, ladder and slip he ever did stayed too, 3 to 19 MB
 			# each, 370 in all. They go half a minute after he last did them, the big ones after ten seconds
-			if not lean or String(k).get_file() in DAILY or now - float(_used.get(k, 0.0)) < (10.0 if _big(k) else 30.0):
+			if AppBuild.on() or not lean or String(k).get_file() in DAILY or now - float(_used.get(k, 0.0)) < (10.0 if _big(k) else 30.0):
 				continue
-		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
+		var keep := 120.0 if AppBuild.on() else 8.0 if gun else 3.0 if _gun_out else 20.0
 		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
 			_tex.erase(k)
 			_quads.erase(k)
@@ -1070,10 +1072,16 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 	var scrub := -1.0
 	if kv[0] == "act":
 		var mvk := kv[2] if kv.size() > 2 else ""
-		if mvk != "" and _sheet.has(mvk.trim_suffix("<")):
+		if mvk != "" and draws(mvk.trim_suffix("<")):
 			# captain thread cave moves (hop_down, ledge_down, ladder_on, ladder_top), "<" = played backwards
 			mv = mvk.trim_suffix("<")
 			scrub = 1.0 - clampf(cave_t, 0.0, 1.0) if mvk.ends_with("<") else clampf(cave_t, 0.0, 1.0)
+		elif kind == "ladder":                          # on or off a ladder, no picture of this look doing it: on the rungs already
+			mv = _rungs()
+			scrub = 0.0
+		elif kind == "seat":
+			mv = "sit" if has_held("sit") else "kneel"
+			scrub = 0.0
 		elif kind in ["jump", "hop", "drop"]:
 			mv = "jump"
 			scrub = cave_t if kind == "jump" else 0.35 + 0.65 * cave_t
@@ -1088,10 +1096,11 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 			return false
 	elif kv[0] == "ladder":
 		mv = ("ladder_rope" if kind == "ladder" else "rope")       # cave ladders are hand-made rope ladders (14:13Z 12-14)
-		if not _sheet.has(mv):
+		if kind == "steel":                                # a ship's or a building's
+			mv = _rungs()
+		if not _sheet.has(mv) and not draws(mv):
 			mv = "ladder" if _sheet.has("ladder") else "idle"     # MoveBook fallback: ladder_rope -> ladder
-		if _sheet.has(mv) and mv != "idle":
-			var n := float(_sheet[mv]["n"])
+		if mv != "idle":
 			scrub = fposmod(cave_t * cave_h / 0.6, 1.0)
 	elif kind == "squeeze" and _sheet.has("squeeze"):
 		_once = ""
@@ -1106,7 +1115,7 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 		return false
 	_once = ""
 	_rev = false
-	if not _sheet.has(mv):
+	if not _sheet.has(mv) and not draws(mv):
 		mv = "idle"
 	move = mv
 	_stance = 0 if kv[0] != "act" else _stance
@@ -1118,6 +1127,14 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 	else:
 		advance(delta, 0.0)
 	return true
+
+
+## the nearest this look has to going up a ladder
+func _rungs() -> String:
+	for m in ["ladder", "ladder_rope", "rope"]:
+		if draws(m):
+			return m
+	return "walk"
 
 
 ## dizzy: now and then a lurch and catch step while walking, or a hand to the forehead while standing (not every loop)

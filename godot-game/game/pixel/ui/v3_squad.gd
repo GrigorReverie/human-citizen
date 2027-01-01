@@ -97,7 +97,7 @@ func shown() -> bool:
 	var m = hud.main
 	if crew() == null or m.flight.phase != "ground" or not m.captain.visible:
 		return false
-	if hud.device.is_open() or hud.talking() or not hud.got("squad"):
+	if hud.device.is_open() or hud.talking() or hud.mining() or not hud.got("squad"):
 		return false
 	for e in crew().squad():
 		if not bool(e.get("in_rover", false)):
@@ -241,9 +241,9 @@ func layout() -> void:
 		for b in hud._buttons:
 			if b["kind"] in ["main", "small"]:
 				y = minf(y, (b["c"] as Vector2).y - float(b["r"]) - pt * 14 - btn_r)
-			elif b["kind"] in ["pedal", "rocker", "alt"] and (b["rect"] as Rect2).end.x > vs.x - pt * 14 - btn_r * 2.0:
+			elif b["kind"] in ["pedal", "rocker", "alt"] and (b["rect"] as Rect2).end.x > vs.x - hud.side - pt * 14 - btn_r * 2.0:
 				y = minf(y, (b["rect"] as Rect2).position.y - pt * 14 - btn_r)
-		btn_c = Vector2(vs.x - pt * 14 - btn_r, maxf(y, hud.safe_top + pt * 140))
+		btn_c = Vector2(vs.x - hud.side - pt * 14 - btn_r, maxf(y, hud.safe_top + pt * 140))
 		phase_r = pt * 22 if phase_next() > 0 else 0.0
 		phase_c = btn_c - Vector2(btn_r + pt * 12 + phase_r, 0)
 		return
@@ -265,7 +265,7 @@ func layout() -> void:
 	if ResourceLoader.exists(PLAN_PATH) and _plan_ready():
 		items.append(["plan", ""])         # the top-down plan map (Grigor 12-24 05:48Z "Go, beside squad command")
 	var done_r := pt * 40
-	var done_c := Vector2(vs.x - pt * 14 - done_r, vs.y - hud.safe_bottom - pt * 18 - done_r)
+	var done_c := Vector2(vs.x - hud.side - pt * 14 - done_r, vs.y - hud.safe_bottom - pt * 18 - done_r)
 	var ord_r := pt * 30
 	var ord_c := Vector2(done_c.x - done_r - pt * 14 - ord_r, done_c.y + done_r - ord_r)
 	var rows: int = maxi(keys.size(), items.size())
@@ -275,14 +275,14 @@ func layout() -> void:
 	d = minf(d, step - pt * 6)
 	var y0 := clampf((top_min + bot_max) * 0.5 - step * rows * 0.5, top_min, bot_max - step * rows)
 	for i in keys.size():
-		cards.append([keys[i], Rect2(Vector2(pt * 12, y0 + i * step), Vector2(d, d))])
+		cards.append([keys[i], Rect2(Vector2(hud.side + pt * 12, y0 + i * step), Vector2(d, d))])
 	var rw := pt * 46
 	for i in items.size():
-		chips.append([items[i][0], items[i][1], Rect2(Vector2(vs.x - pt * 12 - rw, y0 + i * step), Vector2(rw, minf(rw, step - pt * 6)))])
+		chips.append([items[i][0], items[i][1], Rect2(Vector2(vs.x - hud.side - pt * 12 - rw, y0 + i * step), Vector2(rw, minf(rw, step - pt * 6)))])
 	# one picked: their details, a strip under the title (only then)
 	detail_r = Rect2()
 	if one_picked() != "":
-		detail_r = Rect2(Vector2(pt * 12, title_r.end.y + pt * 8), Vector2(vs.x - pt * 24, pt * 40))
+		detail_r = Rect2(Vector2(hud.side + pt * 12, title_r.end.y + pt * 8), Vector2(vs.x - hud.side * 2.0 - pt * 24, pt * 40))
 	chips.append(["orders", "ORDERS", Rect2(ord_c - Vector2(ord_r, ord_r), Vector2(ord_r, ord_r) * 2.0)])
 	# DONE: where his main button sits (Grigor 12-23: BACK up top was too far to reach quickly)
 	chips.append(["back", "DONE", Rect2(done_c - Vector2(done_r, done_r), Vector2(done_r, done_r) * 2.0)])

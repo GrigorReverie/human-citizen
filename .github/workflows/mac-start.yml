@@ -1,0 +1,51 @@
+# How long the game's drawing programs take on Apple's own compiler. The simulated iPhone can't say: it draws without a
+# graphics chip. A Mac with the OpenGL renderer goes through the same Apple parts as an iPhone. A push that changes
+# godot-game/app/mac_start.txt runs it.
+name: Mac start
+
+on:
+  push:
+    branches: [claude/project-thread-wrwg6j]
+    paths: ['godot-game/app/mac_start.txt']
+
+permissions:
+  contents: write
+
+jobs:
+  start:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot and import
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/g.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable/Godot_v4.7.1-stable_macos.universal.zip
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP"
+          cd godot-game/game && "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" --headless --import > /dev/null 2>&1 || true
+      - name: Start
+        working-directory: godot-game/game
+        run: |
+          out="$RUNNER_TEMP/mac"; mkdir -p "$out"
+          system_profiler SPDisplaysDataType | head -20
+          # (Apple's own OpenGL, as on an iPhone; without this the engine goes round it, as Safari does)
+          printf '[rendering]\n\ngl_compatibility/driver.macos="opengl3"\ngl_compatibility/fallback_to_angle=false\n' > override.cfg
+          "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" --path . --rendering-driver opengl3 --resolution 393x852 res://pixel/pixel_valley.tscn -- app=1 save=0 at=68,10 t=15 timing=1 > "$out/mac_godot.log" 2>&1 &
+          p=$!
+          for t in 20 40 60 90 120 180 240 300; do
+            while [ $SECONDS -lt $t ]; do sleep 1; done
+            kill -0 $p || { echo "ended by $t s"; break; }
+            screencapture -x "$out/mac_$t.png" || true
+            sample $p 2 -mayDie > "$out/mac_busy_$t.txt" 2>/dev/null || true
+            grep -oE "gld[A-Z][A-Za-z]+  \(in [A-Za-z]+\)|glpPP[A-Za-z]+|MTL[A-Za-z]*ompil[a-z]+" "$out/mac_busy_$t.txt" | sort | uniq -c | sort -rn | head -4
+            tail -2 "$out/mac_godot.log"
+          done
+          kill $p || true
+          grep -iE "OpenGL API|error|first picture" "$out/mac_godot.log" | head -20
+      - name: Keep
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find "$RUNNER_TEMP/mac" -type f -empty -delete
+          gh release view mac-start >/dev/null 2>&1 || gh release create mac-start --prerelease --target "$GITHUB_SHA" --title "Mac start check" --notes "How the game starts with Apple's OpenGL."
+          gh release upload mac-start "$RUNNER_TEMP"/mac/* --clobber

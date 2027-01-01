@@ -230,7 +230,7 @@ func sheet() -> Rect2:
 	var k := ease(open_t, -2.2)
 	if vs.x > vs.y * 1.1:
 		var w := vs.x * 0.5
-		return Rect2(Vector2(vs.x - (w + m) * k, m + hud.safe_top), Vector2(w, vs.y - m * 2 - hud.safe_top))
+		return Rect2(Vector2(vs.x - (w + m + hud.side) * k, m + hud.safe_top), Vector2(w, vs.y - m * 2 - hud.safe_top))
 	var h := vs.y * (0.74 if tab == "kit" else 0.54)       # KIT holds two fields: a taller sheet
 	return Rect2(Vector2(m, vs.y - (h + hud.safe_bottom) * k), Vector2(vs.x - m * 2, h))
 
@@ -294,7 +294,7 @@ func _process(delta: float) -> void:
 		_seen_t = 0.5
 		var p := _you()
 		var r := 110.0
-		if main.flight.phase == "air":
+		if main.in_air():
 			r = 180.0 + main.flight.alt * 1.6
 		_reveal(p, r)
 		for pl in places:
@@ -303,7 +303,7 @@ func _process(delta: float) -> void:
 		if _seen_dirty:
 			_seen_dirty = false
 			_seen_tex.update(_seen)
-	if w == null and waypoint != null and _you().distance_to(waypoint) < 25.0 and main.flight.phase == "ground":
+	if w == null and waypoint != null and _you().distance_to(waypoint) < 25.0 and not main.in_air():
 		hud.toast("Arrived: " + (waypoint_name if waypoint_name != "" else "waypoint"))
 		waypoint = null
 		waypoint_name = ""
@@ -374,6 +374,8 @@ func _to_flat() -> void:
 func _you() -> Vector2:
 	if main == null:
 		return Vector2.ZERO
+	if main.aloft.on:
+		return Vector2(main.where().x, main.where().z)
 	var n: Node3D = main.rig.target if main.rig and main.rig.target else main.captain
 	return Vector2(n.global_position.x, n.global_position.z)
 
@@ -957,7 +959,7 @@ func _draw_map(c: Control) -> void:
 		var rp := _w2m(Vector2(main.rover.global_position.x, main.rover.global_position.z))
 		if mr.has_point(rp):
 			V3Style.icon(c, "rover", rp, 13, V3Style.TEAL)
-	if main._parked:
+	if main.landed():
 		var sp := _w2m(Vector2(main._ship_at.x, main._ship_at.z))
 		if mr.has_point(sp) and sp.distance_to(_w2m(ValleyMap.PAD)) > V3Style.pt(6) or main._ship_at.length() > 5.0:
 			if mr.has_point(sp):
@@ -1091,7 +1093,7 @@ func _draw_map(c: Control) -> void:
 
 func _you_mark(c: Control, you: Vector2) -> void:
 	# you: an amber arrow along your facing (the ship's nose in flight)
-	var f: Vector2 = main.captain.facing if main.flight.phase == "ground" else Vector2(cos(main.core.h), -sin(main.core.h)) if main.core else Vector2(0, -1)
+	var f: Vector2 = main.captain.facing if not main.in_air() else Vector2(cos(main.core.h), -sin(main.core.h)) if main.core else Vector2(0, -1)
 	if f.length() < 0.01:
 		f = Vector2(0, 1)
 	f = f.normalized()
@@ -1152,7 +1154,7 @@ func _draw_globe(c: Control, mr: Rect2) -> void:
 	for q in pins:
 		_names.erase(q[1]["id"] + "_pin")
 		_pin(c, q[0], "city", q[1]["name"], V3Style.TEXT, q[1]["id"])
-	if main._parked:
+	if main.landed():
 		var sp = globe.on_sheet(pl.lat_lon(main._ship_at.x, main._ship_at.z))
 		if sp != null and (hp == null or (sp as Vector2).distance_to(hp) > V3Style.pt(16)):
 			V3Style.icon(c, "ship", sp, 14, V3Style.TEAL)
@@ -1361,16 +1363,14 @@ func _draw_crew(c: Control) -> void:
 var crew_open := ""                  # CREW: whose orders are open under their row
 
 
-## one crewmate's orders under their row: chips for the plain orders (away team), rows for their own skills
-func _crew_orders(c: Control, y: float, n: String, pl) -> float:
-	var b := _body()
-	var x := b.position.x + V3Style.pt(14)
+## the chips under one crewmate's row: TALK, the plain orders, and what fits them now
+func crew_chips(n: String, pl) -> Array:
 	var chips := []
 	if pl.crew.home.has(n):
 		# aboard, not with him (Grigor 12-31: the squad is whoever he says comes with him)
 		chips = [["COME WITH ME", "p:crew_join:" + n, false]]
-		if n == "Ines" and main.flight.phase == "air":
-			chips += [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
+		if n == "Ines" and not main.ines_chips().is_empty():
+			chips += main.ines_chips()
 		elif n == "Tomas":
 			chips.append(["SHIP REPORT", "crewsay:Tomas", false])
 	elif pl.crew.members().has(n):
@@ -1382,10 +1382,34 @@ func _crew_orders(c: Control, y: float, n: String, pl) -> float:
 			var cur := String(pl.crew.stance_of.get(n, "relaxed"))
 			for v in hud.squad.STANCES:
 				chips.append([{"relaxed": "RELAX"}.get(v, v.to_upper()), "sq:crew_stance:%s:%s" % [n, v], v == cur])
-	elif n == "Ines" and main.flight.phase == "air":
-		chips = [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
+	elif n == "Ines" and not main.ines_chips().is_empty():
+		chips = main.ines_chips()
 	elif n == "Tomas":
 		chips = [["SHIP REPORT", "crewsay:Tomas", false]]
+	# Grigor 12-31: "more orders to basically all the crews through the watch ... related to what they are doing, or how we
+	# start conversations": TALK first (on the radio, wherever they are), then what fits them now
+	chips.push_front(["TALK", "u:crew_radio:" + n, false])
+	if pl.crew.home.has(n) and n == "Ines" and main.flight.phase != "air" and main.aboard_parked:
+		chips.append(["FLY TO MARKER", "u:ines_go", main.ines_trip])
+	if pl.crew.home.has(n) and n == "Ines":
+		chips.append(["PLOT THE WAY", "p:role_nav", false])
+	if pl.get("care") != null:
+		for it in pl.care.items(n):                # maintenance and checkups (V3ShipCare)
+			chips.append([it[0], "p:" + String(it[1]), false])
+	if n == "Rook":
+		# Grigor 12-31: the rover in and out of the Brask's hold, with him or not
+		if main.rook_park_ok("in"):
+			chips.append(["ROVER ABOARD", "u:rook_park_in", false])
+		elif main.rook_park_ok("out"):
+			chips.append(["ROVER OUT", "u:rook_park_out", false])
+	return chips
+
+
+## one crewmate's orders under their row: chips for the plain orders (away team), rows for their own skills
+func _crew_orders(c: Control, y: float, n: String, pl) -> float:
+	var b := _body()
+	var x := b.position.x + V3Style.pt(14)
+	var chips := crew_chips(n, pl)
 	for ch in chips:
 		var tw := V3Style.caps_width(String(ch[0]), 8, 600) + V3Style.pt(18)
 		if x + tw > b.end.x:
@@ -2136,6 +2160,8 @@ func _draw_you(c: Control) -> void:
 		rows.append({"id": "w_test", "label": "Testing", "value": "On" if pl.testing.on else "Off", "icon": "wrench"})
 		if pl.save.has_copy():
 			rows.append({"id": "w_back", "label": "Tap again to go back" if pl.testing.asks("back") else "Back to my game", "value": pl.testing.kept_line(), "icon": "back"})
+	if AppBuild.on():
+		rows.append({"id": "t_health", "label": "How the app runs", "icon": "bolt"})
 	for it in rows:
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
 		y += V3Style.pt(41)

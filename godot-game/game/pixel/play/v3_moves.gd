@@ -433,6 +433,8 @@ func _busy(cs: CaptainSprite, s: Dictionary, kind: String, _stance: int) -> void
 			cs.load_up = play.cargo != null and play.cargo.carrying()
 			if play.kit.working != "":
 				cs.act = "work"
+			elif play.mine != null and play.mine.hands_busy():
+				cs.act = "work"
 			elif play.body.resting:
 				cs.act = "rest"
 		"crew":
@@ -621,3 +623,5 @@ func _process(delta: float) -> void:
 		CaptainSprite.want_pack["falls"] = true
 	CaptainSprite.want_pack["low"] = true
 	CaptainSprite.want_pack["acts"] = true
+	if main.get("_parked") and main.sk != null and main.sk.seat != null and Vector2(p.x - main._ship_at.x, p.z - main._ship_at.z).length() < 60.0:
+		CaptainSprite.want_pack["ship"] = true          # her ladders and her pilot's chair

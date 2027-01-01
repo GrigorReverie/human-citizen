@@ -597,17 +597,32 @@ def roof_thing(k, rng, what, x, y, z, x0=None, x1=None):
 
 
 # ------------------------------------------------------------------ one storey of an outside wall
+class Mute:
+    """a kit that draws nothing but throws the same dice, so what comes after looks as it did"""
+    pick = Kit.pick
+
+    def __getattr__(self, n):
+        return lambda *a, **q: None
+
+
 def storey(k, rng, S, i, only=None):
     """storey i of building S (dict): both faces the camera sees. S: w (x0,y0,x1,y1), z [floors ..], col, bays {(face, i): [kinds]}"""
     x0, y0, x1, y1 = S["w"]
     z0, z1 = S["z"][i], S["z"][i + 1]
     if only is None:
         k.box("mort", MORTAR, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0 - .1, y1 - y0 - .1, z1 - z0))
+    ahead = []
     for face in "SW":
+        ahead.append((face, k, rng, S["bays"].get((face, i))))
+        if i == 0 and face in S.get("plain", ""):        # a wall on an alley: nothing stands out of it, the alley's own things lean there
+            n = max(1, round((S["w"][2] - S["w"][0] if face == "S" else S["w"][3] - S["w"][1]) / 3.1))
+            r2 = random.Random(S["seed"] * 7 + ord(face))
+            ahead[-1] = (face, Mute(), rng, S["bays"].get((face, i)))
+            ahead.append((face, k, r2, [r2.choice(["high", "wall", "high", "patch"]) for _ in range(n)]))
+    for face, k, rng, want in ahead:
         F = Face(k, face, *S["w"])
         L_ = F.e - F.a
         n = max(1, round(L_ / 3.1))
-        want = S["bays"].get((face, i))
         if want is None:
             want = rng.choices(["win", "win2", "balc", "cool", "blank", "board"], [4, 1.5, 2.6, 2.2, .7, .6], k=n) if i else rng.choices(["shutter", "door", "shop", "win", "posters"], [2, 1, 2, 1, 1], k=n)
         n = len(want)
@@ -654,6 +669,15 @@ def bay(F, rng, S, w, t, z0, zz, i):
         window(F, rng, t, zz)
         if rng.random() < .3:
             awning(F, rng, t, zz + 1.05, 1.5, .7, .4)
+    elif w == "high":                                                 # a small barred window too high to look in at
+        window(F, rng, t, z0 + 2.45, .8, .5, "bars")
+        soot(F, t + .3, z0 + 2.0, .5, 1.2)
+    elif w == "patch":                                                # a door somebody bricked up
+        F.box("lintel", tone(PALE, .7), t, .1, 2.28, (1.4, .12, .16))
+        for j in range(13):
+            for q in range(3):
+                key, c = F.k.pick(rng, "brk", BRICK, (.6, .72, .86, .98))
+                F.box(key, c, t - .36 + q * .37 + (.09 if j % 2 else -.03), .09, .1 + j * .165, (.34, .07, .14), 0, rng.uniform(-.02, .02))
     elif w == "win2":
         window(F, rng, t - .68, zz)
         window(F, rng, t + .68, zz)

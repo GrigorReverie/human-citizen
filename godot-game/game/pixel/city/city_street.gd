@@ -20,28 +20,51 @@ const PLAN := [["city_ground", 0, 0],
 	["city_south1", -25, -14], ["city_south2", -7, -13.8], ["city_south3", 12, -14.4], ["city_south2", 31, -14], ["city_south1", 48, -18.4],
 	["city_south3", -36, -23.9], ["city_south2", -17, -23.4], ["city_south1", 1, -23.9], ["city_south3", 21, -24.9], ["city_west", -46, -12.9], ["city_south2", 40, -26.4],
 	["city_south1", -27, -33.4], ["city_south2", -8, -33.4], ["city_south3", 11, -35.4], ["city_south1", 31, -36.4],
-	["city_pole", -19.4, 3.55], ["city_pole", -1.1, 3.6], ["city_pole", 21.6, 3.5], ["city_pole", 8.3, -4.4], ["city_pole", -30, -4.5],
+	["city_pole", -19.4, 3.55], ["city_pole", -2.7, 3.6], ["city_pole", 21.6, 3.5], ["city_pole", 8.3, -4.4], ["city_pole", -30, -4.5],
 	["city_span", -31.5, 0], ["city_span", 1.6, 0], ["city_span", 12.6, 0], ["city_span", 25.8, 0],
 	["city_stall1", -18.2, -5.7], ["city_stall2", 12.4, -5.7], ["city_stall1", 27.5, -5.8], ["city_cart", 2.6, -5.0], ["city_mkt_foodcart", -26.6, -5.4],
-	["city_sofa", -19.2, 8.4], ["city_heap", 12.4, 16.3], ["city_heap", -33.4, 3.7], ["city_heap", 6.6, -6.6], ["city_skip", -4.6, -6.2], ["city_pile", 18.4, -6.0], ["city_pile", -19.4, 12.4], ["city_pile", 34.6, -4.8],
-	["city_scoot", -5.8, 3.5], ["city_scoot", 19.4, 3.5], ["city_scoot", 31.4, -4.2], ["city_st_tap", -24, 3.6], ["city_st_bikes", -34, 8.6], ["city_mkt_barrels", -12.2, -6.4], ["city_st_tyres", 0.2, -5.6],
+	["city_sofa", -36.6, 13.9], ["city_heap", 40.4, 12.6], ["city_heap", -38.0, 6.6], ["city_heap", 6.6, -6.6], ["city_skip", -4.6, -6.2], ["city_pile", 18.4, -6.0], ["city_pile", 40.0, 16.4], ["city_pile", 34.6, -4.8],
+	["city_scoot", -5.8, 3.5], ["city_scoot", 19.4, 3.5], ["city_scoot", 31.4, -4.2], ["city_st_tap", -24, 3.6], ["city_st_bikes", -36.6, 9.2], ["city_mkt_barrels", -12.2, -6.4], ["city_st_tyres", 0.2, -5.6],
 	["city_mkt_lanterns", -23.2, -6.4], ["city_st_bins", 10.9, 3.5], ["city_st_kiosk", 22.8, -5.6], ["city_yd_tub", -34.6, -5.4], ["city_mkt_tarpstack", 8.6, -7.0], ["city_yd_spools", 33.8, 3.2], ["city_mkt_notice", 7.4, 3.9], ["city_st_bench", 24.6, -4.6]]
-## the ways between the houses: from, to, and what AlleyKit.lane should know
+## the ways between the houses: from, to, and what AlleyKit.lane should know. Each has a trade or a habit of its own
 const LANES := [
-	[Vector2(24.5, 4.7), Vector2(24.5, 15.4), {"wide": 3.2, "seed": 1, "arch": "ab", "lines": 2, "things": ["bins", "crates", "grow"]}],
-	[Vector2(-36, 17.5), Vector2(37, 17.5), {"wide": 5.0, "seed": 2, "things": ["gas"]}],
-	[Vector2(-16.5, 19.2), Vector2(-16.5, 33.0), {"wide": 4.0, "seed": 3, "lines": 2}],
-	[Vector2(1.0, 19.2), Vector2(1.0, 33.0), {"wide": 3.0, "seed": 4, "arch": "a", "lines": 1}],
-	[Vector2(18.5, 19.2), Vector2(18.5, 33.0), {"wide": 2.0, "seed": 5, "lines": 1}],
-	[Vector2(-15.25, -17.6), Vector2(-15.25, -9.6), {"wide": 2.5, "seed": 6, "lines": 1}],
-	[Vector2(1.25, -17.6), Vector2(1.25, -9.6), {"wide": 2.5, "seed": 7, "arch": "b", "clear": [[0, 4.6]], "things": ["crates"]}],
-	[Vector2(22.75, -17.6), Vector2(22.75, -9.6), {"wide": 2.5, "seed": 8, "lines": 1}],
-	[Vector2(-36, -18.8), Vector2(38, -18.8), {"wide": 2.6, "seed": 9, "things": ["gas"]}]]
+	# off the street, north side
+	[Vector2(-33.7, 4.8), Vector2(-33.7, 15.7), {"seed": 11, "pave": "mud", "walls": [[0.0, 7.3, 1.7, 3.4, ["mend", "scrap"]]], "mid": [["fire", 7.6, -2.6]]}],                                    # the mender's
+	[Vector2(-19.0, 4.8), Vector2(-19.0, 15.7), {"wide": 3.0, "seed": 12, "a": "veil", "over": ["lamps"], "things": ["door", "gas", "units"]}],                                                 # the Kettle's back door
+	[Vector2(-0.45, 4.8), Vector2(-0.45, 15.7), {"wide": 2.1, "seed": 13, "pave": "slab", "walls": [[0.0, 10.2, 1.05, 2.1, ["pipes", "paint", "meters"]]]}],                                  # the slit
+	[Vector2(24.5, 4.7), Vector2(24.5, 15.4), {"wide": 3.2, "seed": 1, "a": "arch", "b": "arch", "over": ["line", "line"], "things": ["bins", "crates", "grow"]}],
+	# the lane behind it, 5 m wide, and what opens off that
+	[Vector2(-36, 17.5), Vector2(37, 17.5), {"seed": 2, "walls": [[0.5, 17.5, 2.5, 5.0, ["stash", "stair", "bins"]], [21.5, 35.5, 2.5, 5.0, ["crates", "door", "rain"]], [38.5, 53.5, 3.0, 5.0, ["coop", "cards", "cellar"]], [55.5, 72.5, 3.5, 5.0, ["paint", "nook", "units"]]], "mid": [["barrow", 29.0, -1.2]]}],
+	[Vector2(-16.5, 19.2), Vector2(-16.5, 29.6), {"wide": 4.0, "seed": 3, "pave": "slab", "over": ["line", "line"], "things": ["wash", "dye"]}],                                               # the washers and the dyer
+	[Vector2(1.0, 19.2), Vector2(1.0, 30.5), {"wide": 3.0, "seed": 4, "a": "arch", "over": ["bridge", "lamps"], "walls": [[0.5, 10.3, 1.5, 3.0, ["shrine", "stair"]]]}],
+	[Vector2(18.5, 19.2), Vector2(18.5, 30.5), {"wide": 2.0, "seed": 5, "pave": "brick", "walls": [[1.8, 10.8, 1.0, 2.0, ["meters", "den", "pipes"]]]}],                                       # the door without a name
+	# the second lane north, and the ways out of it
+	[Vector2(-36, 31.3), Vector2(-11, 31.3), {"seed": 14, "pave": "brick", "walls": [[8.5, 23.5, 2.2, 4.4, ["coop", "grow", "mend"]]]}],
+	[Vector2(-11, 32.2), Vector2(37, 32.2), {"seed": 15, "pave": "brick", "walls": [[3.5, 20.5, 2.3, 4.6, ["cards", "bins", "stair"]], [24.0, 38.0, 2.3, 4.6, ["scrap", "wash"]], [42.5, 47.5, 3.3, 5.0, ["nook"]]], "mid": [["fire", 39.8, -0.9], ["barrow", 12.0, -1.4]]}],
+	[Vector2(-29.4, 33.0), Vector2(-29.4, 43.0), {"wide": 3.8, "seed": 16, "pave": "mud", "walls": [[0.5, 9.5, 1.9, 3.8, ["nook", "scrap"]]]}],
+	[Vector2(-9.5, 33.9), Vector2(-9.5, 43.5), {"wide": 4.0, "seed": 17, "walls": [[0.6, 9.6, 2.0, 4.0, ["dye", "crates"]]]}],
+	[Vector2(11.25, 33.9), Vector2(11.25, 43.5), {"wide": 3.5, "seed": 18, "a": "gate", "over": ["props", "line"], "walls": [[1.0, 9.6, 1.75, 3.5, ["paint", "grow"]]]}],
+	[Vector2(29.6, 33.9), Vector2(29.6, 44.0), {"wide": 3.8, "seed": 19, "pave": "slab", "walls": [[1.7, 10.0, 1.9, 3.8, ["units", "stash"]]]}],
+	# off the street, south side
+	[Vector2(-15.25, -17.1), Vector2(-15.25, -9.6), {"wide": 2.5, "seed": 6, "pave": "brick", "b": "gate", "walls": [[0.2, 6.6, 1.25, 2.5, ["rain", "paint"]]]}],
+	[Vector2(1.25, -17.1), Vector2(1.25, -9.6), {"wide": 2.5, "seed": 7, "b": "arch", "clear": [[0, 4.0]], "things": ["crates"]}],
+	[Vector2(22.75, -17.1), Vector2(22.75, -9.6), {"wide": 2.5, "seed": 8, "b": "veil", "over": ["line"], "walls": [[0.2, 6.6, 1.25, 2.5, ["gas", "shrine"]]]}],
+	# the lane behind that, and the one after it
+	[Vector2(-36, -18.8), Vector2(38, -18.8), {"seed": 9, "walls": [[2.5, 19.5, 1.3, 2.6, ["grow", "cellar", "units", "scrap"]], [22.0, 36.0, 1.5, 2.8, ["bins", "rain", "door", "shrine"]], [38.5, 57.5, 0.4, 2.0, ["paint", "meters", "pipes", "den"]], [60.0, 73.5, 1.3, 2.6, ["wash", "crates", "gas"]]]}],
+	[Vector2(-25.25, -27.1), Vector2(-25.25, -20.5), {"wide": 2.5, "seed": 20, "pave": "mud", "things": ["coop", "rain"]}],
+	[Vector2(-8.75, -27.1), Vector2(-8.75, -20.5), {"wide": 2.5, "seed": 21, "pave": "brick", "b": "gate", "walls": [[0.0, 6.0, 1.25, 2.5, ["gas"]]]}],
+	[Vector2(10.5, -28.5), Vector2(10.5, -20.5), {"wide": 2.0, "seed": 22, "walls": [[0.0, 7.4, 1.0, 2.0, ["pipes", "meters"]]]}],
+	[Vector2(31.75, -28.5), Vector2(31.75, -20.5), {"wide": 2.5, "seed": 23, "pave": "slab", "over": ["line"], "walls": [[0.0, 5.4, 1.25, 2.5, ["stash", "rain"]]]}],
+	[Vector2(-38, -28.9), Vector2(1, -28.9), {"seed": 24, "pave": "slab", "walls": [[0.3, 11.5, 1.0, 2.0, ["pipes", "den", "meters"]], [14.0, 28.0, 2.0, 3.0, ["mend", "units", "stash"]], [30.5, 38.5, 1.5, 2.5, ["bins", "shrine"]]]}],
+	[Vector2(1, -30.3), Vector2(40, -30.3), {"seed": 25, "pave": "mud", "walls": [[0.3, 8.5, 2.9, 4.0, ["dye", "coop"]], [10.5, 29.5, 1.4, 2.5, ["scrap", "cellar", "gas", "door"]], [32.0, 38.8, 0.4, 3.0, ["grow", "crates"]]]}],
+	[Vector2(-16.75, -37.0), Vector2(-16.75, -30.6), {"wide": 3.5, "seed": 26, "pave": "brick", "things": ["cards", "rain"]}],
+	[Vector2(0.25, -39.4), Vector2(0.25, -32.0), {"wide": 2.5, "seed": 27, "things": ["wash", "crates"]}],
+	[Vector2(21.5, -39.8), Vector2(21.5, -32.0), {"wide": 2.0, "seed": 28, "pave": "slab", "things": ["den", "meters"]}]]
 ## buildings are solid as [piece: width, depth]; everything smaller by its own outline (V3Props)
 const SOLID := {"city_low": [11.5, 7.8], "city_slim": [9.5, 10.8], "city_arcade": [12.6, 10.8], "city_corner": [10, 10.8], "city_back1": [17, 9], "city_back2": [14, 9], "city_back3": [15, 9],
 	"city_end": [9, 15], "city_south1": [17, 7], "city_south2": [14, 7], "city_south3": [19, 8], "city_west": [8, 11]}
 ## [x, y, height, colour, reach]: the poles' lamps, shop fronts, the house's own door
-const GLOW := [[-20.1, 3.25, 5.2, Color(1.7, 1.25, 0.7), 11.0], [-1.8, 3.3, 5.2, Color(1.7, 1.25, 0.7), 11.0], [20.9, 3.2, 5.2, Color(1.7, 1.25, 0.7), 11.0], [7.6, -4.7, 5.2, Color(1.7, 1.25, 0.7), 11.0],
+const GLOW := [[-20.1, 3.25, 5.2, Color(1.7, 1.25, 0.7), 11.0], [-3.4, 3.3, 5.2, Color(1.7, 1.25, 0.7), 11.0], [20.9, 3.2, 5.2, Color(1.7, 1.25, 0.7), 11.0], [7.6, -4.7, 5.2, Color(1.7, 1.25, 0.7), 11.0],
 	[-30.7, -4.8, 5.2, Color(1.7, 1.25, 0.7), 11.0], [-12.7, 3.2, 2.4, Color(1.5, 0.85, 0.42), 8.0], [2.2, -5.2, 1.3, Color(1.4, 0.6, 0.24), 6.0], [2.9, 3.2, 2.2, Color(1.1, 0.72, 0.42), 7.0], [12.9, 3.2, 2.2, Color(1.1, 0.72, 0.42), 7.0]]
 ## what he can do on each storey: x, z round the house's middle
 const THINGS := [
@@ -152,7 +175,7 @@ class Late extends Node:
 
 
 func glow() -> Array:
-	return GLOW.map(func(l): return [spot(l[0], l[1]) + Vector3(0, l[2], 0), l[3], l[4], 0.0, false]) + AlleyKit.lanterns(ways()).map(func(l): return [spot(l[0], l[1]) + Vector3(0, l[2], 0), Color(1.5, 1.0, 0.52), 8.0, 0.0, false])
+	return GLOW.map(func(l): return [spot(l[0], l[1]) + Vector3(0, l[2], 0), l[3], l[4], 0.0, false]) + AlleyKit.lights(ways()).map(func(l): return [spot(l[0], l[1]) + Vector3(0, l[2], 0), l[3], l[4], 0.0, false])
 
 
 func ways() -> Array:
@@ -186,7 +209,7 @@ func spot(x: float, y: float) -> Vector3:
 
 
 ## trodden earth under and between the blocks: one patch laid again and again [x0, x1, step, y rows]
-const YARDS := [-52.0, 60.0, 21.0, [-13.0, -26.0, -38.0, 13.0, 26.0, 39.0]]
+const YARDS := [-73.0, 84.0, 21.0, [-13.0, -26.0, -38.0, 13.0, 26.0, 39.0, 50.0, -49.0, 61.0, -60.0]]
 
 
 # ------------------------------------------------------------------ the street comes up once its pictures are here
@@ -212,6 +235,8 @@ func _stand() -> void:
 		while x < YARDS[1]:
 			p.add("city_yard", spot(x, YARDS[3][i]), 1.0)
 			x += YARDS[2]
+	for q in [Vector2(-47.0, 0.0), Vector2(-68.0, 0.0), Vector2(56.0, 0.0), Vector2(77.0, 0.0)]:        # and past the street's two ends
+		p.add("city_yard", spot(q.x, q.y), 1.0)
 	for e in PLAN:
 		p.add(e[0], spot(e[1], e[2]))
 	for e in ways():
@@ -220,9 +245,14 @@ func _stand() -> void:
 	for e in PLAN:
 		if SOLID.has(e[0]) or e[0] == "city_house":
 			var s: Array = SOLID.get(e[0], [float(js["half"][0]) * 2.0, float(js["half"][1]) * 2.0])
-			see.add(spot(e[1], e[2]), s[0], s[1], float(p.piece(e[0])["real_height_m"]))
+			see.add(spot(e[1], e[2]), s[0], s[1], float(p.piece(e[0])["real_height_m"]), p.piece(e[0]).get("top", {}))
 	see.stub = 0.0
+	see.lean = 1.0
 	see.mats = [p.mats["look_city"], p.mats["look_city_ground"]]
+	var air := AlleyAir.new()
+	air.see = see
+	air.setup(main, AlleyKit.air(ways()).map(func(q): return [q[0], spot(q[1], q[2]) + Vector3(0, q[3], 0)]))
+	main.add_child(air)
 	if main.hf != null:
 		main.hf.walls(at.y - 0.5)
 	for a in ["look_city", "city_cut", "city_b_cut"]:
@@ -293,17 +323,21 @@ func tick(delta: float) -> void:
 
 ## the fine pictures come in as he zooms in and go as he zooms out, mixed by how much ground an art pixel covers
 func _fine_tick(delta: float) -> void:
-	if not _fine_any:
-		return
 	var to := ZoomDetail.want(main)            # (when and how fast is the whole game's: pixel/zoom_detail.gd)
-	# (view height in m, and how far from the middle: with these nothing but the city is in the picture)
+	# inside this, zoomed in, nothing but the city is in the picture: the yards reach 25 m further than he can see from here.
+	# Either the desert's pictures are held or the fine ones, never both; whoever is to go goes first
 	var c: Vector3 = main.captain.position - at
-	var wide := 6.0 if main.pieces.street else 0.0
-	main.pieces.street = main.rig.camera.size < 32.0 + wide * 1.5 and absf(c.x) < 30.0 + wide and absf(c.z) < 18.0 + wide
+	var town: bool = c.x > -56.0 and c.x < 54.0 and absf(c.z) < 43.0
+	if not town:
+		to = 0.0
+	var near_in: bool = main.rig.camera.size < CLOSE_IN
 	_fine_far = 0.0 if to > 0.0 else _fine_far + delta
+	main.pieces.street = not AppBuild.on() and (near_in and town or main.pieces.street and not _fine.is_empty())
+	if not _fine_any:                          # (a screen that can't read them still puts the desert away)
+		return
 	if to > 0.0:
 		var need: Array = ["look_city", "look_city_ground"] if level == "" else ["city_cut", "look_city", "look_city_ground"]
-		if _wait > 0.0 or main.pieces.street and main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false)):
+		if not AppBuild.on() and (_wait > 0.0 or not main.pieces.street or main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false))):
 			need = []                          # first the desert's pictures go, then these come: never both held
 			_wait = maxf(_wait - delta, 0.0)
 		for n in need:
@@ -319,21 +353,42 @@ func _fine_tick(delta: float) -> void:
 			break                              # one a frame
 	else:
 		_wait = 0.6
-	if to <= 0.0 and _fine_far > ZoomDetail.KEEP_S and not _fine.is_empty():
+	if to <= 0.0 and _fine_k <= 0.0 and _fine_far > (120.0 if AppBuild.on() else ZoomDetail.KEEP_S if near_in and town else 0.3) and not _fine.is_empty():
 		_drop_fine(_fine.keys())
-	if level == "" and _fine.has("city_cut") and not _shown:
+	if not AppBuild.on() and level == "" and _fine.has("city_cut") and not _shown:
 		_drop_fine(["city_cut"])
-	_fine_k = ZoomDetail.step_k(_fine_k, to, delta)
+	# close up nothing shows of the coarse colours: they go too (10 MB), and are back before the first of them is mixed in
+	_sharp = _sharp + delta if to >= 1.0 and _fine_k >= 1.0 else 0.0
+	if _sharp > 1.0 and not AppBuild.on():
+		for a in BARE:
+			if _fine.has(a) and not _bare.has(a):
+				_bare[a] = true
+				(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("col", null)
+	elif _sharp <= 0.0 and not _bare.is_empty():
+		_dress(_bare.keys()[0])                # one a frame
+	if _bare.is_empty() or _sharp > 0.0:
+		_fine_k = ZoomDetail.step_k(_fine_k, to, delta)
 	for a in FINE:
 		if main.pieces.mats.has(a):
 			(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine_k", _fine_k if _fine.has(FINE[a]) else 0.0)
 
 
 var _fine_any: bool = ZoomDetail.usable()
+const CLOSE_IN := 46.0                 # m of view height
+const BARE := ["look_city", "look_city_ground"]
+var _bare := {}                        # atlas -> true while its coarse colours are let go
+var _sharp := 0.0                      # s it has been all fine
+
+
+func _dress(a: String) -> void:
+	_bare.erase(a)
+	(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("col", load(main.pieces.lib["atlases"][a]["col"]))
 
 
 func _drop_fine(which: Array) -> void:
 	for n in which:
+		if _bare.has(n):
+			_dress(n)
 		_fine.erase(n)
 		for a in FINE:
 			if FINE[a] == n:

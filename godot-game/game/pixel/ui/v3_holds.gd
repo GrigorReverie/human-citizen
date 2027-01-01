@@ -51,7 +51,7 @@ func main_has_more() -> bool:
 
 func shown() -> bool:
 	var f = hud.foot
-	return f != null and f.on_foot() and not hud.device.is_open() and not hud.ring_open and not hud.talking() and not hud.stack_open and hud.hidden_t <= 0.0 \
+	return f != null and f.on_foot() and not hud.device.is_open() and not hud.ring_open and not hud.talking() and not hud.mining() and not hud.stack_open and hud.hidden_t <= 0.0 \
 		and not (hud.squad != null and hud.squad.cmd) and main().get("play") != null
 
 
@@ -70,19 +70,33 @@ func layout() -> void:
 	for b in hud._buttons:
 		if b["kind"] in ["main", "small"]:
 			sy = minf(sy, (b["c"] as Vector2).y - float(b["r"]) - pt * 14 - pt * 25)
-		elif b["kind"] in ["pedal", "rocker", "alt"] and (b["rect"] as Rect2).end.x > vs.x - pt * 64:
+		elif b["kind"] in ["pedal", "rocker", "alt"] and (b["rect"] as Rect2).end.x > vs.x - hud.side - pt * 64:
 			sy = minf(sy, (b["rect"] as Rect2).position.y - pt * 14 - pt * 25)
 	sy = maxf(sy, hud.safe_top + pt * 140)
-	var x: float = vs.x - pt * 14 - pt * 25
+	var x: float = vs.x - hud.side - pt * 14 - pt * 25
 	var step := pt * 64
 	var top: float = hud.safe_top + pt * 70 + r
 	var my := maxf(sy - step, top + step)
 	var iy := my - step
+	var mx := x
+	var ix := x
+	if vs.x > vs.y and hud.dial != null and hud.dial.shown:
+		# sideways the dial has the corner over them (12-31): they stand to the left where the column has no room
+		var low: float = hud.safe_top + pt * 108 + r
+		my = sy - step
+		if my < low:
+			my = sy
+			mx = x - step
+		iy = my - step
+		ix = mx
+		if iy < low:
+			iy = my
+			ix = mx - step
 	# design system: no small sub-lines (nothing under 10 pt): MODE shows the mode itself, ITEMS just its name
 	if hud.got("mode"):
-		btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
+		btns.append({"id": "mode", "c": Vector2(mx, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
 	if hud.got("items"):
-		btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": ""})
+		btns.append({"id": "items", "c": Vector2(ix, iy), "r": r, "label": "ITEMS", "sub": ""})
 
 
 func hit(p: Vector2) -> String:

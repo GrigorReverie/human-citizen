@@ -71,6 +71,7 @@ var back_cone_on := true
 var in_back_cone := false
 var aboard := false            # the captain is in the rover (driving or riding)
 var auto_to = null             # Vector2: Rook drives here
+var back_to = null             # Vector2: Rook backs her straight out to here first (out of the Brask's hold, nose in)
 var picking := false           # next tap on the land = where Rook drives
 var seats := ["", "", "", "", "", ""]     # who sits where ("captain", "Rook", ...)
 var crew := {}                 # name -> {node, cs, state: "out"/"walk"/"in", seat}
@@ -588,6 +589,7 @@ func get_out() -> void:
 	aboard = false
 	driving = false
 	auto_to = null
+	back_to = null
 	var d := _door(maxi(seat, 0))
 	d.y = main.ground.height_at(d.x, d.z)
 	main.captain.position = d
@@ -613,6 +615,7 @@ func take_wheel() -> void:
 	_rider(0, true)
 	driving = true
 	auto_to = null
+	back_to = null
 
 
 ## Rook takes the wheel (captain moves over if he was driving), then the next tap on the land is where to go
@@ -766,6 +769,19 @@ func _process(delta: float) -> void:
 		var st: Vector2 = main._stick
 		throttle = st.y
 		want_steer = -st.x * STEER_MAX if absf(st.x) > 0.08 else 0.0
+	elif back_to != null:
+		# reversing out (Grigor 12-31, the rover out of the Brask): tail first down her ramp, steering the tail
+		var bd: Vector2 = (back_to as Vector2) - Vector2(position.x, position.z)
+		if bd.length() < 2.0:
+			back_to = null
+			speed = 0.0
+		else:
+			var aim_b := angle_difference(heading + PI, atan2(-bd.y, bd.x))
+			want_steer = clampf(-aim_b * 1.5, -STEER_MAX, STEER_MAX)
+			throttle = -0.5
+			cruise = -1.0
+			if speed < -2.2:
+				speed = move_toward(speed, -2.2, BRAKE * delta)
 	elif auto_to != null:
 		var here := Vector2(position.x, position.z)
 		_snag_t = maxf(0.0, _snag_t - delta)
@@ -1464,6 +1480,8 @@ func _report() -> void:
 				w.rough_mark(id, WideMap.PLACES[id]["at"], "Hollow?")
 	if absf(position.z - ValleyMap.creek_z(position.x)) < minf(_ping_r, V3World.ROVER_R):
 		found.append("running water close by")
+	if w != null and w.play.on("ore"):
+		found.append_array(w.play.ore.scanned(p, _ping_r, "rover"))
 	if found.is_empty() and w != null and w.PLACES.keys().any(func(id): return not w.known.has(id) and (w.PLACES[id]["at"] as Vector2).distance_to(p) < _ping_r):
 		_say("Kaia: Ping's back. Something new on your map.")
 	elif found.is_empty():
