@@ -181,7 +181,7 @@ func _dark() -> void:
 func _put_out() -> void:
 	var dark := out_k > 0.35 and not on
 	if dark and _out.is_empty():
-		var l := [main.folk, main.critters, main.get("_fire"), main.get("_halo")]
+		var l := [main.folk, main.critters, main.get("fauna"), main.get("_fire"), main.get("_halo")]
 		if main.rover != null and main.rover_zone() != "hold":
 			l.append(main.rover)
 		if main.land.traffic != null:

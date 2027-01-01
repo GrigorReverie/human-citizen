@@ -126,3 +126,5 @@ func _round() -> void:
 			var ap: Vector3 = a["pos"]
 			if a["state"] != "flee" and Vector2(ap.x, ap.z).distance_to(rp) < scare:
 				main.critters._bolt(a, rp)
+	if main.get("fauna") != null:
+		main.fauna.scare(Vector2(car.position.x, car.position.z), scare)

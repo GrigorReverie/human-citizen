@@ -24,6 +24,7 @@ var captain: Node3D
 var cs: CaptainSprite
 var ship: Node3D                     # the flying 3D Brask (null while parked)
 var critters: Critters
+var fauna: Fauna                       # the animals of every land (pixel/fauna.gd)
 var ship_anchor: Node3D              # where the parked ship stands (MovingLights reads main.ship)
 var flight := FlightState.new()
 var core: FlightCore
@@ -1004,6 +1005,10 @@ func _make_fx() -> void:
 	critters.name = "Critters"
 	add_child(critters)
 	critters.setup(self, [[Vector2(-29, 71), 4], [Vector2(200, 214), 6]], w)   # one in sight below the pad, one by the creek
+	fauna = Fauna.new()
+	fauna.name = "Fauna"
+	add_child(fauna)
+	fauna.setup(self)
 
 
 # ------------------------------------------------------------------ the Brask: a picture parked, live 3D in the air
@@ -1520,6 +1525,8 @@ func numbers_shift(d: Vector2) -> void:
 		rig.shift(d3)
 	_cloud_off -= d
 	fleet.shift(d3)
+	if fauna != null:
+		fauna.shift(d)
 	if rover != null and _rover_hold == null and not rover_in:
 		rover.position += d3
 	if play != null and play.world != null:
@@ -2511,6 +2518,8 @@ func _process(delta: float) -> void:
 	# fireflies only by the water and in the forest, after dark
 	var kk := ground.kinds_at(at.x, at.z)
 	var wet_near := absf(at.z - ValleyMap.creek_z(at.x)) < 45.0 or kk.r > 0.3
+	if ground.planet != null and ground.planet_w(at.x, at.z) > 0.5:
+		wet_near = fauna != null and fauna.fly_here
 	_flies.position = at + Vector3(0, 1.5, 0)
 	_flies.emitting = night > 0.6 and wet_near
 	_flies.visible = night > 0.5
@@ -3589,6 +3598,8 @@ func _horn() -> void:
 			if a["state"] != "flee" and Vector2(ap.x, ap.z).distance_to(rp) < 90.0:
 				critters._bolt(a, rp)
 				n += 1
+	if fauna != null:
+		n += fauna.scare(rp, 90.0)
 	if play and play.get("crew") != null and _once_horn():
 		var who := ""
 		for nm in ["Kaia", "Rook", "Odile", "Mira", "Sefu"]:
