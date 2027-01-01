@@ -1401,9 +1401,9 @@ func _draw(dt: float) -> void:
 			if A["fine"] == null:
 				A["fine"] = _sheet(DIR + k + "_fine.bin", A["json"]["fine"])
 			_show(A, 1)
-		elif not want and A["which"] == 1 and (close < 0.2 or A["away"] > FINE_KEEP):
+		elif not want and A["which"] == 1 and (close < 0.2 or A["away"] > (120.0 if AppBuild.on() else FINE_KEEP)):
 			_show(A, 0)
-		if A["fine"] != null and A["which"] == 0 and A["away"] > FINE_KEEP:
+		if A["fine"] != null and A["which"] == 0 and A["away"] > (120.0 if AppBuild.on() else FINE_KEEP):
 			A["fine"] = null
 
 

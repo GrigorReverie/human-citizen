@@ -39,6 +39,8 @@ var _last_draw_t := 0.0
 func setup(opt: String, phone: bool, m: Node = null, idle_opt := "") -> void:
 	main = m
 	idle = false
+	if AppBuild.on():
+		idle_fps = 30.0                # 01-01 the app: standing still is as smooth as walking (settings "Cooler phone" still rests)
 	if idle_opt != "" and idle_opt.is_valid_float():
 		idle_fps = maxf(float(idle_opt), 0.0)
 	if opt != "" and opt.is_valid_float():
@@ -150,7 +152,7 @@ func _process(delta: float) -> void:
 	if (OS.has_feature("web") or OS.has_feature("ios")) and Engine.max_fps != int(want):
 		Engine.max_fps = int(want)
 	var step := 1.0 / want
-	if _acc >= step - 0.0035:
+	if _acc >= step - 0.0035 or OS.has_feature("ios"):      # (the app's loop already runs at the cap: a picture skipped there was one lost)
 		_acc = minf(_acc - step, step)   # keep the rhythm, never a backlog
 		if _acc < 0.0:
 			_acc = 0.0

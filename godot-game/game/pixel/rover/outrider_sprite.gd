@@ -177,7 +177,7 @@ func _paint_at(k: float, from: Array, to: Array) -> void:
 
 ## the close-up pictures while he is near and zoomed in (as the Burro: BraskSprite.view_m / focus)
 func _pick_set() -> void:
-	var near := BraskSprite.view_m < (40.0 if _hd else 34.0) and Vector2(global_position.x, global_position.z).distance_to(BraskSprite.focus) < BraskSprite.view_m * 1.3 + 12.0
+	var near := BraskSprite.view_m < (40.0 if _hd else 34.0) * (1.5 if AppBuild.on() else 1.0) and Vector2(global_position.x, global_position.z).distance_to(BraskSprite.focus) < BraskSprite.view_m * 1.3 + 12.0
 	if near and not _hd and hd_pack != "":
 		if ResourceLoader.exists(pics + "_hd_col.png") or OutfitPack.fetch(hd_pack, pics + "_hd_col.png"):
 			_use(true)

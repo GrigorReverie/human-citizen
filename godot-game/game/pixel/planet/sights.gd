@@ -101,7 +101,7 @@ func _book_shelf(full: bool) -> void:
 	for i in LAYERS if full else WONDER_L:
 		ims.append(Image.create(N, N, false, Image.FORMAT_RGBA8))
 	ims[1] = _rgba(_rv)
-	ims[2] = _rgba(_ck)
+	ims[2] = _creeks()
 	tex = Texture2DArray.new()
 	tex.create_from_images(ims)
 	RenderingServer.global_shader_parameter_set("smap", tex)
@@ -125,6 +125,28 @@ static func _near(t: PackedByteArray) -> PackedByteArray:
 					for a in range(-2, 2):
 						out[((j + b) & 255) * N + ((i + a) & 255)] = 1
 	return out
+
+
+## the forest's groves and glades share the creeks' picture, in its blue (ground.gdshader: 16 pictures is all a phone takes)
+var _grove := PackedByteArray()
+func set_grove(im: Image) -> void:
+	im.resize(N, N, Image.INTERPOLATE_BILINEAR)
+	im.convert(Image.FORMAT_R8)
+	_grove = im.get_data()
+	tex.update_layer(_creeks(), 2)
+
+
+func _creeks() -> Image:
+	if _grove.is_empty():
+		return _rgba(_ck)
+	var b := PackedByteArray()
+	b.resize(N * N * 4)
+	for i in N * N:
+		b[i * 4] = _ck[i * 2]
+		b[i * 4 + 1] = _ck[i * 2 + 1]
+		b[i * 4 + 2] = _grove[i]
+		b[i * 4 + 3] = 255
+	return Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, b)
 
 
 static func _rgba(t: PackedByteArray) -> Image:

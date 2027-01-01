@@ -131,14 +131,14 @@ func grove_at(x: float, z: float) -> float:
 
 
 ## the groves over the whole valley, 16 m a texel (192 x 96, R8): the far canopy past the height buffer opens the same glades
-func grove_map() -> ImageTexture:
+func grove_map() -> Image:
 	var w := int(ValleyMap.W / 16.0)
 	var d := int(ValleyMap.D / 16.0)
 	var img := Image.create(w, d, false, Image.FORMAT_R8)
 	for j in d:
 		for i in w:
 			img.set_pixel(i, j, Color(grove_at(ValleyMap.X0 + (i + 0.5) * 16.0, ValleyMap.Z0 + (j + 0.5) * 16.0), 0, 0))
-	return ImageTexture.create_from_image(img)
+	return img
 
 
 ## dresses one chunk; small = also the tiny clutter (only when zoomed in enough to see it)

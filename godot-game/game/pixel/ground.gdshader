@@ -11,7 +11,8 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 #include "res://pixel/snow_ground.gdshaderinc"
 #include "res://pixel/planet/sights_paint.gdshaderinc"
 
-uniform sampler2D grove_map : filter_linear, repeat_disable;   // 12-25: 1 grove, 0 glade (valley_scatter.grove_map)
+// 12-25: 1 grove, 0 glade (valley_scatter.grove_map). 01-01: it lies in the blue of the creeks' picture (smap 2, PlanetSights.set_grove):
+// with a picture of its own this drawing read 17, and a phone refuses more than 16 (app/glcheck.m)
 uniform float grove_thin = 0.0;       // 0 = no glades in the far canopy (link fthin=0)
 uniform float far_canopy = 1.0;     // 12-24: the canopy past the height buffer's square, from the forest map (link farcano=0 = off)
 uniform float sink = 0.0;            // the far ring sits a little lower so the near grid always wins
@@ -1295,7 +1296,7 @@ void fragment() {
 		if (fq > 0.0 && grove_thin > 0.0 && cpt.a <= 0.0) {
 			// the same groves and glades the trees were placed by (valley_scatter._grove_keeps)
 			float fe = 1.0 - smoothstep(0.55, 0.8, fr);
-			float gv = texture(grove_map, land_grove_uv(q.xz)).r;
+			float gv = textureLod(smap, vec3(clamp(land_grove_uv(q.xz), 0.002, 0.998), 2.0), 0.0).b;
 			gk = mix(1.0, mix(gv, 1.0, fe * 0.6) * mix(0.72, 1.0, fe), grove_thin);
 		}
 		if (fq > 0.0) {
