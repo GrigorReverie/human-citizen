@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """What an iPhone takes in one drawing program, counted before the app is built: 16 handed-on values (varyings, Godot refuses
-more there; the cloud's graphics take 32 and never complain) (one is kept free). The pictures, 16 at most, are checked by the "GL check" run. Code behind #ifdef counts too, so a program can
+more there; the cloud's graphics take 32 and never complain). Apple's own limit is tighter: 15 in all, and the engine hands on
+some itself. On 01-01 it took programs with 13 of ours and refused them with 14, so 13 it is. The pictures, 16 at most, are checked by the "GL check" run. Code behind #ifdef counts too, so a program can
 read a little higher than it is.  python3 check_shaders.py GAME_DIR"""
 import glob, os, re, sys
 
@@ -29,8 +30,8 @@ for p in sorted(glob.glob("**/*.gdshader", recursive=True)):
     for n in re.findall(r"^\s*varying\s+[^;]*?(\[\s*\d+\s*\])?\s*;", s, re.M):
         v += int(n.strip("[] ")) if n else 1
     top = max(top, (v, p))
-    if v > 15:
+    if v > 13:
         bad += 1
-        print("TOO MANY handed-on values for an iPhone: %s has %d, keep to 15" % (p, v))
+        print("TOO MANY handed-on values for an iPhone: %s has %d, keep to 13" % (p, v))
 print("most handed-on values: %d in %s" % top)
 sys.exit(1 if bad else 0)
