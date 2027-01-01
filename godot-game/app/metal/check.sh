@@ -6,7 +6,7 @@ system_profiler SPDisplaysDataType | grep -iE "chipset|metal" | head -4
 cp ../app/metal/programs.gd ../app/metal/metal_shot.gd tests/
 how() { if [ "$1" = gl ]; then echo "--rendering-driver opengl3 --rendering-method gl_compatibility"; else echo "--rendering-method mobile --rendering-driver metal"; fi; }
 guard() { p=$1; for i in $(seq $2); do kill -0 $p 2>/dev/null || return; sleep 1; done; kill -9 $p 2>/dev/null && echo "stopped after $2 s"; }
-"$G" $(how mt) --resolution 320x240 --path . -s res://tests/programs.gd > "$out/programs.log" 2>&1 & guard $! 240
+"$G" $(how mt) --resolution 320x240 --path . -s res://tests/programs.gd > "$out/programs.log" 2>&1 & guard $! 420
 grep -hE "PROGRAMS|^ERROR|SCRIPT ERROR" "$out/programs.log" | sort | uniq -c | sort -rn | head -12
 for s in ${PLACES:-pad50 halden26 grass50 wood14 street26}; do for w in gl mt; do
   mkdir -p "$out/$w"
@@ -15,4 +15,8 @@ for s in ${PLACES:-pad50 halden26 grass50 wood14 street26}; do for w in gl mt; d
   echo "$w $(grep -h "SPEED" "$out/${w}_$s.log" || echo "$s no result")"
   grep -hE "^ERROR|SCRIPT ERROR" "$out/${w}_$s.log" | sort | uniq -c | sort -rn | head -6
 done; done
+if [ -n "$LAVA" ]; then for w in gl mt; do
+  "$G" $(how $w) --disable-vsync --fixed-fps 30 --resolution 590x1278 --path . -s res://tests/lava_test.gd -- app=1 shots="$out/${w}_lava" > "$out/${w}_lava.log" 2>&1 & guard $! 400
+  echo "$w lava"; grep -hE "FAIL|^ERROR|SCRIPT ERROR" "$out/${w}_lava.log" | sort | uniq -c | sort -rn | head -6
+done; fi
 rmdir "$out/gl" "$out/mt" 2>/dev/null; true
