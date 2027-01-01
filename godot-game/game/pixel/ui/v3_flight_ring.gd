@@ -50,7 +50,7 @@ func _on() -> bool:
 	var hud = main.get("hud")
 	if main.get("core") == null or main.get("ship") == null or main.flight.phase != "air" or not bool(main.get("flight_ring_on")):
 		return false
-	if hud == null or not hud.visible or hud.hidden_t > 0.0 or hud.ring_open or hud.device.is_open():
+	if hud == null or not hud.visible or hud.hidden_t > 0.0 or hud.ring_open or hud.device.is_open() or hud.changing_over():
 		return false
 	return true
 

@@ -73,7 +73,7 @@ func ship(id: String) -> Dictionary:
 ## [ship id, aboard her?]: where n belongs now
 func base(n: String) -> Array:
 	var use: String = main.sk.id
-	if not main._parked or main.aboard_parked:
+	if not main._parked or main.aboard_parked or main.aloft.on or main.aloft.boarding():
 		return [use, true]
 	var big := ""
 	var small := ""
@@ -106,6 +106,16 @@ func at(n: String) -> String:
 ## ShipPosts asks: is n one of those inside the ship in use?
 func inside(n: String) -> bool:
 	return not on() or at(n) == main.sk.id and (st.get(n, {}).get("legs", []) as Array).is_empty()
+
+
+## she lifts: whoever belongs to him counts as aboard from now on
+func all_in() -> void:
+	for n in crew.home:
+		if inside(n) and st.has(n):
+			continue
+		_tidy(n)
+		(crew.home[n]["node"] as Node3D).visible = false
+		_new(n, main.sk.id)
 
 
 func _new(n: String, where: String) -> Dictionary:

@@ -195,6 +195,8 @@ func dust_at(x: float, z: float) -> float:
 
 ## where the picture's middle is: him, the rover he drives, the ship he flies
 func focus() -> Vector3:
+	if main.aloft.on:
+		return main.where()
 	var tg: Node3D = main.rig.target if main.rig.target != null else main.captain
 	return tg.global_position
 
@@ -376,8 +378,8 @@ func _talk(delta: float, d: float, sheltered: bool) -> void:
 
 
 func _ines(line: String) -> void:
-	if not main._parked:
-		main.hud.say(main.ship, "Ines", line, 5.0)
+	if main.in_air():
+		main.ines_says(line, 5.0)
 	else:
 		main.hud.toast("Ines: " + line, 5.0)
 
@@ -546,7 +548,7 @@ func _draw() -> void:
 	var c: Vector3 = main.captain.global_position
 	var f := focus()
 	var on_foot: bool = main.captain.visible
-	var showing: bool = (on or laid > 0.0) and f.x < EAST.y + 400.0
+	var showing: bool = (on or laid > 0.0) and f.x < EAST.y + 400.0 and not main.aloft.on
 	_dust.visible = showing
 	_tint.visible = showing and on
 	if not showing:

@@ -155,7 +155,7 @@ func _care(dt: float) -> void:
 	var hrs: float = play.people.game_hours()
 	var dh := maxf(0.0, hrs - _hours_seen) if _hours_seen >= 0.0 else 0.0
 	_hours_seen = hrs
-	var flying: bool = not main._parked
+	var flying: bool = main.in_air()
 	var core = main.get("core")
 	var load := 0.0
 	if flying and core != null:
@@ -170,9 +170,9 @@ func _care(dt: float) -> void:
 			_base = {}
 			_core_done = core
 		_drive(core, load, dt)
-		if main.flight.phase == "air":
+		if flying:
 			_go_wrong(dt * 0.0035)
-		if core.pilot and faults.has("computer"):
+		if core.pilot and faults.has("computer") and not main.aloft.on and not main.aloft.busy():      # (with nobody in his seat she flies her by hand)
 			main.pilot_off(false)
 			play.note("The flight computer is down, so nobody can fly her for you.")
 		if _crew_on != "":
@@ -181,9 +181,9 @@ func _care(dt: float) -> void:
 				_stopped(_crew_on, "crew")
 	else:
 		heat = lerpf(heat, 0.1, 1.0 - exp(-dt / 60.0))
-	if main._parked and not _was_parked:
+	if not flying and not _was_parked:
 		hard_landing(last_landing_vs)
-	_was_parked = main._parked
+	_was_parked = not flying
 	for f in faults:
 		faults[f] += dt
 		bump(f, dt / 2400.0)
@@ -453,7 +453,7 @@ func entries() -> Array:
 
 func ship_items() -> Array:
 	var out := [["SYSTEMS", "sys:list", all_tone() == "bad"]]
-	if state.fuel < 0.9 and ValleyMap.pad_under(Vector2(main._ship_at.x, main._ship_at.z)) != null and main._parked:
+	if state.fuel < 0.9 and ValleyMap.pad_under(Vector2(main._ship_at.x, main._ship_at.z)) != null and main.landed():
 		out.append(["REFUEL", "sys:refuel", false])
 	out.append(["WASH", "clean", false])
 	out.append(["LIGHTS OFF" if state.lights_on else "LIGHTS ON", "ship_lights", false])
@@ -560,6 +560,12 @@ func _sound(n: String) -> void:
 		play.sound.life.one(n)
 
 
+## her inside was moved by d (ShipAloft)
+func carry(d: Vector3) -> void:
+	for id in _fx:
+		(_fx[id] as Node3D).position += d
+
+
 func _fx_tick() -> void:
 	var show: bool = main._parked and main.walk_in != null and main.walk_in.is_inside("ship")
 	for id in _fx.keys():
@@ -576,7 +582,7 @@ func _fx_tick() -> void:
 			_fx[id] = puffs(kind)
 			main.add_child(_fx[id])
 			_fx[id].global_position = _spot3(by[id]) + Vector3(0.12, -0.1, 0.12)
-		_fx[id].visible = show or by[id].get("out", false)
+		_fx[id].visible = show or by[id].get("out", false) and not main.aloft.on
 
 
 static func puffs(kind: String) -> CPUParticles3D:

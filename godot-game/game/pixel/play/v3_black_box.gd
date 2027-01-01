@@ -67,10 +67,10 @@ func doing() -> String:
 	var parts: Array = []
 	var cap = main.get("captain")
 	var rv = main.get("rover")
-	if bool(main.get("_parked")) == false and main.get("core") != null:
+	if main.get("core") != null:
 		var fl = main.get("flight")
 		var alt: float = float(fl.alt) if fl != null and fl.get("alt") != null else 0.0
-		parts.append("flying the %s, %d m up" % [main.sk.title, alt])
+		parts.append("flying the %s, %d m up%s" % [main.sk.title, alt, ", on his feet inside" if main.aloft.on else ""])
 	elif rv != null and bool(rv.get("aboard")):
 		parts.append("driving the rover")
 	elif cap != null:
@@ -90,7 +90,7 @@ func _look() -> void:
 	if _jump():
 		return
 	var now := {}
-	now["ship"] = "parked" if bool(main.get("_parked")) else "flying"
+	now["ship"] = "parked" if main.get("core") == null else "walking aboard" if main.aloft.on else "flying"
 	var rv = main.get("rover")
 	now["rover"] = "aboard" if rv != null and bool(rv.get("aboard")) else "-"
 	var wi = main.get("walk_in")

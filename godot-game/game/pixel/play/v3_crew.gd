@@ -528,6 +528,26 @@ func _hold_spot(n: String) -> Vector3:
 	return at[maxi(SLOT.keys().find(n), 0) % at.size()]
 
 
+## her inside was moved by d, and everybody in it (ShipAloft)
+func carry(d: Vector3) -> void:
+	for n in posts.who:
+		if _hold_at.has(n):
+			_hold_at[n] += d
+	posts.carry(d)
+	if _cap_prev != Vector3.INF:
+		_cap_prev += d
+
+
+## she lifts with him on his feet inside: those of his squad who are close come along
+func all_aboard() -> void:
+	yard.all_in()
+	for n in orders.keys():
+		if orders[n] in ["follow", "keep", "come", "ring", "ship"] and not posts.has(n) and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+			flown[n] = true
+			node_of(n).visible = false
+			act[n] = "aboard the ship"
+
+
 ## everyone aboard steps out: from the hold, down the ramp, to him
 func disembark() -> String:
 	if flown.is_empty() or not main._parked:
