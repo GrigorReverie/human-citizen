@@ -61,10 +61,13 @@ vec3 scene_point(vec2 uv, mat4 ip, mat4 iv, out vec3 pv) {
 		vec3 r = p - f.xyz;
 		r -= back * dot(r, back);                                    // across the picture
 		float up = r.y / max(1.0 - back.y * back.y, 0.05);           // metres up his body
-		float side = length(r - vec3(0.0, 1.0, 0.0) * up + back * back.y * up);
+		vec3 across = r - vec3(0.0, 1.0, 0.0) * up + back * back.y * up;
+		float side = length(across);
 		float hw = floor(f.w / 10.0) * 0.1;
 		if (up > 0.12 && up < f.w - hw * 100.0 && side < (hw > 0.0 ? hw : 0.30)) {
-			p = f.xyz + vec3(0.0, up, 0.0);
+			// (with its place across him: without it one raindrop's column filled his whole width, a pale bar that blinked on
+			// everybody and on the ships in the rain, Grigor 01-01)
+			p = f.xyz + across + vec3(0.0, up, 0.0);
 			break;
 		}
 	}
