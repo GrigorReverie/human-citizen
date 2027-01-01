@@ -180,5 +180,6 @@ func _run() -> void:
 			main.rover.position = Vector3(out.x, main.ground.height_at(out.x, out.y), out.y)
 		await _wait(50)
 		await _shot("night")
+	print("SPOTS edge ", rim, " red ", red, " crust ", crust, " wide ", wide)
 	print("DONE %d wrong" % bad)
 	quit(1 if bad > 0 else 0)

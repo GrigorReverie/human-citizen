@@ -65,6 +65,7 @@ vec3 sp_heat(float h) {
 vec4 sp_lava(vec2 nz, vec2 v, float d, float hw, float t, float pxm) {
 	vec2 q = nz - floor(nz / 512.0) * 512.0;
 	float every = 9.0;
+	v *= min(1.0, 1.1 / max(length(v), 0.01));
 	bool thin = hw <= 1.6;
 	// seen from higher up everything on it is bigger, so it never gets finer than the eye can take
 	float big = pow(2.0, max(ceil(log2(max(pxm, 0.01) / 0.42)), 0.0));
@@ -77,9 +78,7 @@ vec4 sp_lava(vec2 nz, vec2 v, float d, float hw, float t, float pxm) {
 	float close_ = smoothstep(0.11, 0.04, pxm);
 	float skin = 0.0;
 	if (close_ > 0.0) {
-		vec2 along = length(v) > 0.05 ? normalize(v) : vec2(0.8, 0.6);
-		vec2 qs = q + (vec2(m2, m3) - 0.5) * 1.1;
-		float s1 = sp_drift(vec2(dot(qs, along) / 0.62, dot(qs, vec2(-along.y, along.x)) / 0.17), vec2(length(v) / 0.62, 0.0), t, 4.0);
+		float s1 = sp_drift((q + (vec2(m2, m3) - 0.5) * 1.5) / vec2(0.40, 0.33), v / 0.37, t, 4.0);
 		float s2 = px_noise(q / 0.11 + m3 * 2.0);
 		skin = (smoothstep(0.50, 0.62, s1) * 0.30 + (s2 - 0.5) * 0.12 - smoothstep(0.34, 0.22, s1) * 0.16) * close_;
 	}
@@ -144,6 +143,11 @@ vec3 sp_crust(vec2 nz, float pxm) {
 	}
 	float gap = sqrt(d2) - sqrt(d1);
 	vec3 c = mix(vec3(0.150, 0.118, 0.118), vec3(0.250, 0.205, 0.198), who) * (1.0 + 0.30 * (px_noise(q / 0.34) - 0.5));
+	float close_ = smoothstep(0.13, 0.05, pxm);      // close by: wrinkled skin, finer cracks, ash blown into the dips
+	float w = px_noise(q / 0.9 + who * 9.0);
+	c *= 1.0 + (step(fract(w * 7.0 + q.x * 0.3), 0.30) * 0.16 - step(0.70, fract(w * 7.0 + q.x * 0.3)) * 0.14) * close_;
+	c *= 1.0 - 0.40 * close_ * (1.0 - smoothstep(0.012, 0.035, abs(px_noise(q / 0.62 + 4.0) - 0.5))) * step(0.5, px_noise(q / 1.1 + 40.0));
+	c = mix(c, vec3(0.40, 0.38, 0.38), smoothstep(0.60, 0.74, px_noise(q / 1.4 + 70.0) + (px_noise(q / 0.16) - 0.5) * 0.25) * 0.55);
 	return mix(c, c * 0.42, 1.0 - smoothstep(0.05, 0.05 + max(0.06, pxm * 0.4), gap));
 }
 

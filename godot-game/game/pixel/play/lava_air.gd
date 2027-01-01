@@ -294,7 +294,7 @@ func lamps() -> Array:
 		var k := (1.0 - smoothstep(24.0, 46.0, d)) * _might * (clampf(a[2] / 16.0, 0.5, 1.0) if a[3] else clampf(a[2] / 8.0, 0.2, 0.5))
 		if k > 0.02:
 			var fl := 0.94 + 0.06 * sin(_clock * 2.3 + i * 2.0) * sin(_clock * 0.9 + i)
-			out.append([a[1] + Vector3(0, 1.1, 0), Color(1.0, 0.36, 0.09) * k * fl * lerpf(0.22, 1.5, main.night), 15.0 if a[3] else 8.0, -0.1, true])
+			out.append([a[1] + Vector3(0, 1.1, 0), Color(1.0, 0.36, 0.09) * k * fl * lerpf(0.22, 2.3, main.night), 15.0 if a[3] else 8.0, -0.1, true])
 	return out
 
 

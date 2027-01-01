@@ -525,9 +525,10 @@ void fragment() {
 		liq = ink.w > 0.5 ? liq : (lav.x > 0.0 ? 1.0 : 0.0);
 		if (lav.x <= 0.0) {
 			// (its edge is ragged: plates of it lie out over the ash)
-			float rag = (px_noise(nz / 1.7 + 3.0) - 0.5) * 0.9 + (px_noise(nz / 0.5) - 0.5) * 0.35;
-			cold = max(smoothstep(0.0, 0.10, v_shape.z + rag * 0.45) * max(step(0.5, liq), smoothstep(0.30, LV_CINDER, feel.z)),
-					smoothstep(0.08, 0.30, feel.z) * smoothstep(0.0, 0.25, riv.y - abs(riv.x) + rag) * step(0.5, riv.y));
+			float rag = (px_noise(nz / 1.9 + 3.0) - 0.36) * 4.2 + (px_noise(nz / 0.6) - 0.5) * 1.3;
+			float in_bed = liq > 0.5 ? (liq < 1.5 ? ink.x : -9.0) : riv.y > 0.5 ? riv.y - abs(riv.x) : -9.0;
+			cold = max(over > 0.0 ? max(step(0.5, liq), step(LV_CINDER, feel.z)) : 0.0,
+					smoothstep(0.08, 0.30, feel.z) * smoothstep(0.0, 0.12, in_bed + max(rag, 0.0)));
 			cold *= step(liq, 1.5);
 		}
 	}
