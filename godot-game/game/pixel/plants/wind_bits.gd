@@ -6,7 +6,8 @@ extends MultiMeshInstance3D
 ## what a tree sheds is TREE. The harder it blows, the more there is and the faster it goes; the same gusts bend the trees
 ## (shaders/tree_sway.gdshaderinc). Here only: when and where the next one starts. Link bits=0 = none.
 
-const MOST := 640
+## 01-01, Grigor, once it was in: "wind effects are a little too large and too many": about half as many as at first, two thirds the size
+const MOST := 320
 const VIEW := Vector2(95.0, 130.0)          # seen from higher up (m of view) they thin out and are gone
 
 ## what a tree lets go: its leaves' two colours; "needle" = thin ones, "powder" = snow off its branches. None = nothing
@@ -112,8 +113,8 @@ func follow(focus: Vector2, view: float, aspect: float, wind: Vector4, t: float,
 	var k := clampf((wind.z - 0.12) / 0.9, 0.0, 1.0)             # 0 still .. 1 a storm
 	var wide := clampf(view / 40.0, 0.5, 1.8)                     # (more land in the picture, more of it)
 	var dir := Vector2(wind.x, wind.y)
-	_due_tree = minf(_due_tree + delta * thin * lerpf(22.0, 95.0, k) * minf(_near.size() / 5.0, 1.0) * wide, 6.0)
-	_due_land = minf(_due_land + delta * thin * lerpf(15.0, 40.0, k) * wide, 4.0)
+	_due_tree = minf(_due_tree + delta * thin * lerpf(12.0, 46.0, k) * minf(_near.size() / 5.0, 1.0) * wide, 6.0)
+	_due_land = minf(_due_land + delta * thin * lerpf(9.0, 20.0, k) * wide, 4.0)
 	while _due_tree >= 1.0:
 		_due_tree -= 1.0
 		for go in 5:                            # a gust is asked for: between gusts few come down
@@ -176,10 +177,10 @@ func _leaf(e: Array, wind: Vector4, t: float) -> void:
 	# (on the side of the crown that is seen: what comes off behind it never shows)
 	var at := Vector3(e[1] + cos(a) * far - LongGrass.UP.x * r * 1.3, e[2], e[3] + sin(a) * far - LongGrass.UP.y * r * 1.3)
 	if what.size() > 2 and what[2] == "powder":
-		for i in 4:
-			_put(2.0, at + Vector3(_rng.randf_range(-0.6, 0.6), 0, _rng.randf_range(-0.6, 0.6)), h + _rng.randf_range(-0.5, 0.5), speed, _rng.randf_range(0.12, 0.24), _rng.randf_range(2.0, 3.4), c, wind, t)
+		for i in 2:
+			_put(2.0, at + Vector3(_rng.randf_range(-0.6, 0.6), 0, _rng.randf_range(-0.6, 0.6)), h + _rng.randf_range(-0.5, 0.5), speed, _rng.randf_range(0.08, 0.16), _rng.randf_range(2.0, 3.4), c, wind, t)
 		return
-	_put(0.0, at, h, speed, _rng.randf_range(0.28, 0.46) * (0.75 if what.size() > 2 else 1.0), 2.6 + h / 1.9, c, wind, t)
+	_put(0.0, at, h, speed, _rng.randf_range(0.19, 0.30) * (0.75 if what.size() > 2 else 1.0), 2.6 + h / 1.9, c, wind, t)
 
 
 func _open(p: Vector2, wind: Vector4, t: float, k: float) -> void:
@@ -209,13 +210,13 @@ func _open(p: Vector2, wind: Vector4, t: float, k: float) -> void:
 		"run":
 			# a few threads together, one behind the other
 			var speed := lerpf(3.2, 11.0, k)
-			for i in 2 + int(k * 5.0) + _rng.randi() % 3:
+			for i in 1 + int(k * 3.0) + _rng.randi() % 2:
 				var q := at + Vector3(_rng.randf_range(-1.6, 1.6), 0, _rng.randf_range(-1.6, 1.6))
-				_put(1.0, q, _rng.randf_range(0.03, 0.10 + 0.5 * k * k), speed * _rng.randf_range(0.85, 1.15), _rng.randf_range(0.9, 2.2 + 2.2 * k), _rng.randf_range(0.9, 1.9), c, wind, t)
+				_put(1.0, q, _rng.randf_range(0.03, 0.10 + 0.5 * k * k), speed * _rng.randf_range(0.85, 1.15), _rng.randf_range(0.6, 1.5 + 1.3 * k), _rng.randf_range(0.9, 1.9), c, wind, t)
 		"straw":
-			_put(0.0, at, _rng.randf_range(0.2, 0.9 + k), lerpf(1.6, 7.0, k), _rng.randf_range(0.30, 0.50), _rng.randf_range(2.5, 4.5), c, wind, t)
+			_put(0.0, at, _rng.randf_range(0.2, 0.9 + k), lerpf(1.6, 7.0, k), _rng.randf_range(0.20, 0.33), _rng.randf_range(2.5, 4.5), c, wind, t)
 		"seed":
-			_put(2.0, at, _rng.randf_range(0.4, 2.4), lerpf(0.8, 5.0, k), _rng.randf_range(0.07, 0.15), _rng.randf_range(3.5, 6.0), c, wind, t)
+			_put(2.0, at, _rng.randf_range(0.4, 2.4), lerpf(0.8, 5.0, k), _rng.randf_range(0.05, 0.09), _rng.randf_range(3.5, 6.0), c, wind, t)
 
 
 func _put(what: float, at: Vector3, h: float, speed: float, size: float, life: float, c: Color, wind: Vector4, t: float) -> void:

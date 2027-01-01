@@ -58,7 +58,7 @@ void vertex() {
 		if (!in_room) {
 			vec4 vp = VIEW_MATRIX * vec4(wp, 1.0);
 			float px = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);          // metres a dot
-			float len = clamp(b.z / px, c.z < 0.5 ? 2.9 : 1.9, 40.0);
+			float len = clamp(b.z / px, c.z < 0.5 ? 2.2 : 1.9, 40.0);
 			float wide = 1.0;
 			if (c.z < 0.5) {
 				float roll = t * (4.0 + 3.0 * fract(seed * 7.0)) * (1.0 - lie) + seed * 50.0;
