@@ -67,7 +67,7 @@ func _initialize() -> void:
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			o[kv[0]] = kv[1]
-	for p in [PlaySave.PATH, PlaySave.COPY, V3Testing.FLAGS]:
+	for p in [PlaySave.PATH, PlaySave.TMP, PlaySave.BEFORE, PlaySave.COPY, V3Testing.FLAGS]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 	run()
@@ -255,8 +255,9 @@ func part_c(credits: int, home: Vector2) -> void:
 		if spots[i]["group"] == "Lands" and dune < 0:
 			dune = i
 	# out to another land by the map's Jump here
-	play.world.waypoint = him() + Vector2(4000, 2500)
+	play.world.waypoint = home + Vector2(4000, 2500)      # (dry land; from where part b leaves him it can be open water)
 	hud.device._set_waypoint(play.world.waypoint, "Waypoint")
+	hud.tester.hide_it()                 # (the last pick left it up, over the map)
 	hud.device.open("map")
 	await wait(30)
 	await shot("map_jump")

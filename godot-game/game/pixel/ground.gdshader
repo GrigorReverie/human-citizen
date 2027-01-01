@@ -40,6 +40,10 @@ uniform int ring_n = 0;
 uniform vec4 heat = vec4(0.0);
 uniform vec2 heat_at = vec2(0.0);    // him: the ground at his feet keeps still
 
+uniform float corner = 0.0;          // 1 = the pixels take the far land's shape from the grid's corners (land_corner; link corner=0)
+varying vec4 v_shape;
+varying vec2 v_wob;
+
 varying vec3 wpos;
 varying float far;
 varying float crk;                    // metres north (-) or south (+) of the creek's line; far off it past its ends
@@ -48,13 +52,13 @@ uniform vec4 ship_box[3];          // the ships that stand here: middle, half si
 uniform float ship_back[3];        // how far the land under each steps back, so a slope never covers her ramp or gear
 uniform vec2 ledge_at[4];          // the middles of the cave ledges (PixelGround._ledges; Lowhollow is the first)
 
-float height(vec2 xz) {
-	return land_h(xz);              // the valley, or the wide land round it (land.gdshaderinc)
-}
-
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	w.y = height(w.xz) - sink;
+	vec4 shape;
+	vec2 wob;
+	w.y = land_corner(w.xz, shape, wob) - sink;      // the valley, or the wide land round it (land.gdshaderinc)
+	v_shape = shape;
+	v_wob = wob;
 	wpos = w;
 	vec4 vp = VIEW_MATRIX * vec4(w, 1.0);
 	far = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
@@ -328,7 +332,8 @@ void fragment() {
 	vec3 n;
 	float over;                          // out on the planet: metres of water here, under 0 how far above it
 	vec2 gro;                            // and its groves and patches
-	land_kn(xz, k, n, over, gro);
+	vec2 wob = v_wob;                    // how far the lands' borders wander here (pl_wob)
+	land_kn(xz, corner, v_shape, wob, k, n, over, gro);
 	// out on the planet the ground's patterns repeat with the game's jumps (Planet.STEP), so a jump cannot be seen
 	float away = planet_on > 0.0 ? step(12288.0, max(abs(xz.x), abs(xz.y))) : 0.0;
 	vec2 nz = away > 0.5 ? mod(xz, 65536.0) : xz;
@@ -338,7 +343,7 @@ void fragment() {
 	vec4 feel = vec4(0.0);
 	float beach = 0.0;
 	if (plw > 0.0) {
-		feel = land_feel(xz);
+		feel = land_feel_w(xz, wob);
 		if (plw < 1.0) {
 			gro = pl_grove(xz);
 		} else if (over < 0.0 && wpos.y + sink + over < PL_SEA + 0.3) {
@@ -388,7 +393,7 @@ void fragment() {
 		sand_w *= 1.0 - step(0.55, mudk);
 	}
 	sand_w *= 1.0 - step(0.30, k.g);
-	if (away > 0.5 && land_snow(xz) > 0.9) {
+	if (away > 0.5 && land_snow_w(xz, wob) > 0.9) {
 		sand_w = 0.0;                    // nor under snow
 	}
 	// 12-30: nor under the pad's concrete, which covers it all but for its last metres
@@ -398,7 +403,7 @@ void fragment() {
 		sand = sand_detail(sand, nz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
 	}
 	// far country has its own ground: white salt, red canyon sand (land.gdshaderinc)
-	float tint = land_tint(xz);
+	float tint = land_tint_w(xz, wob);
 	if (tint != 0.0) {
 		sand = mix(sand, mix(vec3(0.88, 0.85, 0.78), sand * vec3(0.98, 1.10, 1.32), 0.35), max(tint, 0.0) * 0.9);
 		sand = mix(sand, sand * vec3(0.78, 0.60, 0.56), max(-tint, 0.0));
@@ -454,7 +459,7 @@ void fragment() {
 		sand = mix(sand, mo, moor * 0.92);
 	}
 	// out on the planet every land has its own plain ground (PlanetRecipe.LANDS), laid over the sand and what lies in it
-	vec4 paint = away > 0.0 || planet_on > 0.0 ? land_paint(xz) : vec4(0.0);
+	vec4 paint = away > 0.0 || planet_on > 0.0 ? land_paint_w(xz, wob) : vec4(0.0);
 	if (paint.a > 0.0) {
 		paint = mix(paint, vec4(0.80, 0.69, 0.51, 0.7), beach);
 		float lum = dot(sand, vec3(0.42, 0.40, 0.18)) / 0.655;
@@ -738,7 +743,7 @@ void fragment() {
 	float snk = 0.0;
 	float pit = 1.0;
 	float glint = 0.0;
-	float sn = paint.a > 0.0 ? land_snow(xz) : 0.0;
+	float sn = paint.a > 0.0 ? land_snow_w(xz, wob) : 0.0;
 	if (sn > 0.01) {
 		vec2 rise = -n.xz / max(n.y, 0.05);
 		snk = snow_ground(xz, nz, sn, vec3(wpos.y + sink, rise), rk, normalize(INV_VIEW_MATRIX[2].xyz), detail, max(length(dFdx(xz)), 0.01), base, n, pit, glint);

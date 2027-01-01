@@ -38,8 +38,7 @@ func _initialize():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("shots="):
 			shots = a.substr(6)
-	if FileAccess.file_exists(PlaySave.PATH):
-		DirAccess.remove_absolute(PlaySave.PATH)
+	PlaySave.new().wipe()
 	change_scene_to_file("res://pixel/pixel_valley.tscn")
 
 func free_now(m, w) -> void:
