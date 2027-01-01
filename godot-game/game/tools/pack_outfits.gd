@@ -124,6 +124,13 @@ func _init() -> void:
 	var nn := _add(npk, "res://pixel/snow/", func(f: String): return f.ends_with(".png.import")) + _add(npk, "res://pixel/snow/top/", func(_f: String): return true)
 	npk.flush()
 	print("OUTFITS PACKED snow_kit ", nn)
+	# the ground's painted covers (01-01, GroundSheets, blender/pixel_ground)
+	var gdpk := PCKPacker.new()
+	gdpk.pck_start(out.path_join("outfit_ground.pck"))
+	for f in ["sheets.bin", "here.tres"]:
+		gdpk.add_file("res://pixel/ground/" + f, ProjectSettings.globalize_path("res://pixel/ground/" + f))
+	gdpk.flush()
+	print("OUTFITS PACKED ground")
 	# the land's natural sights (01-01, blender/pixel_sights): the small ones together, each great wonder by itself (PlanetSights)
 	var gspk := PCKPacker.new()
 	gspk.pck_start(out.path_join("outfit_sights.pck"))

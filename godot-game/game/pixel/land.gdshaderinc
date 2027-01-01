@@ -22,7 +22,7 @@ const int WIDE_N = 1024;
 const float WIDE_H0 = -10.0;
 const float WIDE_Q = 0.125;
 const float LAND_JOIN = 48.0;
-const vec2 KMAP_N = vec2(1536.0, 1792.0);
+const vec2 KMAP_N = vec2(1536.0, 2048.0);
 
 // 0 inside the valley, 1 outside, crossing over in its last metres
 float land_wide(vec2 xz) {
@@ -272,6 +272,12 @@ vec4 land_paint(vec2 xz) {
 vec4 land_feel_w(vec2 xz, vec2 w) {
 	float p = land_planet(xz);
 	return p > 0.0 ? textureLod(kmap, pl_kuv_w(xz, w, 768.0), 0.0) * p : vec4(0.0);
+}
+
+// which painted covers it lays: x tall dry grass (not short green), y needles and moss (not leaves), z stones (not earth),
+// w crust (GroundKits.COVER)
+vec4 land_cover_w(vec2 xz, vec2 w) {
+	return textureLod(kmap, pl_kuv_w(xz, w, 1024.0), 0.0);
 }
 
 vec4 land_feel(vec2 xz) {

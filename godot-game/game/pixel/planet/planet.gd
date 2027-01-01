@@ -135,20 +135,22 @@ func into(ah: Image, ak: Image) -> void:
 	var feel := PackedByteArray()
 	var cols := PackedByteArray()
 	var shape := PackedByteArray()
+	var cover := PackedByteArray()
 	var lk := []
 	for l in PlanetRecipe.LANDS:
 		var c := Color(String(l["col"]))
 		var k: Array = l["kinds"]
 		lk.append([[int(k[0] * 255.0), 255 if l["id"] == "snow" else 0, int(k[1] * 255.0), int((k[2] * 0.5 + 0.5) * 250.0) + 5], [c.r8, c.g8, c.b8, int(float(l["paint"]) * 255.0)],
-			(l["shape"] as Array).map(func(v): return _byte(v / PlanetRecipe.SHAPE_M)), (l["feel"] as Array).map(func(v): return _byte(v))])
+			(l["shape"] as Array).map(func(v): return _byte(v / PlanetRecipe.SHAPE_M)), (l["feel"] as Array).map(func(v): return _byte(v)), GroundKits.cover(l["id"])])
 	for i in ix.size():
 		var e: Array = lk[ix[i]]
 		kinds.append_array(e[0])
 		cols.append_array(e[1])
 		shape.append_array(e[2])
 		feel.append_array(e[3])
+		cover.append_array(e[4])
 	var q := 0
-	for d in [kinds, cols, shape, feel]:
+	for d in [kinds, cols, shape, feel, cover]:
 		ak.blit_rect(Image.create_from_data(W, 256, false, Image.FORMAT_RGBA8, d), Rect2i(0, 0, W, 256), AT + Vector2i(0, q))
 		q += 256
 

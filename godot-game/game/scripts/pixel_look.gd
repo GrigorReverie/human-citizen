@@ -33,6 +33,16 @@ const STEPS := [3, 4, 5, 6]
 const STEP_AT := [[0.0, 24.0], [20.0, 44.0], [37.0, 62.0], [50.0, 1.0e9]]
 var stepped := true               # everywhere since the Halden round (link steps=0 = the three sizes before)
 var _step := 1
+## 01-01 (Grigor: "even when zoomed out, maybe we don't have to have big pixel boxes", "I want everything to look similar in
+## terms of render"): one small art pixel at every zoom, SMALL screen pixels wide. STEPS is only how coarse it may get where
+## the phone can't keep up: `extra` adds one at a time, never past STEPS, and comes back by itself (link small=0 = by zoom)
+const SMALL := 3
+var extra := 0
+var _slow := 0.0
+var _well := 0.0
+var _wait := 20.0                 # s of good speed before a finer picture is tried; longer after each try that failed
+var _tried := false
+var _seen := 0
 var auto := true
 var _auto_pix := 3
 var _hold := 0.0
@@ -67,6 +77,10 @@ func setup(m: Node, opts: Dictionary) -> void:
 	smooth_pass = str(opts.get("pxp", "0")) == "1"
 	stepped = str(opts.get("steps", "1")) != "0" and main.get("pieces") != null
 	fine = clampf(float(opts.get("fine", "1")), 0.5, 3.0)
+	if str(opts.get("small", "1")) == "0":
+		extra = -1
+	elif OS.has_feature("web"):
+		extra = STEPS[-1] - SMALL                 # (a browser has less room: it starts as it was and works its way finer)
 	if main.get("outline") != null:
 		var st = main.outline.material_override.get_shader_parameter("strength")
 		_ol_strength = float(st) if st != null else 0.75
@@ -143,9 +157,41 @@ func scale_for(px: Vector2) -> float:
 	if stepped and auto:
 		# (named for a screen 1179 wide; the quality governor's first two levels leave it alone, the last two add one)
 		var q2: int = (q.level if q != null else 0) - 2
-		return clampf(1.0 / maxf(roundf((STEPS[_step] + maxi(q2, 0)) * minf(px.x, px.y) / 1179.0 / fine), 1.0), 0.05, 1.0)
+		return clampf(1.0 / maxf(roundf((screen_px() + maxi(q2, 0)) * minf(px.x, px.y) / 1179.0 / fine), 1.0), 0.05, 1.0)
 	var per := roundf(maxf(minf(px.x, px.y), 1.0) / maxf(ROWS[pix] * k * fine, 1.0))
 	return clampf(1.0 / maxf(per, 1.0), 0.05, 1.0)
+
+
+## screen pixels an art pixel is wide now (on a screen 1179 wide)
+func screen_px() -> int:
+	return STEPS[_step] if extra < 0 else mini(SMALL + extra, STEPS[_step])
+
+
+## too slow for a second and a half: one coarser; well for a good while: one finer is tried again
+func _tend_speed(delta: float) -> void:
+	if extra < 0 or not stepped or not auto or FrameCap.idle or delta > 0.25:
+		_slow = 0.0
+		return
+	if FrameCap.cap_fps > 0.0:
+		if FrameCap.drawn == _seen:
+			return
+		_seen = FrameCap.drawn
+		delta = FrameCap.render_dt
+	delta /= maxf(Engine.time_scale, 0.01) if FrameCap.cap_fps <= 0.0 else 1.0
+	var due := 1.0 / clampf(FrameCap.cap_fps if FrameCap.cap_fps > 0.0 else 60.0, 20.0, 60.0)
+	_slow = clampf(_slow + (delta if delta > due * 1.35 else -delta * 1.5), 0.0, 2.0)
+	_well = _well + delta if delta < due * 1.35 else maxf(_well - delta * 4.0, 0.0)
+	if _slow > 1.5 and screen_px() < STEPS[_step]:
+		if _tried and _well < 15.0:
+			_wait = minf(_wait * 3.0, 600.0)
+		extra += 1
+		_tried = false
+		_slow = 0.0
+		_well = 0.0
+	elif _well > _wait and extra > 0 and SMALL + extra - 1 < STEPS[_step]:
+		extra -= 1
+		_tried = true
+		_well = 0.0
 
 
 func _tend_auto(delta: float, cam_size: float) -> void:
@@ -192,6 +238,7 @@ func _process(delta: float) -> void:
 	if pix == 0:
 		return
 	var vp := get_viewport()
+	_tend_speed(delta)
 	if auto and main.get("rig") != null:
 		_tend_auto(delta, main.rig.tier_size() if main.rig.has_method("tier_size") else main.rig.camera.size)
 	var want := scale_for(Vector2(vp.size))
