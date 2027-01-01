@@ -31,6 +31,7 @@ jobs:
           # (a refused key is said in the log, not by a failed run: that sends Grigor an email)
           "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py prepare 2>&1 | tee "$RUNNER_TEMP/p" || exit 0
           grep -q "Store Connect: there" "$RUNNER_TEMP/p" || exit 0
+          "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py state || true
           "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py notes "$RUNNER_TEMP/n"
           tar -C "$RUNNER_TEMP/n" -cz . | openssl smime -encrypt -binary -aes256 -outform DER -out "$RUNNER_TEMP/notes.locked" godot-game/app/notes-lock.pem
           echo "got=1" >> $GITHUB_OUTPUT

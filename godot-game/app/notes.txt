@@ -1,2 +1,2 @@
 Fetches the app's notes. Change the last line and push.
-check the key 1
+state 1

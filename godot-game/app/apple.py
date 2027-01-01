@@ -89,6 +89,16 @@ def testers():
     print("Invited the account's holder")
 
 
+def state():
+    """the newest builds at Apple and whether the test group has them (nothing private: the log is public)"""
+    for b in call("GET", "builds?" + urllib.parse.urlencode({"filter[app]": app(), "sort": "-uploadedDate", "limit": 3}))["data"]:
+        d = call("GET", "builds/%s/buildBetaDetail" % b["id"])["data"]["attributes"]
+        print("Build", b["attributes"]["version"], b["attributes"]["processingState"], b["attributes"]["uploadedDate"], "internal:", d["internalBuildState"])
+    for g in call("GET", "apps/%s/betaGroups?limit=200" % app())["data"]:
+        t = call("GET", "betaGroups/%s/betaTesters?limit=50" % g["id"])["data"]
+        print("Group", g["attributes"]["name"], "all builds:", g["attributes"].get("hasAccessToAllBuilds"), "testers:", [x["attributes"].get("state") for x in t])
+
+
 def notes():
     a, out = app(), sys.argv[2]
     os.makedirs(out, exist_ok=True)
@@ -132,4 +142,4 @@ def key_file():
 
 
 if __name__ == "__main__":
-    {"prepare": prepare, "key": key_file, "testers": testers, "notes": notes}[sys.argv[1]]()
+    {"prepare": prepare, "key": key_file, "testers": testers, "state": state, "notes": notes}[sys.argv[1]]()
