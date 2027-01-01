@@ -435,7 +435,7 @@ func _warm_shaders() -> void:
 	var ms: Array = [cs._mat, cs._gmat, cs._hmat, cs._smat]
 	if storm != null and storm.auto:
 		ms.append_array([storm._tint.material_override if storm._tint else null, storm._dust.material_override if storm._dust else null])
-	for sh in ["res://pixel/fx/breath.gdshader", "res://pixel/fx/mood.gdshader"] + (["res://pixel/fx/snow_fall.gdshader"] if ground.planet != null else []):
+	for sh in ["res://pixel/fx/breath.gdshader", "res://pixel/fx/mood.gdshader", "res://pixel/fx/ground_air.gdshader"] + (["res://pixel/fx/snow_fall.gdshader"] if ground.planet != null else []):
 		var sm := ShaderMaterial.new()
 		sm.shader = load(sh)
 		ms.append(sm)
@@ -2389,20 +2389,29 @@ func _unstick() -> void:
 var _slide_side := 1.0
 func _slide(dir: Vector3, step: float) -> void:
 	var at := captain.position
-	for a in [0.55, 1.05]:
-		for sgn in [_slide_side, -_slide_side]:
-			var d := dir.rotated(Vector3.UP, a * sgn)
-			var c := at + d * step * cos(a)
-			if _solid(c):
-				continue
-			var kc := ground.kinds_at(c.x, c.z)
-			if kc.g >= V3Surface.DEEP_G and is_nan(scatter.deck_y(c.x, c.z)):
-				continue
-			if not scatter.cave_step_ok(at, c) or (play != null and not play.slide_ok(at, c)):
-				continue
-			captain.position = c
-			_slide_side = sgn
-			return
+	# round the parked rover or a truck also when he walks square into her: he steps out at her back, and pushing on
+	# towards what lies ahead of her held him there (the Find Kesh walk, two minutes behind the rover in Halden)
+	var ahead := at + dir * step
+	var round_her: bool = rover != null and not rover.aboard and rover.has_method("blocks") and rover.blocks(ahead) or land.traffic != null and land.traffic.blocks(ahead)
+	# [how far he turns off his way, to which side]; round her one side is tried out first, or he dithers left and right
+	var tries := [[0.55, 1.0], [0.55, -1.0], [1.05, 1.0], [1.05, -1.0]]
+	if round_her:
+		tries = [[0.55, 1.0], [1.05, 1.0], [1.5, 1.0], [1.8, 1.0], [2.15, 1.0], [0.55, -1.0], [1.05, -1.0], [1.5, -1.0], [1.8, -1.0], [2.15, -1.0]]
+	for t in tries:
+		var a: float = t[0]
+		var sgn: float = t[1] * _slide_side
+		var d := dir.rotated(Vector3.UP, a * sgn)
+		var c := at + d * step * maxf(cos(a), 0.5)
+		if _solid(c):
+			continue
+		var kc := ground.kinds_at(c.x, c.z)
+		if kc.g >= V3Surface.DEEP_G and is_nan(scatter.deck_y(c.x, c.z)):
+			continue
+		if not scatter.cave_step_ok(at, c) or (play != null and not play.slide_ok(at, c)):
+			continue
+		captain.position = c
+		_slide_side = sgn
+		return
 
 
 ## a parked ship or the wreck stands here (its top-down outline, below head height)
