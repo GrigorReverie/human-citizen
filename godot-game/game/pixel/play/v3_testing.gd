@@ -369,6 +369,9 @@ func press(id: String) -> String:
 		"squad_up":
 			play.combat.crew_down.clear()
 			play.combat.crew_hits.clear()
+			play.care.hurt.clear()
+			for n in play.care.tired:
+				play.care.tired[n] = 0.0
 			return "Everyone is back on their feet."
 	return ""
 

@@ -48,6 +48,7 @@ var story: V3Story             ## conversations with something at stake, the cap
 var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
 var asks: V3Asks               ## everything he can ask the squad for that isn't fighting (12-30)
 var encounters: V3Encounters         # whom he meets on the road and in the open (12-31)
+var care: V3ShipCare           ## Tomas's maintenance and Sefu's checkups aboard (2027-01-01)
 var ideas: V3Ideas             ## problems in town and the crew's plans for them (12-29)
 var camp: V3Camp                      ## camps, the charging station, cooking (12-29)
 var cave: V3Cave
@@ -70,7 +71,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "care", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
 var off := {}
 
 
@@ -135,6 +136,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	wear = V3Wear.new() if m.sk.systems.is_empty() else V3ShipSys.new()
 	add_child(wear)
 	wear.setup(m, self)
+	care = V3ShipCare.new()
+	add_child(care)
+	care.setup(m, self)
 	ground = V3Ground.new()
 	add_child(ground)
 	ground.setup(m, self)
@@ -188,6 +192,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("kit", kit.save_state, kit.load_state)
 	save.register("body", body.save_state, body.load_state)
 	save.register("wear", wear.save_state, wear.load_state)
+	save.register("care", care.save_state, care.load_state)
 	save.register("ground", ground.save_state, ground.load_state)
 	save.register("world", world.save_state, world.load_state)
 	save.register("combat", combat.save_state, combat.load_state)
@@ -467,8 +472,8 @@ func new_ship(own = null) -> void:
 	wear.setup(main, self)
 	if own == null or not was.is_empty():
 		wear.load_state(was)
-		if own != null:
-			st.supplies.items = shelf           # (a new Mule comes with spares: once, not at every visit)
+		if own != null and (was.has("sys") or main.sk.systems.is_empty()):
+			st.supplies.items = shelf           # (a new ship comes with spares: once, not at every visit)
 	save.loaded.erase("wear")               # (register hands what was read at start to a new section: that was then)
 	save.register("wear", wear.save_state, wear.load_state)
 
@@ -828,6 +833,8 @@ func _press(id: String) -> String:
 		return ""
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
+	if head == "care":
+		return care.press(id)
 	if head in ["repair", "clean", "ship_lights", "sys"]:
 		return wear.press(id)
 	for k in ["kit_", "haz", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
