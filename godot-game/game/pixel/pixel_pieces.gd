@@ -288,7 +288,7 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0, look :=
 		var ph: float = pq[1] * k
 		_cur_sh["post"].append(Transform3D(Basis.from_scale(Vector3(pq[0] * k, ph, pq[0] * k)), p + Vector3(0, ph * 0.5 - 0.05, 0)))
 	elif shadows and d.has("top"):
-		_cur_cards.append([d["top"], p + Vector3(0, 0.03 if d["kind"] == "layer" else 0.0, 0), k, flip])      # (an extra's card lies just over its base's)
+		_cur_cards.append([d["top"], p + Vector3(0, 0.03 if d["kind"] == "layer" else 0.0, 0), k, flip, sw * sway_k > 0.01 and hgt > 3.1])      # (an extra's card lies just over its base's)
 	var fr: float = float(d["footprint_r"]) * k
 	if shadows and fr > 0.05 and hgt > 0.4 and not d.has("top") and d["kind"] != "layer" and not POLES.has(id):     # pictures with a top card cast their true shape
 		var kind: String = d["kind"]
@@ -402,7 +402,7 @@ func end_chunk() -> Node3D:
 				var sz := Vector2(top["size"][0], top["size"][1]) * float(cd[2])
 				mm.set_instance_transform(i2, Transform3D(Basis.from_scale(Vector3(sz.x, 1.0, sz.y)), cd[1] + Vector3(0, CARD_UP, 0)))
 				# a mirrored picture (flip) is mirrored across the camera's depth line: on the card that swaps x and z
-				mm.set_instance_custom_data(i2, Color(float(top["range"]) * float(cd[2]), 1.0 if cd.size() > 3 and cd[3] else 0.0, 0.0, 0.0))
+				mm.set_instance_custom_data(i2, Color(float(top["range"]) * float(cd[2]), 1.0 if cd.size() > 3 and cd[3] else 0.0, 1.0 if cd.size() > 4 and cd[4] else 0.0, 0.0))
 				if paged:
 					mm.set_instance_color(i2, Color(top["rect"][0], top["rect"][1], top["rect"][2], top["rect"][3]))
 			var cm := ShaderMaterial.new()

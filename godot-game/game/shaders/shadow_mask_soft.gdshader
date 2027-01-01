@@ -20,7 +20,16 @@ void fragment() {
 		+ texture(src, UV + vec2(px.x, -px.y)).r + texture(src, UV + vec2(-px.x, -px.y)).r) * 0.16;
 	COLOR = vec4(c, c, c, 1.0);
 	if (walls_on > 0.5) {
-		COLOR = vec4(c, texture(src, UV).gba);      // (the walls' shade heights go through as they are)
+		vec3 w = texture(src, UV).gba;              // (the walls' shade heights go through as they are)
+		if (w.y <= 0.0 && w.z <= 0.0) {
+			// beside a tree's shade: it may bend over to here (shade_at, tree_sway.gdshaderinc), so its height is told a little wider
+			for (int i = 0; i < 16; i++) {
+				float an = float(i) * 0.785398;
+				vec4 q = texture(src, UV + vec2(cos(an), sin(an)) * (i < 8 ? 3.5 : 7.0) / vec2(textureSize(src, 0)));
+				w.y = q.a <= 0.0 ? max(w.y, q.b) : w.y;
+			}
+		}
+		COLOR = vec4(c, w);
 	}
 	}
 }
