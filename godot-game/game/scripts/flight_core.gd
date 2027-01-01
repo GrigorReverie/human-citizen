@@ -152,6 +152,7 @@ var pilot_h := 0.0
 var dest: Variant = null        # Vector2: where the pilot takes her
 var dest_up := 0.0              # m: how high over it she keeps for now (a long way off the pilot climbs into the thin fast air)
 var arrived := false
+var dest_hover := 40.0          # m over the ground at dest where she holds (Ines on a trip: 300, Grigor 12-31)
 var said := ""                  # the last line the core wants said (ground ahead etc.); the owner reads and clears it
 
 # --- inputs (owner sets every frame)
@@ -520,7 +521,7 @@ func _pilot_vy(alt: float) -> float:
 
 func _dest_alt() -> float:
 	var d: Vector2 = dest
-	return float(ground.call(d.x, d.y)) + 40.0 + dest_up
+	return float(ground.call(d.x, d.y)) + dest_hover + dest_up
 
 
 func _pilot_hover_to(d: Vector2, alt: float) -> Vector2:
@@ -534,7 +535,7 @@ func _pilot_hover_to(d: Vector2, alt: float) -> Vector2:
 	if dist < 4.0 and vel.length() < 1.2 and absf(y - _dest_alt()) < 4.0:
 		if not arrived:
 			arrived = true
-			said = "Ines: We're here, holding over it."
+			said = "Ines: We're here, holding over it." if dest_hover < 100.0 else "Ines: We're here. Holding at %d metres. Say when and I'll set her down." % int(round(dest_hover / 10.0) * 10.0)
 	return a
 
 

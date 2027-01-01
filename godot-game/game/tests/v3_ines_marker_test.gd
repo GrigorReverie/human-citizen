@@ -79,13 +79,25 @@ func _process(_d):
 				ok(false, "she never got airborne (engines %s, parked %s)" % [main.engines_on, main._parked])
 				done()
 		3:
+			mark["top"] = maxf(float(mark.get("top", 0.0)), main.flight.alt)
+			if main.core.arrived and not main.ines_trip:
+				ok(absf(main.flight.alt - 300.0) < 30.0, "there she holds a hover about 300 m up (%.0f m, %.0f s, highest %.0f)" % [main.flight.alt, (f - t0) / 30.0, mark["top"]])
+				ok(main.core.pos.distance_to(mark["wp"]) < 30.0, "over the marker (%.0f m off)" % main.core.pos.distance_to(mark["wp"]))
+				ok(main.flight.phase == "air" and not main._landing, "and waits for his word to land")
+				ok(String(btn("land").get("label", "")) == "Ines: land", "the main button says Ines: land (%s)" % str(btn("land").get("label", "")))
+				main.ui_press("land")
+				stage = 4
+				t0 = f
+			elif f - t0 > 3600:
+				ok(false, "she never got there (alt %.0f, %.0f m to go, arrived %s, trip %s, mode %s)" % [main.flight.alt, main.core.pos.distance_to(mark["wp"]), main.core.arrived, main.ines_trip, main.core.mode])
+				done()
+		4:
 			if main._parked and main.flight.phase != "air":
 				var at := Vector2(main._ship_at.x, main._ship_at.z)
-				ok(at.distance_to(mark["wp"]) < 30.0, "she set her down at the marker (%.0f m off)" % at.distance_to(mark["wp"]))
+				ok(at.distance_to(mark["wp"]) < 30.0, "told to, she set her down at the marker (%.0f m off, %.0f s)" % [at.distance_to(mark["wp"]), (f - t0) / 30.0])
 				ok(not main._gear_up, "on her legs, not her belly")
-				ok(not main.ines_trip, "the trip is over")
 				done()
 			elif f - t0 > 3600:
-				ok(false, "she never landed (alt %.0f, %.0f m to go, arrived %s, trip %s, landing %s, pending %s, gear %.2f up %s, pilot %s)" % [main.flight.alt, main.core.pos.distance_to(mark["wp"]), main.core.arrived, main.ines_trip, main._landing, main._land_pending, main.ship.gear, main._gear_up, main.core.pilot])
+				ok(false, "she never landed (alt %.0f, landing %s, pending %s, gear %.2f up %s, pilot %s)" % [main.flight.alt, main._landing, main._land_pending, main.ship.gear, main._gear_up, main.core.pilot])
 				done()
 	return false
