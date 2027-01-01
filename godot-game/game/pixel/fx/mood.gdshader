@@ -59,7 +59,8 @@ void fragment() {
 	float veil = k.x * (0.22 + 0.78 * pow(up, 1.2)) * (0.75 + 0.5 * big);
 	float bank = smoothstep(0.42, 0.66, n) * k.y * (0.65 + 0.45 * up);
 	float am = clamp(veil + bank, 0.0, 0.8) * mix(0.50, 1.0, clear);
-	am = floor(am * 28.0 + b) / 28.0;
+	// (01-01: smooth, not in 28 steps with a mesh of dots between them. The mesh stood still on the screen while the land moved
+	// under it, so every step of his made the whole ground shimmer.)
 	over_(c, a, haze * light, am);
 	if (k.z > 0.01) {
 		vec2 g = floor(off_him / px + 0.5) + pin;

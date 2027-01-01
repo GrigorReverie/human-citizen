@@ -21,7 +21,6 @@ void fragment() {
 	vec3 pv;
 	vec3 p = scene_point(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
 	vec3 back = normalize(INV_VIEW_MATRIX[2].xyz);
-	float b = bayer(floor(FRAGCOORD.xy));
 	float al = allowed(p) * amt;
 	float g = land(p.xz);
 	float h0 = max(p.y - g, 0.0);
@@ -39,8 +38,8 @@ void fragment() {
 		const int N = 7;
 		float dt = len / float(N);
 		for (int i = 0; i < N; i++) {
-			vec3 q = p + back * (float(i) + b) * dt;
-			float h = h0 + back.y * (float(i) + b) * dt;
+			vec3 q = p + back * (float(i) + 0.5) * dt;
+			float h = h0 + back.y * (float(i) + 0.5) * dt;
 			// slow banks: wide ones, with wisps drifting across them
 			vec2 u = q.xz + vec2(-st * 0.7, st * 0.35);
 			// (the noise picture repeats: three sizes that share no common step, the small one gone from high up)
@@ -55,8 +54,8 @@ void fragment() {
 		float li = a > 0.004 ? lit / a : 0.8;
 		vec2 q2 = pv.xy - (VIEW_MATRIX * vec4(him, 1.0)).xy;
 		a *= mix(1.0, smoothstep(see * 0.3, see * 1.25, length(q2)) * 0.86 + 0.14, step(0.5, amt) * smoothstep(0.5, 0.8, amt) * clear_k);
-		a = clamp(floor(a * 16.0 + b) / 16.0, 0.0, 0.88);
-		li = floor(clamp(li, 0.0, 1.1) * 9.0 + b) / 9.0;
+		a = clamp(a, 0.0, 0.88);            // (smooth since 01-01: a mesh of dots that stood on the screen shimmered over the moving land)
+		li = clamp(li, 0.0, 1.1);
 		c = mix(vec3(0.52, 0.58, 0.63), vec3(0.86, 0.90, 0.92), clamp(li, 0.0, 1.0)) * day_k * a;
 	}
 	ALBEDO = c;

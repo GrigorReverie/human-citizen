@@ -65,6 +65,7 @@ varying flat vec3 lamps;
 varying float up;             // 0 root .. 1 tip
 varying float far;
 varying flat float root;      // how dark the foot is: dark where it stands thick, the ground's own light at the ragged edge
+varying flat float calm;       // 0 close up .. 1 where a blade is thinner than a dot of the picture: light and dark blades come closer
 varying flat float rect_l;    // (the low tufts' pictures are darker than the tall ones')
 
 // the planet's ground at a place: height, metres of water (pl_ground's x and w), and what grows in which colour
@@ -118,6 +119,7 @@ vec3 torch(vec3 p, vec4 lp, vec4 ld, vec4 lc) {
 
 void vertex() {
 	POSITION = vec4(2.0, 2.0, 2.0, 1.0);          // (nothing grows here: all its corners in one point off the screen)
+	calm = smoothstep(0.03, 0.09, 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
 	int nx = int(grid.z);
 	vec2 cell = grid.xy + vec2(float(INSTANCE_ID % nx), float(INSTANCE_ID / nx));
 	vec2 hc = mod(cell, 2048.0);
@@ -234,7 +236,8 @@ void fragment() {
 	}
 	// the tuft's own blades (light and dark from its picture), dark at the root where the blades stand close
 	float l = dot(c.rgb, vec3(0.35, 0.55, 0.10));
-	vec3 al = tint * clamp(0.42 + l * rect_l, 0.4, 1.25) * mix(root, 1.15, smoothstep(0.0, 0.8, up));
+	// (01-01, Grigor: "it flickers .. pixel by pixel": from afar single dark and light blades jumped from dot to dot)
+	vec3 al = tint * mix(clamp(0.42 + l * rect_l, 0.4, 1.25), 1.10, 0.65 * calm) * mix(mix(root, 0.80, 0.5 * calm), 1.15, smoothstep(0.0, 0.8, up));
 	vec3 o = al * light + al * lamps / (1.0 + 0.6 * max(max(lamps.r, lamps.g), lamps.b));
 	// the picture's last steps, as everything else (pixel_common px_grade: change both)
 	o *= grade.rgb;
