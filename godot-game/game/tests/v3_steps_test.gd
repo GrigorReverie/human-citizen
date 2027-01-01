@@ -85,12 +85,13 @@ func _run() -> void:
 		for i in 20:
 			f.step("t", e[1] + Vector2(i * 0.1, 0), Vector2(1, 0), 1.0)
 		t[e[0]] = f.thrown.duplicate()
-	ok(t["sand"].get(0, 0) > 200 and t["sand"].get(2, 0) == 0, "running in sand: grains %s" % str(t["sand"]))
+	ok(t["sand"].get(0, 0) > 60 and t["sand"].get(0, 0) < 200 and t["sand"].get(2, 0) == 0, "running in sand: grains %s" % str(t["sand"]))
 	ok(t["pad"].is_empty(), "on the pad: nothing")
-	ok(t["meadow"].get(2, 0) > 30 and t["meadow"].get(0, 0) == 0, "in the meadow: torn blades, no dust %s" % str(t["meadow"]))
-	ok(t["forest"].get(2, 0) > 30 and t["forest"].get(0, 0) == 0, "in the forest: leaves, no dust %s" % str(t["forest"]))
+	ok(t["meadow"].get(2, 0) > 15 and t["meadow"].get(2, 0) < 70 and t["meadow"].get(0, 0) == 0, "in the meadow: torn blades, no dust %s" % str(t["meadow"]))
+	ok(t["forest"].get(2, 0) > 25 and t["forest"].get(2, 0) < 90 and t["forest"].get(0, 0) == 0, "in the forest: leaves, no dust %s" % str(t["forest"]))
 	f.thrown.clear()
 	f.step("t", Vector2(1300, 319), Vector2(1, 0), 1.0)
+	ok(f._mat in main._pieces_mats, "what flies is in the same light as the ground (lamps, clouds, shade)")
 	ok(f.thrown.is_empty(), "nobody sees a step 50 m away: nothing thrown")
 	f.thrown.clear()
 	main.play.surface._soaked = 1.0
@@ -115,7 +116,7 @@ func _run() -> void:
 		var snd: StringName = main.play.sound.surface_at(main.captain.global_position, main.ground.kinds_at(s.x, s.y))
 		ok(snd == [&"", &"", &"salt", &"ash", &"litter", &"grass", &"", &"snow", &"", &"red"][e[1]], "  and it sounds like %s" % snd)
 		if e[0] == "lava":
-			ok(f.thrown.get(0, 0) > 40 and f.thrown.get(1, 0) > 0, "  ash: a cloud and cinders even at a walk")
+			ok(f.thrown.get(0, 0) > 25 and f.thrown.get(0, 0) < 70, "  ash: a low puff even at a walk, no more (%d in four steps)" % f.thrown.get(0, 0))
 			await _wait(40)
 			main._stick = Vector2.ZERO
 			var sf: V3Surface = main.play.surface

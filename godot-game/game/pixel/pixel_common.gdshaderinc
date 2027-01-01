@@ -139,7 +139,7 @@ vec3 boot_ell(vec2 l, vec2 c, vec2 r) {
 //   boots brought along, V3Steps.C_...), z how much of the ground round the boot is stirred (0..1), w seconds old
 // Each kind has its own size, softness and stirred patch: ash a big soft hole, salt a broken plate, grass laid flat ...
 const float PRINT_SOFT[10] = float[10](0.44, 0.18, 0.13, 0.62, 0.40, 0.45, 0.11, 0.20, 0.08, 0.20);
-const float PRINT_SIZE[10] = float[10](1.14, 1.0, 1.05, 1.34, 1.05, 1.10, 1.16, 1.10, 1.0, 1.0);
+const float PRINT_SIZE[10] = float[10](1.0, 0.94, 0.96, 1.08, 0.96, 1.0, 1.04, 1.0, 0.94, 0.94);
 vec4 trail_prints_at(vec2 xz, float damp, out float own, out vec4 who) {
 	own = 0.0;
 	who = vec4(0.0);
@@ -192,7 +192,7 @@ vec4 trail_prints_at(vec2 xz, float damp, out float own, out vec4 who) {
 			// the ground stirred round the boot, its edge frayed in grains
 			vec2 hq = floor(xz / 0.055);
 			float gr = fract(sin(dot(hq - floor(hq / 512.0) * 512.0, vec2(41.31, 17.77))) * 24634.63);
-			float hr = length((l - vec2(0.02, 0.0)) / (kd == 5 ? vec2(0.33, 0.19) : (kd == 2 ? vec2(0.21, 0.17) : (kd == 4 ? vec2(0.31, 0.24) : vec2(0.27, 0.23))))) * (hoof ? 2.2 : 1.0);
+			float hr = length((l - vec2(0.02, 0.0)) / (kd == 5 ? vec2(0.235, 0.135) : (kd == 2 ? vec2(0.185, 0.13) : (kd == 4 ? vec2(0.225, 0.155) : vec2(0.20, 0.145))))) * (hoof ? 2.2 : 1.0);
 			float halo = (1.0 - smoothstep(0.45, 1.0, hr + (gr - 0.5) * 0.55)) * st;
 			if (halo > top_k || top_k <= 0.0) {
 				top_k = max(halo, 1e-4);
