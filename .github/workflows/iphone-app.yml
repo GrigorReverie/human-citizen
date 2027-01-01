@@ -65,6 +65,7 @@ jobs:
           # (what the game prints is kept in its own log, so the simulated phone can be asked what went wrong)
           printf '\n[debug]\n\nfile_logging/enable_file_logging=true\nfile_logging/enable_file_logging.mobile=true\n' >> project.godot
           printf 'app %s %s\n' "$(date -u '+%m-%d %H:%MZ')" "${GITHUB_SHA:0:7}" > pixel/build.txt
+          echo "LINE=$(tail -1 ../app/release.txt)" >> "$GITHUB_ENV"
           python3 ../app/check_shaders.py .
           "$GODOT" --headless --import > "$RUNNER_TEMP/import.log" 2>&1 || true
           mkdir -p ../app/build "$RUNNER_TEMP/packs"
@@ -122,8 +123,10 @@ jobs:
             -authenticationKeyID "$APPLE_KEY_ID" -authenticationKeyIssuerID "$APPLE_ISSUER_ID" 2>&1 | tail -30
           "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py testers
 
+      # (only when asked for with the word "simulator" in the release line: it takes 6 minutes, and the next app waits for it)
       - name: Start it on a simulated iPhone
         id: sim
+        if: contains(env.LINE, 'simulator')
         continue-on-error: true
         timeout-minutes: 25
         working-directory: godot-game/app/build

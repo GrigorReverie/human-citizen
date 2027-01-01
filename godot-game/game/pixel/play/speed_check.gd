@@ -12,7 +12,7 @@ const PARTS := ["all", "code", "grass", "ground", "pieces", "sky", "shadows", "h
 var main
 var done: Callable                 # told a line to show when it is over
 var at := -1
-var got := {}                      # part -> [ms between pictures (the middle one), slowest, ms of the game's own code]
+var got := {}                      # part -> [ms between pictures (on average), slowest, ms of the game's own code]
 var _t := 0.0
 var _last := 0
 var _ms: Array = []
@@ -99,7 +99,10 @@ func _process(_d: float) -> void:
 	if _t > SKIP + TAKE and _ms.size() >= 3:
 		_code /= _ms.size()
 		_ms.sort()
-		got[part] = [snappedf(_ms[_ms.size() / 2], 0.1), snappedf(_ms[-1], 0.1), snappedf(_code, 0.1)]
+		var sum := 0.0                 # (the phone shows a picture only every 16.7 ms: the middle one alone jumps between 16.7 and 33.3)
+		for v in _ms:
+			sum += v
+		got[part] = [snappedf(sum / _ms.size(), 0.1), snappedf(_ms[-1], 0.1), snappedf(_code, 0.1)]
 		_next()
 
 
@@ -108,9 +111,11 @@ func _over() -> void:
 	for p in got:
 		l.append("%s %s" % [p, "/".join(got[p].map(func(v): return str(v)))])
 	print("SPEED CHECK ", ", ".join(l))
+	if main.feedback != null and main.feedback.get("health") != null:
+		main.feedback.health.speed(str(Vector2i(main.where().x, main.where().z)), got)
 	BugReports.tell("speed check", "%s: %s" % [str(Vector2i(main.where().x, main.where().z)), ", ".join(l)], {"parts": got, "low": str(main.pixel.low_size()), "memory": MemTally.take(get_tree().root)})
 	var ms: float = (float(got["all"][0]) + float(got["all2"][0])) * 0.5
 	set_process(false)
 	queue_free()
 	if done.is_valid():
-		done.call("Speed check done: %d pictures a second here at full speed. The numbers are on their way." % roundi(1000.0 / maxf(ms, 1.0)))
+		done.call("Speed check done: %d pictures a second here at full speed. %s" % [roundi(1000.0 / maxf(ms, 1.0)), "The numbers are in YOU, How the app runs." if AppBuild.on() else "The numbers are on their way."])
