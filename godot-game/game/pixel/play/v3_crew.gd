@@ -1311,6 +1311,8 @@ func markers() -> Array:
 		var rl = play.get("roles")
 		if rl != null and play.on("roles"):
 			items = rl.items_for(n) + items
+		if play.get("care") != null:
+			items = play.care.items(n) + items       # aboard: maintenance, checkups
 		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 2.0, 0), "icon": "person", "r": ORDER_R, "items": items, "node": nd, "name": n})
 	out.append_array(posts.markers())
 	out.append_array(yard.markers())

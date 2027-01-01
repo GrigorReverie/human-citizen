@@ -7,6 +7,7 @@ var fails := 0
 var out := ""
 var part := ""
 var zoom := "14"
+var outfit := ""                     # a suit to do it in
 var only := ""                       # up = just the way up (for pictures)
 var t := 0.0
 var f := 0
@@ -27,11 +28,13 @@ func _initialize():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("every="):
 			every = int(a.substr(6))
-		for k in ["out", "part", "zoom", "only"]:
+		for k in ["out", "part", "zoom", "only", "outfit"]:
 			if a.begins_with(k + "="):
 				set(k, a.substr(k.length() + 1))
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"t": "11", "time_run": "0", "at": "-40,4", "zoom": zoom, "folk": "0", "save": "0", "ship": "mule" if part == "mule" else "brask", "steps": "1", "wx": "0"})
+	if outfit != "":
+		main.get_meta("opts")["outfit"] = outfit
 	root.add_child(main)
 
 

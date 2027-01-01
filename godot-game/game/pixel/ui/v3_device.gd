@@ -1393,6 +1393,9 @@ func crew_chips(n: String, pl) -> Array:
 		chips.append(["FLY TO MARKER", "u:ines_go", main.ines_trip])
 	if pl.crew.home.has(n) and n == "Ines":
 		chips.append(["PLOT THE WAY", "p:role_nav", false])
+	if pl.get("care") != null:
+		for it in pl.care.items(n):                # maintenance and checkups (V3ShipCare)
+			chips.append([it[0], "p:" + String(it[1]), false])
 	if n == "Rook":
 		# Grigor 12-31: the rover in and out of the Brask's hold, with him or not
 		if main.rook_park_ok("in"):

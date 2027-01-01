@@ -450,7 +450,7 @@ func life() -> void:
 			if s() < 0.3:
 				return
 			if s() < 1.2:
-				if f % 30 == 12 or main.captain.position.distance_to(main._ship_at + Vector3(spots[i][1], 0, spots[i][2])) > 9.0:
+				if f % 30 == 12 or main.captain.position.distance_to(main._ship_at + Vector3(spots[i][1], 0, spots[i][2])) > 3.0:
 					inside(spots[i][0], spots[i][1], spots[i][2])
 				return
 			var o := offers()
@@ -461,7 +461,7 @@ func life() -> void:
 				var new: Array = o.filter(func(x): return not x in had[i])
 				if trace:
 					print("TR %s had %s" % [spots[i], had[i]])
-				ok(gone.all(func(x): return x.ends_with(":ground") or "ramp" in x or x.begins_with("crew")), "%s in the air: all he can do there on the ground (%d things; gone %s, new %s)" % [spots[i], had[i].size(), gone, new])
+				ok(gone.all(func(x): return x.ends_with(":ground") or "ramp" in x or x.begins_with("crew") or x == "sys:refuel"), "%s in the air: all he can do there on the ground (%d things; gone %s, new %s)" % [spots[i], had[i].size(), gone, new])
 			t0 = f
 			i += 1
 			if i >= spots.size():

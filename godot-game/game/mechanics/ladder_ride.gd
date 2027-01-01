@@ -87,7 +87,7 @@ func show_on(cs: CaptainSprite, a: Dictionary) -> void:
 	cs.cave_t = a["u"]
 	cs.cave_h = _n * CYCLE
 	cs.push = 0.30
-	cs.ghost_on = not String(a["mv"]).contains("ladder_side")
+	cs.ghost_on = a["mv"] == "ladder:steel" and a["u"] < 0.7 or String(a["mv"]).contains("ladder_on")
 
 
 static func done_on(cs: CaptainSprite) -> void:

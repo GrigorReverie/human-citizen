@@ -176,6 +176,8 @@ func _crumb_tick() -> void:
 # ------------------------------------------------------------------ those who live aboard
 func _at_post(n: String, c: Dictionary, pl: Array, delta: float) -> void:
 	var b: Dictionary = who[n]
+	if _errand(n, c, delta):
+		return
 	if bool(b["there"]) or (b["legs"] as Array).is_empty():
 		b["t"] = float(b["t"]) - delta             # (the time is for being there: the galley can be a long walk)
 	if float(b["t"]) <= 0.0:
@@ -188,9 +190,31 @@ func _at_post(n: String, c: Dictionary, pl: Array, delta: float) -> void:
 	_pose(n, c, e, delta)
 
 
+## work aboard that came up (V3ShipCare: a repair, the med bay): off to it, and at it. true = this moved them
+func _errand(n: String, c: Dictionary, delta: float) -> bool:
+	var cr = crew.play.get("care")
+	var e: Array = cr.errand(n) if cr != null else []
+	if e.is_empty():
+		return false
+	var b: Dictionary = who[n]
+	b.erase("ex")
+	b.erase("with")
+	b["t"] = maxf(float(b["t"]), 12.0)
+	b["there"] = _walk_to(n, c, e[0], Vector2(e[1], e[2]), float(e[6]) if e.size() > 6 else WALK, delta)
+	if b["there"]:
+		b["poke"] = 0.0
+		_pose(n, c, e, delta)
+	cr.seen_at(n, b["there"])
+	return true
+
+
 ## what they are at now
 func _entry(n: String, pl: Array) -> Array:
 	var b: Dictionary = who[n]
+	var cr = crew.play.get("care")
+	var er: Array = cr.errand(n) if cr != null else []
+	if not er.is_empty():
+		return er
 	return b["ex"] if b.has("ex") else pl[mini(int(b["i"]), pl.size() - 1)]
 
 
@@ -411,6 +435,8 @@ func step(n: String, c: Dictionary, delta: float) -> bool:
 			var d := _local(main.captain.global_position) - (b["p"] as Vector2)
 			cs.facing = V3Crew._turn(cs.facing, d.normalized() if d.length() > 0.1 else cs.facing, delta)
 			cs.drive(delta, 0.0, 1 if rl.kneeling(n) else 0)
+		return true
+	if _errand(n, c, delta):
 		return true
 	if crew.flown.has(n) or ord == "ship":
 		var h: Vector3 = crew._hold_spot(n)
@@ -664,7 +690,7 @@ func markers() -> Array:
 		if not who.has(n) or not nd.visible or nd.global_position.distance_to(cp) > V3Crew.ORDER_R + 2.0:
 			continue
 		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 1.6 if String(_entry(n, places(n))[4]).begins_with("sit") else 2.0, 0), "icon": "person", "r": V3Crew.ORDER_R,
-			"items": [["TALK", "crew_word:" + n, true]] + _pilot_items(n) + [["COME WITH ME", "crew:follow:" + n, false]], "node": nd, "name": n})
+			"items": [["TALK", "crew_word:" + n, true]] + _pilot_items(n) + (crew.play.care.items(n) if crew.play.get("care") != null else []) + [["COME WITH ME", "crew:follow:" + n, false]], "node": nd, "name": n})
 	return out
 
 

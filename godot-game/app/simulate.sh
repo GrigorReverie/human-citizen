@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the app for the simulated iPhone, starts it upright on foot, in the city and flying, and keeps a picture and the log.
+# Builds the app for the simulated iPhone, starts it once and keeps a picture and the log.
 # Run from godot-game/app/build. What it can't tell: the real phone's speed, heat and graphics chip.
 set -eo pipefail
 out="$RUNNER_TEMP/sim"; mkdir -p "$out"
@@ -24,13 +24,28 @@ p=[x for x in m[k] if x['name'].endswith('Pro')] or m[k]
 print(p[-1]['udid']); print(k.split('.')[-1],p[-1]['name'],file=sys.stderr)")
 xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1
 xcrun simctl install "$id" "$app"
+# shot NAME SECONDS ARGS: a picture every 30 s, until it is no longer the picture of the start or the time is up
 shot() {
-  n=$1; shift
-  xcrun simctl launch --terminate-running-process --stdout="$out/$n.log" --stderr="$out/$n.err.log" "$id" com.haldenflats.game "$@"
-  for t in 1 2 3; do sleep 45; xcrun simctl io "$id" screenshot "$out/${n}_$t.png"; done
-  xcrun simctl spawn "$id" launchctl list | grep -q haldenflats && echo "$n: still running" || echo "$n: NOT running"
-  grep -E "ERROR|error" "$out/$n.err.log" | sort | uniq -c | head -12 || true
+  n=$1; most=$2; shift 2
+  p=$(xcrun simctl launch --terminate-running-process --stdout="$out/$n.log" --stderr="$out/$n.err.log" "$id" com.haldenflats.game --verbose "$@" | awk '{print $NF}')
+  first=""; seen=0
+  for t in $(seq 30 30 "$most"); do
+    sleep 30
+    f="$out/${n}_$t.png"; xcrun simctl io "$id" screenshot "$f" 2>/dev/null
+    h=$(md5 -q "$f"); [ -n "$first" ] || first=$h
+    if [ "$h" = "$first" ]; then
+      # (still at the start: what is it busy with?)
+      [ $((t % 90)) = 60 ] && sample "$p" 3 -mayDie > "$out/${n}_busy_$t.txt" 2>/dev/null || true
+    else seen=$((seen + 1)); [ $seen -ge 3 ] && break; fi
+  done
+  kill -0 "$p" 2>/dev/null && echo "$n: still running after $t s, $seen pictures that differ from the first" || echo "$n: NOT running after $t s"
+  ps -o rss=,time= -p "$p" || true
+  xcrun simctl spawn "$id" log show --last 8m --style compact --predicate 'process == "HaldenFlats"' 2>/dev/null | grep -v "CoreFoundation\|UIKit\|RunningBoard" | tail -150 > "$out/$n.sys.log" || true
+  d=$(xcrun simctl get_app_container "$id" com.haldenflats.game data)
+  cp "$d"/Documents/logs/godot.log "$out/$n.godot.log" 2>/dev/null || find "$d" -name 'godot*.log' -exec cp {} "$out/$n.godot.log" \;
+  tail -25 "$out/$n.godot.log" || true
 }
-shot start
-shot foot -- save=0 at=68,10 t=15
-shot fly -- save=0 fly=1 t=15
+# One short start: it shows that the app opens and the whole game loads without errors. It never gets past the loading picture:
+# with no graphics chip, preparing the drawing programs takes longer than 7 minutes, even the plainest ones (pixel/app_start.gd).
+# The drawing itself is checked by mac-start.yml, on Apple's real graphics.
+shot start 90 -- plainground=1 timing=1
