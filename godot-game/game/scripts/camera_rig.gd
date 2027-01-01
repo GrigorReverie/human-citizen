@@ -17,6 +17,7 @@ var _focus := Vector3.ZERO
 var focus_offset := Vector3(0, 1.0, 0)
 var boost := 1.0                # flying: the view eases out with speed and height (main sets it), on top of the zoom
 var _boost := 1.0
+var boost_s := 0.8               # how fast it eases (ShipAloft: quicker while he sits down or gets up in flight)
 ## the part of the boost that comes from HEIGHT only (main sets it): the pixel size and the far-detail tier follow this, not the
 ## speed widening, so low fast flight keeps the ground detail it has on foot (Grigor 12-17: "detail only switched when I landed")
 var tier_boost := 1.0
@@ -150,8 +151,8 @@ func _process(delta: float) -> void:
 	if Input.is_action_pressed("zoom_out"):
 		zoom_by(1.0 + delta * 1.2)
 	size = lerpf(size, _goal, minf(1.0, delta * 6.0))
-	_boost = lerpf(_boost, boost, minf(1.0, delta * 0.8))
-	_tier_boost = lerpf(_tier_boost, tier_boost, minf(1.0, delta * 0.8))
+	_boost = lerpf(_boost, boost, minf(1.0, delta * boost_s))
+	_tier_boost = lerpf(_tier_boost, tier_boost, minf(1.0, delta * boost_s))
 	_wide = lerpf(_wide, fight_wide, minf(1.0, delta * 1.6))
 	camera.size = lerpf(size * _boost * _wide, view_size, view_mix)
 	_lean_tick(delta)

@@ -172,16 +172,19 @@ def entry(c, atlas, kind, top=None, rng=RANGE):
 
 
 def do_pack_parked(out):
-    cs = cells(out, "p_")
-    size = save(out, "brask_landed", cs, 1024)
+    # two sheets (phone memory, 2027-01-01): what stands still, and what only shows while her ramp or pods move
+    still = lambda n: n in ("p_body", "p_ramp0", "p_ramp8") or n.startswith("p_pod") and n.endswith("0")
     js = book(out)
-    js["atlases"]["brask_landed"] = {"col": "res://pixel/ships/brask_landed_col.png", "nh": "res://pixel/ships/brask_landed_nh.png", "size": size}
-    for c in cs:
-        n = "brask_landed" if c["name"] == "p_body" else "brask_" + c["name"][2:]
-        top = {"img": "res://pixel/ships/brask_landed_hb.png", "range": 24.0, "size": [66.0, 42.0]} if c["name"] == "p_body" else None
-        js["pieces"][n] = entry(c, "brask_landed", "ship" if top else "layer", top)
-        if not top:         # (PixelPieces.add: what it sorts with; the ramp when it is down is ground to walk on)
-            js["pieces"][n].update(lay="ground" if n in ("brask_ramp0", "brask_ramp1") else "hull", lay_on="brask_landed")
+    al = cells(out, "p_")
+    for stem, cs, wide in (("brask_landed", [c for c in al if still(c["name"])], 984), ("brask_move", [c for c in al if not still(c["name"])], 584)):
+        size = save(out, stem, cs, wide)
+        js["atlases"][stem] = {"col": "res://pixel/ships/%s_col.png" % stem, "nh": "res://pixel/ships/%s_nh.png" % stem, "size": size}
+        for c in cs:
+            n = "brask_landed" if c["name"] == "p_body" else "brask_" + c["name"][2:]
+            top = {"img": "res://pixel/ships/brask_landed_hb.png", "range": 24.0, "size": [66.0, 42.0]} if c["name"] == "p_body" else None
+            js["pieces"][n] = entry(c, stem, "ship" if top else "layer", top)
+            if not top:         # (PixelPieces.add: what it sorts with; the ramp when it is down is ground to walk on)
+                js["pieces"][n].update(lay="ground" if n in ("brask_ramp0", "brask_ramp1") else "hull", lay_on="brask_landed")
     write_book(out, js)
 
 

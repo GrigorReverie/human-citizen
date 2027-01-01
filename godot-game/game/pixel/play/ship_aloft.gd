@@ -20,8 +20,16 @@ const NOWHERE := Vector3(-45000.0, 10.0, 0.0)      # outside every stretch of nu
 const ROOM := 90.0
 const DARK := Color(0.022, 0.026, 0.034)
 const HIDE_S := 0.8
-const SHOW_S := 1.1
-const TURN_S := 1.7
+const SHOW_S := 1.0
+## Grigor 2027-01-01: "make sure that the timing between rotating the ship and then revealing the interior isn't too long. It has
+## a smooth transition too": the turn, the pods, the view and the light run into each other, nothing waits for another to end
+const TURN_S := 1.2
+const TURN_FROM := 0.3              # so dark it is when she starts to turn back ..
+const SHOW_FROM := 0.7              # .. and so far round she is when the land starts to come up
+const ROOF_S := 0.45                # s her roof takes to lift off, or close (WalkIn)
+const VIEW_IN := 2.4                # how fast the view goes in and out meanwhile (the rig's own pace is 0.8)
+const VIEW_OUT := 1.3
+const PODS_S := 0.7                 # s her pods take to swing down or level on the parked picture
 const UP_M := 60.0                  # m she climbs to when she only takes her up
 const WAIT_S := 40.0                # s she waits for those who are still on their way in (he can see them come, so nobody is put there)
 const CLEAR_S := 14.0               # s she waits for him to step off the ramp
@@ -64,7 +72,17 @@ func busy() -> bool:
 
 ## walk_in: her roof is on during these, whoever sits in her
 func roof_on() -> bool:
-	return phase == "close" or phase == "open" and main._pods_k > 0.0
+	return phase == "close"
+
+
+## with her legs out the flying picture (BraskSprite) has its pods down, whatever their angle
+func _pods_down(h) -> bool:
+	return h.gear <= 0.5
+
+
+## getting up: her pods swing level on the way, as they are on the picture her roof lifts off from
+func levelling() -> bool:
+	return phase == "hide"
 
 
 ## the crew come aboard (ShipYard)
@@ -81,23 +99,23 @@ func tick(delta: float) -> void:
 	match phase:
 		"close":
 			main._fly_view()
-			main._pods_goal = 1.0 if main.walk_in == null or main.walk_in.fade <= 0.0 else 0.0
-			if main._pods_k >= 1.0:
+			main._pods_goal = 1.0 if _pods_down(body) else 0.0
+			if (main.walk_in == null or main.walk_in.fade <= 0.0) and main._pods_k == main._pods_goal:
 				_to_air()
 		"turn":
 			turn_k = minf(turn_k + delta / TURN_S, 1.0)
-			if turn_k >= 1.0:
+			if turn_k >= SHOW_FROM and (main.dressed(main.rig.camera.size * 0.7 + 40.0) or _t > 5.0):
 				_go("show")
 		"show":
-			if _t < 0.3 or _t < 5.0 and not main.dressed():
-				return
+			turn_k = minf(turn_k + delta / TURN_S, 1.0)
 			out_k = maxf(out_k - delta / SHOW_S, 0.0)
-			if out_k <= 0.0:
+			if out_k <= 0.0 and turn_k >= 1.0:
 				_go("")
 		"hide":
 			out_k = minf(out_k + delta / HIDE_S, 1.0)
-			turn_k = maxf(turn_k - delta / TURN_S, 0.0) if out_k > 0.5 else turn_k
-			if out_k >= 1.0 and turn_k <= 0.0:
+			turn_k = maxf(turn_k - delta / TURN_S, 0.0) if out_k > TURN_FROM else turn_k
+			main.ship.tilt = move_toward(main.ship.tilt, 0.0, delta * 0.6)      # (and as much again by herself: levelling())
+			if out_k >= 1.0 and turn_k <= 0.0 and (main.ship.tilt < 0.06 or _pods_down(main.ship)):
 				_to_rooms()
 		"open":
 			if main.walk_in != null and main.walk_in.is_inside("ship") and main.walk_in.fade >= 1.0:
@@ -117,6 +135,7 @@ func tick(delta: float) -> void:
 			out_k = maxf(out_k - delta / SHOW_S, 0.0)
 			if out_k <= 0.0:
 				_go("")
+	main.rig.boost_s = VIEW_IN if phase in ["hide", "open"] else VIEW_OUT if phase in ["close", "turn"] else 0.8
 	_dark()
 	_put_out()
 	if on and main.core != null:
@@ -199,7 +218,7 @@ func _hers() -> Array:
 ## her own sheets: the parked picture, her decks and their doors
 func _atlases() -> Array:
 	var pre: String = main.sk.decks._pre + "_" if main.sk.decks != null else "?"
-	return main.pieces.mats.keys().filter(func(a): return a == main.sk.pic_atlas or String(a).begins_with(pre) and String(a).ends_with("_cut"))
+	return main.pieces.mats.keys().filter(func(a): return a in main.sk.pic_atlases() or String(a).begins_with(pre) and String(a).ends_with("_cut"))
 
 
 # ------------------------------------------------------------------ the pilot's seat, in the air
@@ -210,7 +229,7 @@ func sit_down() -> void:
 	_go("close")
 
 
-## her roof is on and her pods are down: from here on she is the flying picture, out where she really is
+## her roof is on: from here on she is the flying picture, out where she really is
 func _to_air() -> void:
 	var c: FlightCore = main.core
 	carry(Vector3(c.pos.x, c.y, c.pos.y))
@@ -220,7 +239,7 @@ func _to_air() -> void:
 	c.stop = main._landing
 	main._make_ship()
 	main.ship.gear = body.gear
-	main.ship.tilt = 1.0
+	main.ship.tilt = main._pods_k                # (they swing down while she turns)
 	main._rover_away()
 	main.pieces.done_with(_atlases())
 	turn_k = 0.0
@@ -263,7 +282,7 @@ func _to_rooms() -> void:
 	main.ramp_open = false
 	main._ramp_want = false
 	main._shut_k = 1.0
-	main._pods_k = 1.0
+	main._pods_k = 1.0 if _pods_down(body) else 0.0
 	main._pods_goal = 0.0
 	main._set_parked_picture_at(NOWHERE)
 	main._rover_back()

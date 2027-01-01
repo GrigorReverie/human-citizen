@@ -35,7 +35,7 @@ func go(s: String) -> void:
 
 func late(s: int, what: String) -> bool:
 	if f - t0 > 30 * s:
-		ok(false, what + " (%s)" % str(main.play.crew.posts.who.get("Tomas", {})))
+		ok(false, what + " (%s)" % str(main.play.crew.posts.who.get("Kaia" if stage == "come" else "Tomas", {})))
 		end()
 		return true
 	return false
