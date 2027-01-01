@@ -104,16 +104,19 @@ varying vec2 rig2;
 #endif
 varying vec4 rect;
 varying vec3 base;
-varying vec3 axr;
-varying float hgt;
-varying float far;
-varying float local_x;
-varying float front;
-varying float stiff;
+varying vec4 axr4;
+#define axr axr4.xyz
+#define stiff axr4.w
+varying vec4 ones4;            // (Apple's limit is 60 numbers in all, the engine's own among them: single ones share a value)
+#define hgt ones4.x
+#define far_k ones4.y
+#define local_x ones4.z
+#define front ones4.w
 varying flat vec4 look;       // what this one wears over its picture (PieceLooks): paint r g b, and rust (high four bits) with dust (low four)
 varying vec3 qpos;
-varying vec2 half_w;          // a building's own half width and depth (m)
-varying vec2 gone_v;          // how far gone, down to what height
+varying vec4 pairs4;
+#define half_w pairs4.xy      // a building's own half width and depth (m)
+#define gone_v pairs4.zw      // how far gone, down to what height
 #ifdef RIG
 // 12-30 the Outrider (pixel/rover/outrider_sprite.gd): one vehicle out of several pictures (body, six wheels, arms, ramp,
 // turret), each its own instance. The instance's basis holds a flat 2 x 2 in the picture's plane (x, y of the first two
@@ -270,7 +273,7 @@ void vertex() {
 #endif
 	qpos = wv;
 	vec4 vp = VIEW_MATRIX * vec4(wv, 1.0);
-	far = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
+	far_k = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
 	POSITION = PROJECTION_MATRIX * vp;
 	UV = vec2(flip < 0.0 ? 1.0 - UV.x : UV.x, UV.y);
 }
@@ -724,7 +727,7 @@ void fragment() {
 		o = mix(o, o * 0.7 + sky_color.rgb * 0.3, 0.32 * px_focus.w * smoothstep(1.0, 16.0, -dd));
 	}
 #endif
-	ALBEDO = px_grade(o, far);
+	ALBEDO = px_grade(o, far_k);
 #endif
 #endif
 }
