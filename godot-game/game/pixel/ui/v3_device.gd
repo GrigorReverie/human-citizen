@@ -200,6 +200,8 @@ func close() -> void:
 ## KIT's pictures (the insides, him, item art) live only while KIT is up: made on first draw, dropped on close or
 ## on leaving the tab (phone video memory budget)
 func _free_kit_art() -> void:
+	if AppBuild.on():                 # an installed app has the room: they stay, and KIT opens at once the next time
+		return
 	V3Interiors.clear()
 	_him_cache.clear()
 	_art.clear()

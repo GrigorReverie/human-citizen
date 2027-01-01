@@ -295,10 +295,9 @@ func _ready() -> void:
 	if opts.get("farcano", "1") == "0":         # 12-24 canopy past the height buffer's square off (the before still)
 		for m in [ground.mat, ground.far_mat]:
 			m.set_shader_parameter("far_canopy", 0.0)
-	if scatter.thin > 0.0:                      # 12-25 groves and glades: the far canopy opens the same glades
-		var gm := scatter.grove_map()
+	if scatter.thin > 0.0 and ground.planet != null and ground.planet.sights != null:      # 12-25 groves and glades: the far canopy opens the same glades
+		ground.planet.sights.set_grove(scatter.grove_map())
 		for m in [ground.mat, ground.far_mat]:
-			m.set_shader_parameter("grove_map", gm)
 			m.set_shader_parameter("grove_thin", scatter.thin)
 	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
 	if opts.get("wear", "1") != "0":

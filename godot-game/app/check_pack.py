@@ -21,6 +21,8 @@ def names(path):
 
 
 app = names(sys.argv[1])
+# (a .tres goes into the app in a faster form: what is left under its name is NAME.remap, and the game finds it by NAME)
+app |= {n.removesuffix(".remap") for n in app if n.endswith(".remap")}
 packs = sorted(glob.glob(os.path.join(sys.argv[2], "outfit_*.pck")))
 if not packs:
     sys.exit("no small packs in " + sys.argv[2])

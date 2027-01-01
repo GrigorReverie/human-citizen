@@ -1,14 +1,20 @@
 class_name RoverCheck
 extends Node3D
-## 1-1 (Grigor, first start of the iPhone app: "The rover is no in properly"): the Outrider is black blocks on the real phone and
-## right everywhere we can test. This puts her next to the captain seven times, each drawn a little differently, with the numbers
-## behind her, so one screenshot says which step goes wrong there. App only (YOU, "Rover check"); goes once it is fixed.
+## 1-1 (Grigor, first start of the iPhone app: "The rover is no in properly"): the iPhone refuses the vehicles' drawing program
+## (pixel/rover/piece_rig.gdshader) and Godot draws its plain black stand-in; Apple's check on a computer (app/glcheck.m) takes it.
+## This gives the phone that program with one thing after another taken out, listens to what it says, and writes it on the
+## screen: one screenshot names the part. App only (YOU, "Rover check"); goes once the vehicles use the real program again.
 
-const WAYS := ["1 as in the game", "2 no depth of its own", "3 no light", "4 colours from its frame", "5 as the ship is drawn", "6 pictures made anew", "7 close pictures"]
+const STEP := 30                       # frames each one is shown
+const WAYS := ["whole", "fewer values handed on", "its own place left out", "its own size left out", "its depth left out", "only its settings", "as the ship is drawn"]
 
 var main
-var _cars: Array = []
+var _o: OutriderSprite
+var _ears: AppHealth.Ears
 var _say: Label
+var _at := -1
+var _f := 0
+var _lines: Array = []
 
 
 static func toggle(m) -> void:
@@ -24,97 +30,87 @@ static func toggle(m) -> void:
 
 func _ready() -> void:
 	top_level = true
-	var him: Vector3 = main.captain.global_position
-	var right := Vector3(0.70711, 0, 0.70711)
-	var down := Vector3(-0.70711, 0, 0.70711)
-	for i in WAYS.size():
-		var o := OutriderSprite.new()
-		o.pieces = main.pieces
-		o.key = "check_%d" % i
-		o.hd_pack = ""
-		o.heading = 0.0
-		o.lamps = 0.0
-		add_child(o)
-		o.global_position = him + right * (-5.0 if i % 2 == 0 else 5.0) + down * (float(i / 2) * 9.5 - 15.0)
-		_change(o, i)
-		_cars.append(o)
-		var t := Label3D.new()
-		t.text = WAYS[i]
-		t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		t.no_depth_test = true
-		t.render_priority = 120
-		t.pixel_size = 0.03
-		t.font_size = 32
-		t.outline_size = 10
-		t.top_level = true
-		add_child(t)
-		t.global_position = o.global_position + down * 3.2 + Vector3(0, 0.5, 0)
+	_ears = AppHealth.Ears.new()
+	OS.add_logger(_ears)
 	var layer := CanvasLayer.new()
-	layer.layer = 90
+	layer.layer = 130
 	add_child(layer)
+	var back := ColorRect.new()
+	back.color = Color(0.05, 0.06, 0.07, 0.86)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(back)
 	_say = Label.new()
-	_say.add_theme_font_size_override("font_size", int(10.0 * get_window().size.x / 393.0))
-	_say.add_theme_color_override("font_outline_color", Color.BLACK)
-	_say.add_theme_constant_override("outline_size", 6)
-	_say.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 90)
-	_say.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_say.add_theme_font_size_override("font_size", int(V3Style.pt(9)))
+	_say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layer.add_child(_say)
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	_say.position = Vector2(V3Style.pt(12), vs.y * 0.45)
+	_say.size = Vector2(vs.x - V3Style.pt(24), vs.y * 0.5)
+	back.position = Vector2(0, vs.y * 0.45 - V3Style.pt(8))
+	back.size = Vector2(vs.x, vs.y * 0.55 + V3Style.pt(8))
 
 
-func _change(o: OutriderSprite, i: int) -> void:
+func _exit_tree() -> void:
+	OS.remove_logger(_ears)
+
+
+## the program with one part taken out
+static func code(i: int) -> String:
 	var inc: String = (load("res://pixel/piece_body.gdshaderinc") as ShaderInclude).code
-	var head := "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;\n#define RIG\n"
+	var head := "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;\n// %d\n" % i
 	match i:
-		1:
-			_shade(o, head + inc.replace("DEPTH = clamp(round(", "float no_depth = clamp(round("))
+		1:                                 # two values fewer from corner to pixel: they ride in half_w, which a vehicle has no use for
+			inc = inc.replace("varying float rig_dh;\nvarying float rig_y0;", "").replace("rig_dh", "half_w.x").replace("rig_y0", "half_w.y")
 		2:
-			_shade(o, head + "#define PLAIN\n" + inc)
+			inc = inc.replace("wv = base + R * (VERTEX.x * MODEL_MATRIX[0].x + ry * MODEL_MATRIX[1].x) + U * (VERTEX.x * MODEL_MATRIX[0].y + ry * MODEL_MATRIX[1].y) + B * 0.25;", "")
 		3:
-			_shade(o, head + inc.left(inc.rfind("void fragment()")) + "void fragment() {\n\tALBEDO = vec3(rect.xy, 0.5 + 0.5 * texture(col, rect.xy + UV * rect.zw).a);\n}\n")
+			inc = inc.replace("w = length(MODEL_MATRIX[0].xy);", "").replace("hp = length(MODEL_MATRIX[1].xy);", "")
 		4:
-			o._mat.shader = preload("res://pixel/piece.gdshader")
-		5:
-			for k in ["col", "nh"]:
-				var t: Texture2D = o._mat.get_shader_parameter(k)
-				var im := t.get_image()
-				im.generate_mipmaps()
-				o._mat.set_shader_parameter(k, ImageTexture.create_from_image(im))
-		6:
-			if ResourceLoader.exists(o.pics + "_hd_col.png"):
-				o._use(true)
-
-
-func _shade(o: OutriderSprite, code: String) -> void:
-	var s := Shader.new()
-	s.code = code
-	o._mat.shader = s
+			inc = inc.replace("DEPTH = clamp(round(", "float no_depth = clamp(round(")
+		5:                                 # the plain program with the vehicles' settings beside it
+			var a := inc.find("uniform vec3 rig_at")
+			var b := inc.find("varying float rig_dh;")
+			return head + inc.replace("#ifdef RIG\n// 12-30", inc.substr(a, b - a) + "#ifdef RIG\n// 12-30")
+	return head + "#define RIG\n" + inc
 
 
 func _process(_delta: float) -> void:
-	for i in _cars.size():
-		var o: OutriderSprite = _cars[i]
-		if i != 6:
-			o.pose()
-		else:                     # (pose() itself would put the small pictures back)
-			var far := BraskSprite.view_m
-			BraskSprite.view_m = 20.0
-			o.pose()
-			BraskSprite.view_m = far
-	var real: OutriderSprite = main.rover.sprite if main.get("rover") != null and main.rover.sprite is OutriderSprite else null
-	var lines := ["%s, %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()]]
-	if real != null:
-		var a := real._mm.get_instance_transform(0)
-		var w := real._mm.get_instance_transform(1)
-		lines.append("her: turned %.2f tilt %.2f %.2f low %.2f close %s n %d shown %s" % [real.heading, real.pitch, real.roll, real.low, real._hd, real._n, real.is_visible_in_tree()])
-		lines.append("body %s %s %s" % [_v(a.basis.x), _v(a.basis.y), _v(a.basis.z)])
-		lines.append("wheel %s %s %s" % [_v(w.basis.x), _v(w.basis.y), _v(w.basis.z)])
-		lines.append("frame %s  colour %s" % [str(real._mm.get_instance_custom_data(0)), str(real._mm.get_instance_color(0))])
-		for k in ["col", "nh", "fine"]:
-			var t = real._mat.get_shader_parameter(k)
-			lines.append("%s %s" % [k, str(t.get_size()) if t is Texture2D else "none"])
-		lines.append("fine_k %s paint %s gain %s" % [str(real._mat.get_shader_parameter("fine_k")), str(real._mat.get_shader_parameter("paint_on")), str(real._mat.get_shader_parameter("gain"))])
-	_say.text = "\n".join(lines)
+	_f += 1
+	if _o != null:
+		_o.pose()
+	if _at >= WAYS.size() or _at >= 0 and _f < STEP:
+		return
+	if _at >= 0:
+		var said := ""
+		for g in _ears.take():
+			if String(g[1]).containsn("shader") or String(g[1]).containsn("program"):
+				said += String(g[1]).strip_edges() + " "
+		_lines.append("%d %s: %s" % [_at + 1, WAYS[_at], "fine" if said == "" else "REFUSED " + said.left(260)])
+		_o.queue_free()
+		_o = null
+	_at += 1
+	_f = 0
+	if _at < WAYS.size():
+		_show(_at)
+	else:
+		BugReports.tell("rover check", "\n".join(_lines))
+	_say.text = "%s\n%s\n%s" % [RenderingServer.get_video_adapter_name() + ", " + RenderingServer.get_video_adapter_api_version(), "\n".join(_lines),
+		"Done. Please take a screenshot now." if _at >= WAYS.size() else "Trying %d of %d ..." % [_at + 1, WAYS.size()]]
 
 
-func _v(v: Vector3) -> String:
-	return "(%.2f %.2f %.2f)" % [v.x, v.y, v.z]
+func _show(i: int) -> void:
+	_ears.take()
+	_o = OutriderSprite.new()
+	_o.pieces = main.pieces
+	_o.key = "check_%d" % i
+	_o.hd_pack = ""
+	_o.heading = 0.0
+	_o.lamps = 0.0
+	add_child(_o)
+	_o.global_position = main.captain.global_position + Vector3(0.70711, 0, -0.70711) * 7.0
+	if i == WAYS.size() - 1:
+		_o._mat.shader = preload("res://pixel/piece.gdshader")
+		return
+	var s := Shader.new()
+	s.code = code(i)
+	_o._mat.shader = s

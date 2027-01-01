@@ -223,7 +223,7 @@ var _herd_on := true
 var _herd_t := 0.0
 func _herds_near(delta: float) -> bool:
 	_herd_t -= delta
-	if _herd_t > 0.0 or main.rig == null or main.rig.target == null:
+	if _herd_t > 0.0 or AppBuild.on() and _herd_on or main.rig == null or main.rig.target == null:
 		return _herd_on
 	_herd_t = 0.5
 	var c := Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z)

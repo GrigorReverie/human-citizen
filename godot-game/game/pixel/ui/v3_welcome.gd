@@ -53,6 +53,7 @@ static var go_roam := false        # ... into free roam
 static var volume := 2             # 0 off, 1 low, 2 full
 static var tips := true
 static var cool := false
+static var fast := false            # the app only (01-01): up to 60 pictures a second instead of 30, as far as the phone keeps up
 static var _cap0 := -1.0
 static var _idle0 := -1.0
 
@@ -648,6 +649,7 @@ func _load_cfg() -> void:
 		volume = clampi(int(c.get_value("s", "volume", 2)), 0, 2)
 		tips = bool(c.get_value("s", "tips", true))
 		cool = bool(c.get_value("s", "cool", false))
+		fast = AppBuild.on() and bool(c.get_value("s", "fast", false)) and not cool
 
 
 func _save_cfg() -> void:
@@ -655,6 +657,7 @@ func _save_cfg() -> void:
 	c.set_value("s", "volume", volume)
 	c.set_value("s", "tips", tips)
 	c.set_value("s", "cool", cool)
+	c.set_value("s", "fast", fast)
 	c.save(CFG)
 	_apply_cfg()
 
@@ -665,7 +668,7 @@ func _apply_cfg() -> void:
 		_cap0 = FrameCap.cap_fps
 		_idle0 = FrameCap.idle_fps
 	if _cap0 > 0.0:
-		FrameCap.cap_fps = minf(COOL_FPS, _cap0) if cool else _cap0
+		FrameCap.cap_fps = minf(COOL_FPS, _cap0) if cool else maxf(60.0, _cap0) if fast else _cap0
 		FrameCap.idle_fps = 12.0 if cool else _idle0
 
 
@@ -682,7 +685,8 @@ func rows() -> Array:
 	if step != "done":
 		out.append(["every", "Show every button", ["No", "Yes"], int(BUTTONS.all(func(b): return have.has(b)))])
 	if _cap0 > 0.0:
-		out += [["Phone"], ["cool", "Cooler phone", ["Off", "On"], int(cool)]]
+		out += [["Phone"], ["pace", "Smoothness", ["Cooler", "30 a second", "Up to 60"], 0 if cool else 2 if fast else 1] if AppBuild.on() \
+			else ["cool", "Cooler phone", ["Off", "On"], int(cool)]]
 	return out
 
 
@@ -720,6 +724,10 @@ func _choose(id: String, i: int) -> void:
 		"every":
 			if i == 1:
 				_give_all()
+		"pace":
+			cool = i == 0
+			fast = i == 2
+			_save_cfg()
 		"cool":
 			cool = i == 1
 			_save_cfg()
