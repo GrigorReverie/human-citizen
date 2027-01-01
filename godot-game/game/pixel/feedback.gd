@@ -35,6 +35,12 @@ var _rec_stop := false
 func _ready() -> void:
 	if FileAccess.file_exists("res://pixel/build.txt"):
 		build = FileAccess.get_file_as_string("res://pixel/build.txt").strip_edges()
+	if AppBuild.on():
+		on = true                          # the app: no page, but every screenshot he sends carries the lines at the top
+		health = AppHealth.new()
+		health.setup(self)
+		add_child(health)
+		return
 	if not OS.has_feature("web"):
 		return
 	if not bool(JavaScriptBridge.eval("!!window.hcFb", true)):
@@ -69,7 +75,58 @@ func _place_note() -> void:
 
 ## the one line above the fps readout in test builds: build and place, so a plain screenshot says where it was taken
 func info_line() -> String:
-	return "%s · %s" % [build, place()]
+	var s := "%s · %s" % [build, place()]
+	if AppBuild.on():
+		s += "\n" + minute_line()
+	return s
+
+
+## The app's notes are iPhone screenshots sent from TestFlight (1-1, Grigor: "How am I going to be able to give you
+## feedback ... from within the app?"). Nothing but the picture and his words comes along, and he stands still while he
+## takes it, so the picture itself has to say how the last minute ran.
+var health: AppHealth              # the same by place, kept on the phone (pixel/play/app_health.gd)
+var _min_t := 0.0
+var _min_ms := 0.0
+var _min: Array = []               # [fewest pictures a second, slowest picture in ms] for each of the last 60 s
+var _peak_mb := 0
+var _told := false
+
+
+func _minute(delta: float) -> void:
+	var fc = main.get("frame_cap") if main else null
+	if fc == null:
+		return
+	if not FrameCap.idle:
+		_min_ms = maxf(_min_ms, fc.worst_ms())
+	_min_t += delta
+	if _min_t < 1.0:
+		return
+	_min_t = 0.0
+	_peak_mb = maxi(_peak_mb, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
+	var fps := INF if FrameCap.idle else FrameCap.picture_fps()
+	_min.append([fps, _min_ms])
+	var play = main.get("play")
+	var box = play.get("black_box") if play != null else null
+	if health != null and box != null:
+		var d: String = box.doing()
+		if not _told:
+			_told = true
+			if not box.prev.is_empty():
+				health.ended(str(box.verdict.get("title", "Ended")), str(box.prev.get("doing", "")), float(box.prev.get("up", 0)))
+		var how := "flying" if d.begins_with("flying") else "rover" if d.begins_with("driving") else "on foot"
+		health.second("%s, %s" % [place().get_slice(" (", 0), how], "%s, %s" % [place().get_slice("(", 1).trim_suffix(")"), d], fps, _min_ms, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
+	_min_ms = 0.0
+	if _min.size() > 60:
+		_min.pop_front()
+
+
+func minute_line() -> String:
+	var low := INF
+	var slow := 0.0
+	for e in _min:
+		low = minf(low, e[0])
+		slow = maxf(slow, e[1])
+	return "last minute: %s fps, slowest %d ms · top %d MB" % ["-" if low == INF else str(roundi(low)), roundi(slow), _peak_mb]
 
 
 func place() -> String:
@@ -158,6 +215,9 @@ func _on_stop(_args: Array) -> void:
 
 
 func _process(delta: float) -> void:
+	if AppBuild.on():
+		_minute(delta)
+		return
 	if on:
 		_place_note()
 	if _rec_t < 0.0:

@@ -4205,6 +4205,9 @@ func ui_device_press(id: String) -> void:
 		"t_photo":
 			hud.device.close()
 			hud.photo_on()
+		"t_health":
+			hud.device.close()
+			feedback.health.open()
 		"t_readout":
 			show_readout = not show_readout
 		"c_move":

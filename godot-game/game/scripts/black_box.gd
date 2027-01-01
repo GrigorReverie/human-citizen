@@ -134,6 +134,13 @@ static func judge(p: Dictionary) -> Dictionary:
 	var errs: Array = p.get("errs", [])
 	var vid := float(p.get("vid", 0.0))
 	var mem := "Memory at the last check: graphics %d MB (peak %d), engine %d MB." % [vid, float(p.get("peak_vid", vid)), float(p.get("stat", 0.0))]
+	if AppBuild.on():                      # the iPhone app: closing it from the background is how an app is closed
+		match st:
+			"hidden", "left":
+				return {"code": "clean", "unclean": false, "show": false, "title": "Closed normally", "why": ""}
+			"running":
+				return {"code": "killed", "unclean": true, "show": true, "title": "The app stopped without warning",
+					"why": "It was on the screen and ended with no goodbye: a crash, or the phone took its memory back. " + mem}
 	match st:
 		"running":
 			return {"code": "killed", "unclean": true, "show": true,
@@ -177,6 +184,13 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
+	# the app goes to the background: from here the phone may close it any time, and that is no crash
+	if AppBuild.on() and is_processing() and not frozen and not _rec.is_empty():
+		if what == NOTIFICATION_APPLICATION_PAUSED:
+			_rec["status"] = "hidden"
+			_write_file(_rec)
+		elif what == NOTIFICATION_APPLICATION_RESUMED:
+			_beat()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not web and not frozen:
 		_rec["status"] = "left"
 		_write_file(_rec)

@@ -1486,7 +1486,7 @@ func _draw_layers(c) -> void:
 			var half := int(ceil(bits.size() * 0.5))
 			lines = [" · ".join(bits.slice(0, half)), " · ".join(bits.slice(half))]
 		if readout2 != "":
-			lines.append(readout2)
+			lines.append_array(Array(readout2.split("\n")))
 		var ry := safe_top + V3Style.pt(12)
 		for ln in lines:
 			var w := V3Style.text_size(ln, 9.5).x

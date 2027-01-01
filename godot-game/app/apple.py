@@ -2,11 +2,12 @@
 """Talks to App Store Connect with the key from the locked storage (never printed; the build log is public).
   apple.py prepare   registers the app's ID if need be; writes team= and ready= (is there an app entry yet?) to $GITHUB_OUTPUT
   apple.py key FILE  the key itself, for Xcode
+  apple.py notes DIR  his TestFlight notes (words, pictures, crash logs) into DIR, newest first; nothing of them is printed
   apple.py testers   the group "Me" that gets every build by itself, with the account's holder in it"""
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 import jwt
 
-API = "https://api.appstoreconnect.apple.com/v1/"
+API = os.environ.get("APPLE_API", "https://api.appstoreconnect.apple.com/v1/")     # (another one: tests)
 BUNDLE = "com.haldenflats.game"
 GROUP = "Me"
 
@@ -79,9 +80,46 @@ def testers():
     print("Invited the account's holder")
 
 
+def notes():
+    a, out = app(), sys.argv[2]
+    os.makedirs(out, exist_ok=True)
+    if a is None:
+        print("No app entry yet")
+        return
+    keep = []
+    for kind in ("betaFeedbackScreenshotSubmissions", "betaFeedbackCrashSubmissions"):
+        got = call("GET", "apps/%s/%s?limit=40&sort=-createdDate&include=build" % (a, kind))
+        builds = {x["id"]: x["attributes"].get("version") for x in got.get("included", [])}
+        for n in got["data"]:
+            t = dict(n["attributes"])
+            t.pop("email", None)                    # (not needed, so it stays at Apple)
+            b = ((n.get("relationships") or {}).get("build") or {}).get("data")
+            e = {"id": n["id"], "kind": "crash" if "Crash" in kind else "note", "build": builds.get(b["id"]) if b else None, "pictures": [], **t}
+            for i, p in enumerate(t.pop("screenshots", None) or []):
+                f = "%s_%d.%s" % (n["id"], i, "png" if "png" in p["url"].split("?")[0].lower() else "jpg")
+                try:
+                    with urllib.request.urlopen(p["url"], timeout=60) as r, open(os.path.join(out, f), "wb") as w:
+                        w.write(r.read())
+                    e["pictures"].append(f)
+                except Exception as x:              # (the link lapses after a while)
+                    e["pictures"].append("could not be fetched: " + type(x).__name__)
+            e.pop("screenshots", None)
+            if e["kind"] == "crash":
+                try:
+                    log = call("GET", "%s/%s/crashLog" % (kind, n["id"]))["data"]["attributes"].get("logText") or ""
+                    with open(os.path.join(out, n["id"] + ".crash.txt"), "w") as w:
+                        w.write(log)
+                except (SystemExit, KeyError, TypeError):
+                    e["log"] = "not there"
+            keep.append(e)
+    with open(os.path.join(out, "notes.json"), "w") as w:
+        json.dump(keep, w, indent=1, ensure_ascii=False)
+    print("Notes fetched:", len(keep))
+
+
 def key_file():
     with open(os.open(sys.argv[2], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         f.write(key())
 
 
-{"prepare": prepare, "key": key_file, "testers": testers}[sys.argv[1]]()
+{"prepare": prepare, "key": key_file, "testers": testers, "notes": notes}[sys.argv[1]]()
