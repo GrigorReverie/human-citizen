@@ -114,6 +114,8 @@ func _first_picture() -> void:
 	AppStart.shown()
 	if AppStart.note != "":
 		BugReports.tell("start", AppStart.note)
+	if AppGraphics.note != "":
+		BugReports.tell("start", AppGraphics.note)
 
 
 func _start_health() -> void:
@@ -133,6 +135,7 @@ func report_facts() -> Dictionary:
 	d["minute"] = minute_line()
 	d["played_s"] = int(Time.get_ticks_msec() / 1000)
 	d["cap"] = FrameCap.cap_fps
+	d["graphics"] = AppGraphics.way()
 	d["code_ms"] = snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1)      # (the worst of the last second)
 	if main and main.get("_clock_b") != null:
 		d["script_ms"] = snappedf(float(main._clock_b.ms), 0.1)      # (usual, the last 30 frames)

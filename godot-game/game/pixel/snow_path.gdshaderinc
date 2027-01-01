@@ -26,7 +26,7 @@ float snow_cut(vec2 xz, float d, vec3 own) {
 	if (own.z > 0.0) {
 		sd = max(sd, vec2(own.z - distance(xz, own.xy)));
 	}
-	vec2 k = smoothstep(vec2(-0.03), vec2(0.09), sd);
-	return d * 0.92 * max(k.x, k.y * snow_plough(d));
+	vec2 kk = smoothstep(vec2(-0.03), vec2(0.09), sd);
+	return d * 0.92 * max(kk.x, kk.y * snow_plough(d));
 }
 #endif

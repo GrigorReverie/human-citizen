@@ -1,0 +1,42 @@
+# The app's copy of the game on a Mac with Apple's own graphics: every drawing program tried with Metal, and some places drawn
+# with OpenGL and with Metal, with the time each picture takes. Changing godot-game/app/metal/check.txt runs it. Pictures go to the release "metal-trial".
+name: Metal check
+on:
+  push:
+    branches: [claude/project-thread-ey649d]
+    paths: ['godot-game/app/metal/check.txt']
+concurrency:
+  group: metal-check
+permissions:
+  contents: write
+jobs:
+  check:
+    # any Arm Mac will do (Godot has no Metal on Intel ones); they are often all taken, so it asks for several kinds, and a
+    # kind that never comes is no failure
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15]
+    continue-on-error: true
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot and the app's copy of the game
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/g.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable/Godot_v4.7.1-stable_macos.universal.zip
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP"
+          python3 godot-game/app/metal/make.py godot-game/game
+          cd godot-game/game && "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" --headless --import > /dev/null 2>&1 || true
+      - name: Draw
+        working-directory: godot-game/game
+        run: bash ../app/metal/check.sh "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" "$RUNNER_TEMP/shots"
+      - name: Keep
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find "$RUNNER_TEMP/shots" -type f -empty -delete
+          for f in "$RUNNER_TEMP"/shots/*; do mv "$f" "$(dirname "$f")/${{ matrix.mac }}_$(basename "$f")"; done
+          gh release view metal-trial >/dev/null 2>&1 || gh release create metal-trial --prerelease --target "$GITHUB_SHA" --title "Metal checks" --notes "Places drawn with OpenGL and with Metal on a Mac."
+          for i in 1 2 3; do gh release upload metal-trial "$RUNNER_TEMP"/shots/* --clobber && break; [ $i = 3 ] && exit 1; sleep 15; done      # (GitHub answered one upload with an error 500)

@@ -145,7 +145,7 @@ func _notification(what: int) -> void:
 
 
 func text() -> String:
-	var l := ["HOW THE APP RUNS", String(book["build"]), "This time: %d min" % roundi(_up / 60.0), "", "SLOWEST PLACES (usual / lowest speed, slowest picture, memory)"]
+	var l := ["HOW THE APP RUNS", String(book["build"]), "This time: %d min, drawn with %s" % [roundi(_up / 60.0), "Metal" if MetalLook.on() else "the graphics before"], "", "SLOWEST PLACES (usual / lowest speed, slowest picture, memory)"]
 	var s: Dictionary = book["spots"]
 	var ks := s.keys().filter(func(k): return int(s[k]["n"]) >= 3)
 	ks.sort_custom(func(a, b): return float(s[a]["sum"]) / int(s[a]["n"]) < float(s[b]["sum"]) / int(s[b]["n"]))

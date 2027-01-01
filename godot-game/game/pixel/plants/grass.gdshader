@@ -7,7 +7,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_always;
 #include "res://pixel/land.gdshaderinc"
-#include "res://pixel/plants/plants.gdshaderinc"
 
 uniform sampler2D mask : filter_linear, repeat_disable;       // R thick and tall, G green (0 straw)
 uniform sampler2D col : filter_nearest, repeat_disable;       // the Blender meadow tufts (pixel/atlas/blender_col.png)
@@ -40,6 +39,8 @@ global uniform vec4 bounce_color;
 global uniform sampler2D hf_mask;
 global uniform vec4 hf_mask_on;
 global uniform vec4 hf_mask_rect;
+#include "res://shaders/tree_sway.gdshaderinc"
+#include "res://pixel/plants/plants.gdshaderinc"
 global uniform vec4 wi_t;
 global uniform vec4 lamp_on;
 global uniform vec4 lp0;
@@ -165,14 +166,14 @@ void vertex() {
 			vec3 base = vec3(xz.x, own.a > 0.0 ? pg.x : val_h(xz), xz.y);
 			// what moves it
 			vec3 push = plant_push(xz);
-			vec2 L = push.xy * 1.1 + plant_wind(xz, TIME, b, wind);
-			L += vec2(sin(TIME * 21.0 + a * 40.0), cos(TIME * 18.0 + b * 40.0)) * push.z * 0.10;
+			vec2 L = push.xy * 1.1 + plant_wind(xz, tree_wind.w, b, wind, min(calm * 1.8, 1.0));
+			L += vec2(sin(tree_wind.w * 21.0 + a * 40.0), cos(tree_wind.w * 18.0 + b * 40.0)) * push.z * 0.10;
 			for (int i = 0; i < 4; i++) {
 				vec2 d = xz - pushers[i].xy;
 				float l = length(d);
 				if (pushers[i].z > 0.0 && l < pushers[i].z) {
 					float s = (1.0 - l / pushers[i].z) * pushers[i].w;
-					L += d / max(l, 0.1) * s * (0.85 + 0.3 * sin(TIME * 17.0 + l * 1.7 + a * 6.0));
+					L += d / max(l, 0.1) * s * (0.85 + 0.3 * sin(tree_wind.w * 17.0 + l * 1.7 + a * 6.0));
 				}
 			}
 			float vy = VERTEX.y - tm.z;
@@ -190,17 +191,19 @@ void vertex() {
 			float lush = n21(mod(xz, 1024.0) / 7.0 + 11.0);
 			vec3 straw = mix(vec3(0.55, 0.43, 0.20), vec3(0.43, 0.37, 0.19), lush);
 			vec3 green = mix(vec3(0.33, 0.44, 0.13), vec3(0.20, 0.34, 0.10), lush);
-			tint = mix(straw, green, smoothstep(0.1, 0.8, m.g + (a - 0.5) * 0.22)) * (0.9 + 0.2 * b);
+			tint = mix(straw, green, smoothstep(0.1, 0.8, m.g + (a - 0.5) * 0.22)) * (0.9 + 0.2 * mix(b, 0.5, 0.7 * calm));
 			if (own.a > 0.0) {
 				float dry = smoothstep(0.50, 0.80, n21(mod(xz, 1024.0) / 12.0 + 41.0));
-				tint = own.rgb * mix(mix(vec3(0.76, 0.76, 0.60), vec3(0.55, 0.66, 0.46), lush), vec3(0.98, 0.84, 0.68), dry * 0.85) * (0.88 + 0.24 * b);
+				tint = own.rgb * mix(mix(vec3(0.76, 0.76, 0.60), vec3(0.55, 0.66, 0.46), lush), vec3(0.98, 0.84, 0.68), dry * 0.85) * (0.88 + 0.24 * mix(b, 0.5, 0.7 * calm));
 			}
 			// a lean shows: grass laid over by a gust or a boot turns its paler side up
-			tint *= 1.0 + 0.30 * min(length(L), 1.0) - 0.12 * down;
+			// (from afar that is what shows: broad pale bands rolling through the grass with the gusts)
+			tint *= 1.0 + 0.30 * min(length(L), 1.0) - 0.12 * down + calm * min(wind.z, 1.0) * 0.36 * (wind_gust(xz, tree_wind.w, wind.xy) - 0.35);
 			// light, once per tuft: the ground's still shade at its foot, clouds, sky
 			float vis = 1.0;
 			vec2 muv = (xz - hf_mask_rect.xy) / hf_mask_rect.z;
 			if (hf_mask_on.x > 0.5 && muv.x > 0.002 && muv.y > 0.002 && muv.x < 0.998 && muv.y < 0.998) {
+				muv = shade_at(muv);
 				vis = textureLod(hf_mask, hf_mask_on.w > 0.5 ? vec2(muv.x * 0.5, muv.y) : muv, 0.0).r;
 			}
 			if (cloud.z > 0.001) {
@@ -237,7 +240,7 @@ void fragment() {
 	// the tuft's own blades (light and dark from its picture), dark at the root where the blades stand close
 	float l = dot(c.rgb, vec3(0.35, 0.55, 0.10));
 	// (01-01, Grigor: "it flickers .. pixel by pixel": from afar single dark and light blades jumped from dot to dot)
-	vec3 al = tint * mix(clamp(0.42 + l * rect_l, 0.4, 1.25), 1.10, 0.65 * calm) * mix(mix(root, 0.80, 0.5 * calm), 1.15, smoothstep(0.0, 0.8, up));
+	vec3 al = tint * mix(clamp(0.42 + l * rect_l, 0.4, 1.25), 1.10, 0.74 * calm) * mix(mix(root, 0.92, 0.8 * calm), 1.15, smoothstep(0.0, 0.8, up));
 	vec3 o = al * light + al * lamps / (1.0 + 0.6 * max(max(lamps.r, lamps.g), lamps.b));
 	// the picture's last steps, as everything else (pixel_common px_grade: change both)
 	o *= grade.rgb;
