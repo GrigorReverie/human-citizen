@@ -277,7 +277,7 @@ func _process(_d):
 		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
-	var ids: Array = main.play.people.people.map(func(p): return p["id"]).filter(func(i): return i != "ruk") + ["kaia", "rook", "mira", "odile", "sefu", "kesh"]
+	var ids: Array = main.play.people.people.map(func(p): return p["id"]).filter(func(i): return i != "ruk") + ["kaia", "rook", "mira", "odile", "sefu", "ines", "tomas", "kesh"]
 	var bad := 0
 	var t0 := Time.get_ticks_msec()
 	var d0: int = main.play.day

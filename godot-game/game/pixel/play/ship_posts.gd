@@ -404,7 +404,7 @@ func step(n: String, c: Dictionary, delta: float) -> bool:
 		cs.drive(delta, 0.0, 0 if cs.draws("down") and crew.play.on("moves") else 1)
 		return true
 	var rl = crew.play.get("roles")
-	var rg: Variant = rl.goal(n) if rl != null and crew.play.on("roles") and _he_in() and not crew.flown.has(n) else null
+	var rg: Variant = rl.goal(n) if rl != null and crew.play.on("roles") and _he_in() and not crew.flown.has(n) and not crew.errand.has(n) else null
 	if rg != null:                                   # seeing to him, in here too
 		var done := _walk_to(n, c, _dk().level, _local(rg), JOG, delta, float(rl.task.get(n, {}).get("stop", 1.0)))
 		if done:

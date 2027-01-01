@@ -394,6 +394,100 @@ const TEXT := """
 ! set cap_home dunno; mem 14 You told him you don't know
 . I'll keep it warm.
 
+# ines
+> [!met] You came all the way up here to talk to the pilot? Sit. Not that one, that's the good seat. Fine, that one.
+> [storm] Hear that? That's the hull telling me where the wind is. She's a chatterbox in weather.
+~ I logged forty minutes of flying today and three hours of waiting to fly. That's a good day.
+~ The left pod hums a half note flat. Tomas says it's fine. I say it's a half note flat.
+~ Somebody put a mint in my cup holder. I know it was Odile. I'm keeping it for an emergency.
+^ Still here. Still sitting. Ask.
+* Why do you always land facing the wind? -> ines_wind
+< I set her down nose into the breeze. Every time. Don't let anyone tell you it doesn't matter.
+* Where did you learn to fly? -> ines_learn
+- How does she feel today? -> ines_feel
+. Keep her warm for me.
+
+# ines_wind
+> Because the day you don't is the day a gust gets under her tail and you meet the ground sideways. I've met it sideways once. It wasn't polite.
+? wits 3 | Sounds like superstition. | So it's about the gusts? | And it gives you a clean climb out the same way, if you have to leave fast. -> ines_super ines_gust ines_leave
+@ Understand how she lands
+. Nose into the wind. Noted.
+
+# ines_super
+> Call it what you like. I call it never being upside down.
+. Fair.
+
+# ines_gust
+> Mostly. And the dust goes behind us, not into the intakes. Tomas thanks me for that every week. Silently.
+! mem 4 You asked how she lands
+. I'll tell him to say it out loud.
+
+# ines_leave
+> ... Yes. That's the real reason. Nobody's ever said it back to me. If we ever have to run, she's already pointing the right way. You'd make a pilot, Captain. A slow one.
+! mem 12 You worked out why she lands into the wind
+. I'll take slow.
+
+# ines_learn
+> Cargo hops on a moon with no air. You learn to land without wind on a moon. Then you come somewhere with weather and learn it all again, with your stomach.
+- Do you miss it? -> ines_miss
+. Glad you stayed.
+
+# ines_miss
+> The quiet, a little. Not the company. Here somebody always asks if I've eaten. Up there the ship asked, and she was usually wrong.
+! mem 8 You asked where she learned
+. Have you eaten?
+
+# ines_feel
+> Heavy in the nose. We've too much in the forward locker again. Fly her yourself one day and you'll feel it in your wrists.
+. I'll check the locker.
+
+# tomas
+> [!met] Mind the cable. And the other cable. Actually just stand there. What do you need?
+> [storm] Grit in everything. I'll be cleaning filters till next week. I don't mind. Filters don't argue.
+~ I rewired the galley lamp. It's brighter now. Sefu says it makes him look tired. It does.
+~ Power's steady. Which means I've got time to worry about the thing that isn't broken yet.
+~ I've got a list of what's wearing out. It's a long list. It's a good list. Nothing on it is on fire.
+^ Go on. My hands are busy, my ears aren't.
+* What's the thing that isn't broken yet? -> tomas_next
+< There's always something that's going to break next. I like to meet it first.
+* Why engines? -> tomas_why
+- How is she holding up? -> tomas_ship
+. Don't let me keep you from the cable.
+
+# tomas_next
+> The coupling on the rear lift fan. It clicks on start-up. One click is fine. Two clicks is a conversation. Three is a long walk.
+? mech 3 | Then replace it. | How many clicks today? | Check the mount first. A loose mount makes a sound coupling click. -> tomas_replace tomas_clicks tomas_mount
+@ Help him find the click
+. Count the clicks for me.
+
+# tomas_replace
+> With what? Spares are a story we tell ourselves. Next town with a parts counter, I'll buy two.
+. Two, then.
+
+# tomas_clicks
+> One and a half. I'm calling it one. Ask me again after the next landing.
+! mem 4 You asked about the clicking fan
+. I'll ask.
+
+# tomas_mount
+> The mount. ... Hold this. Hold it still. ... Hah. Two bolts finger-loose. That's my click. You've saved me a week of crawling about in the fan housing.
+! mem 12 You found the click in the lift fan; item clamp 1
+. Buy me a coffee with it.
+
+# tomas_why
+> Because they tell you the truth. People say they're fine. An engine that's not fine tells you, loud, right away. I find that restful.
+- And the crew? -> tomas_crew
+. Very restful.
+
+# tomas_crew
+> The crew I check differently. I listen at dinner. Who's quiet, who's eating. Same as engines, really, just don't tell them.
+! mem 8 You asked why he does what he does
+. Your secret's safe.
+
+# tomas_ship
+> Hull's fair, power's good, the landing legs could use grease. If you want the long version I'll need a chair and an hour.
+. The short one will do.
+
 # kesh
 > [kst=lost & !t_kesh_leg] Captain, isn't it? I'd wave, but I'm holding on to the leg. It's Kesh. I expect somebody's cross.
 > [kst=lost] Still here. I've been getting on very well with this rock.

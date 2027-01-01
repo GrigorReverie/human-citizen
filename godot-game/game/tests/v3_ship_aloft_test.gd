@@ -210,6 +210,11 @@ func trip() -> void:
 			else:
 				stuck("the lift")
 		5:
+			if main.core != null and main.core.arrived and not main.has_meta("hover"):
+				main.set_meta("hover", true)
+				ok(absf(main.flight.alt - main.INES_HOVER) < 40.0 and not main._landing and main.aloft.on, "there she hovers and waits for his word (%.0f m)" % main.flight.alt)
+				ok(main.ui_actions().any(func(a): return a["id"] == "land" and not a["off"]), "on his feet: a button to have her land")
+				main.ui_press("land")
 			if main._landing and not main.has_meta("seen_landing"):
 				main.set_meta("seen_landing", true)
 				ok(Vector2(main.where().x, main.where().z).distance_to(Vector2(620, 140)) < 160.0, "she is over the marker (%.0f m off)" % Vector2(main.where().x, main.where().z).distance_to(Vector2(620, 140)))
