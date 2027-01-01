@@ -172,6 +172,7 @@ func _go_rows() -> Array:
 
 func _world_rows() -> Array:
 	var out := []
+	out.append({"k": "row", "id": "speed", "label": "Speed check", "sub": "Stand where it lags. The picture flickers for 15 s", "icon": "bolt"})
 	if main.storm != null:
 		out.append(_sec("Weather: " + main.storm.now_name()))
 		for w in WEATHER:
@@ -186,7 +187,6 @@ func _world_rows() -> Array:
 	out.append({"k": "row", "id": "reveal", "label": "Show the whole map", "icon": "map"})
 	out.append(_sec("Screen"))
 	out.append({"k": "flip", "id": "readout", "label": "Speed readout", "icon": "bolt", "on": main.show_readout})
-	out.append({"k": "row", "id": "speed", "label": "Speed check", "sub": "Stand where it lags. The picture flickers for 15 s", "icon": "sensor"})
 	out.append(_sec("This game"))
 	if play.save.on:
 		out.append({"k": "row", "id": "save", "label": "Save now", "icon": "cargo"})
