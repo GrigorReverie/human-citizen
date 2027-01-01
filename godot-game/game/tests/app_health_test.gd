@@ -45,6 +45,11 @@ func _process(_d: float) -> bool:
 		var g := AppHealth.new()
 		g.setup(fb)
 		ok(g.text().contains("the market") and g.text().contains("stopped without warning"), "read back after a restart")
+		BugReports.me.made = 0
+		g.second("the pad, on foot", "on foot", 30.0, 30.0, 200)
+		g.second("the pad, on foot", "on foot", 30.0, 30.0, 200)
+		var hw: Array = fb.reports.waiting.filter(func(x): return x["kind"] == "how it runs")
+		ok(hw.size() == 1 and hw[0]["text"].contains("the market, rover 22/22 90ms 300MB 30s"), "the earlier games' speed is told once at the next start")
 		g.free()
 		ok(BlackBox.judge({"status": "hidden"})["code"] == "clean" and BlackBox.judge({"status": "running"})["code"] == "killed", "closing it from the background is no crash")
 		h.open()
