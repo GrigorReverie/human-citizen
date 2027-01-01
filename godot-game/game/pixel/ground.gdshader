@@ -423,7 +423,7 @@ bool tuft_hides(vec2 xz, vec4 feel, vec2 gro, float over, vec2 wob, vec4 k) {
 	}
 	return lamp_on.x < 0.5 && trail_trample(xz) < 0.02;
 }
-vec3 tuft_foot(vec2 xz, vec2 wob, vec2 nz) {
+vec3 tuft_foot(vec2 xz, vec2 wob, vec2 nz, float pxm) {
 	float lush = px_noise(nz / 7.0 + 11.0);
 	float vis = 1.0;
 	vec2 muv = (xz - hf_mask_rect.xy) / hf_mask_rect.z;
@@ -432,7 +432,7 @@ vec3 tuft_foot(vec2 xz, vec2 wob, vec2 nz) {
 	}
 	vis *= cloud_shade(xz);
 	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, 0.92) * 0.54;
-	return land_paint_w(xz, wob).rgb * mix(vec3(0.76, 0.76, 0.60), vec3(0.55, 0.66, 0.46), lush) * 0.45
+	return land_paint_w(xz, wob).rgb * mix(vec3(0.76, 0.76, 0.60), vec3(0.55, 0.66, 0.46), lush) * mix(0.45, 0.72, smoothstep(0.03, 0.09, pxm))      // (from afar no black dots between the tufts)
 			* (sun_color.rgb + amb) * mix(vec3(0.40, 0.44, 0.66), vec3(1.0), vis);
 }
 
@@ -495,7 +495,7 @@ void fragment() {
 	vec3 o;
 	if (tuft_on > 0.5 && plw > 0.99 && ink.w < 0.01 && length(shp.xy) < 0.35 && tuft_hides(xz, feel, gro, over, wob, k)) {
 		// under the tall grass only slivers of the ground show between the roots: the dark foot of the tufts, in their light
-		o = tuft_foot(xz, wob, nz);
+		o = tuft_foot(xz, wob, nz, px_m);
 	} else {
 	// world-pinned stipple at 0.25 m and 1 m (pixel art speckle), soft blotches at 9 m and 40 m
 	vec2 q = floor(nz * 4.0);
