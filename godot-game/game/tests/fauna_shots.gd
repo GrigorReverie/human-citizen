@@ -45,7 +45,7 @@ func _process(_d) -> bool:
 						first = s
 					if s != Vector2.INF:
 						p = s
-					if s != Vector2.INF and s == first:
+					if s != Vector2.INF and s == first and not o.has("stay"):   # (stay=1: he stays by the ship)
 						main.captain.global_position = Vector3(s.x - 7, 0, s.y + 2)
 						main.captain.global_position.y = main.ground.height_at(s.x - 7, s.y + 2)
 				var g: Dictionary = main.fauna.add(k, p, int(o.get("n", "0")))
