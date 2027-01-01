@@ -53,13 +53,8 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	_atlas()
 	_himg = null                       # (its bytes are in _hb)
 	mat = ShaderMaterial.new()
-	mat.shader = SHADER
 	AppStart.begin()
-	if AppStart.flat:
-		var sh := Shader.new()
-		var c := SHADER.code
-		sh.code = c.left(c.rfind("void fragment()")) + "void fragment() {\n\tALBEDO = vec3(0.32, 0.22, 0.15);\n}\n"
-		mat.shader = sh
+	mat.shader = SHADER
 	mat.set_shader_parameter("hmap", tex_h)
 	mat.set_shader_parameter("kmap", tex_k)
 	mat.set_shader_parameter("wide_on", 1.0 if wide_on else 0.0)

@@ -1,6 +1,7 @@
 # Version 3 as an iPhone app. A push that changes godot-game/app/release.txt builds it, starts it on a simulated iPhone and,
 # once the three APPLE_ secrets and the app's entry exist, sends it to TestFlight (internal testing only).
 # This repository is public: nothing private may reach the log or the release.
+# (a change to this file starts it too: checks without touching the release line)
 name: iPhone app
 
 on:
