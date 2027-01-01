@@ -35,10 +35,10 @@ func _process(_d) -> bool:
 				var p := c + Vector2(float(o["at"].get_slice(",", 0)), float(o["at"].get_slice(",", 1))) + Vector2(randf_range(-4, 4), randf_range(-4, 4))
 				var where: String = FaunaKits.KINDS[k]["where"]
 				if where in ["wet", "bank", "shore", "deep", "steep"]:
-					var s: Vector2 = main.fauna._spot(where, c, 0.0, 400.0, 600) if first == Vector2.INF else main.fauna._spot(where, first, 3.0, 14.0, 200)
+					var s: Vector2 = main.fauna._spot(where, c, 0.0, float(o.get("reach", "400")), 3000) if first == Vector2.INF else main.fauna._spot(where, first, 3.0, 14.0, 200)
 					if first == Vector2.INF:
 						for t in 60:             # (an open spot, no crowns over it)
-							var s2: Vector2 = main.fauna._spot(where, c, 0.0, 400.0, 100)
+							var s2: Vector2 = main.fauna._spot(where, c, 0.0, float(o.get("reach", "400")), 100)
 							if s2 != Vector2.INF and main.land._clear(s2.x, s2.y, 14.0) and main.land._clear(s2.x - 14.0, s2.y, 10.0):
 								s = s2
 								break
@@ -56,11 +56,39 @@ func _process(_d) -> bool:
 		elif o.has("find"):
 			for i in 40:
 				main.fauna._crowd()
+	if f == go + 1 and o.has("climb"):
+		for g in main.fauna.groups:            # (put them at the foot of the nearest trunk)
+			for e in main.play.props.near(main.fauna.him["p"], 60.0):
+				if String(e.get("id", "")) in Fauna.CLIMBED:
+					g["at"] = e["pos"]
+					main.captain.global_position = Vector3(e["pos"].x - 5.0, 0.0, e["pos"].y + 3.0)
+					main.captain.global_position.y = main.ground.height_at(e["pos"].x - 5.0, e["pos"].y + 3.0)
+					for a in g["who"]:
+						a["p"] = e["pos"] + Vector2.RIGHT.rotated(a["k0"] * TAU) * (3.0 + 3.0 * a["k0"])
+						a["off"] = a["p"] - g["at"]
+						if a["k0"] < 0.7:
+							a["st"] = "tree"
+							a["t"] = 12.0
+					print("TRUNK ", e["id"], " ", e["pos"], " r ", e["r"])
+					break
+	if o.has("flush") and f == n - int(o["flush"]):
+		main.fauna.scare(main.fauna.him["p"], 200.0)
 	if f == n - 12 and o.get("hud", "0") == "0":
 		for l in root.find_children("*", "CanvasLayer", true, false):
 			if l.find_children("*", "Button", true, false).size() > 0 or l == main.hud:
 				l.visible = false
+	if f == n - 40 and o.has("up"):           # (a whale that comes up for air)
+		for g in main.fauna.groups:
+			for a in g["who"]:
+				if a["mv"] == "swim":
+					a["st"] = "swim"
+					a["f"] = 2.0
 	if f == n:
+		if o.has("climb"):
+			for g in main.fauna.groups:
+				for a in g["who"]:
+					if g["kind"] == "leaper":
+						print("LEAPER ", a["p"], " h ", a["h"], " ", a["st"], " ", a.get("tree"), " in ", a["in"])
 		root.get_texture().get_image().save_png(o.get("out", "/tmp/s.png"))
 		var w := {}
 		for g in main.fauna.groups:

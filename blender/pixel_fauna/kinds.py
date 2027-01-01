@@ -640,7 +640,7 @@ KINDS = {
         paint=coat("dca96c", belly="f8ecd6", back="c08a50", feet="7a5738", tip="4a3327", ears="f3d9b4", H=0.38, grain=0.10, extra=_fox))),
     "dunewalker": dict(make=Q(H=1.95, hip=0.97, L=0.64, w=0.105, chest=(0.21, 0.135, 0.21), rump=(0.18, 0.125, 0.18), belly=(0.27, 0.145, 0.185), tuck=0.03, hump=(-0.05, 0.99, 0.20, 0.095, 0.145), neck=0.62, neck_up=40, neck_r=(0.095, 0.055), head=(0.095, 0.052, 0.058),
         muzzle=(0.11, 0.040, 0.034), nose_down=8, ear=(0.06, 0.018, 70, 0.4), leg_r=(0.070, 0.036, 0.024), paw=(0.046, 0.042, 0.024), tail=(0.26, 0.014, 0.020, -72), eye=0.010, stride=(0.21, 0.30), run="trot", res=150, sleepy=0.85, more=walker_more, k=0.04,
-        paint=coat("cf9f67", belly="e6c596", back="b98451", feet="8a6a4a", H=1.95, grain=0.09, extra=_walker))),
+        paint=coat("9d6438", belly="c99d6b", back="7d4b2b", feet="5c4230", H=1.95, grain=0.09, extra=_walker))),
     "sidewinder": dict(make=lambda: Snake(1.15, 0.028, scales("d9a566", "f0d9ae", "c98f50", bands="7d4a2a", band_n=11, S=1.15))),
     "sandmonitor": dict(make=lambda: Crawler(len=1.45, paint=scales("c69c62", "efdcb4", "a97b45", bands="6a4a2e", band_n=12, spots="ecd29a", S=1.45))),
     # canyon and highlands
@@ -673,8 +673,8 @@ KINDS = {
         paint=plume("8b97a8", breast="e4e8ec", wing="74839a", wtip="2b3240", head="eef0f2", neck="dfe3e8", beak="d9a13e", leg="6b6a3f", span=1.75, extra=_heron))),
     "reedfrog": dict(make=lambda: Frog(coat("5f9a3c", belly="e8e6b0", back="3f7a2c", H=0.13, feet="6fa84a", nose="3f7a2c", grain=0.1, extra=lambda c, p, n, m: mix(mix(c, hexc("24401c"), step(0.60, 0.66, noise(p, 60, 151)) * step(0, 0.5, n[:, 2])), hexc("e2b23a"), m("eye2") * step(0.5, 0.0, n[:, 2]))))),
     # salt, coast, sea
-    "rosewader": dict(make=lambda: Bird(S=1.0, body=(0.185, 0.085, 0.10), lean=10, leg=0.66, leg_r=(0.040, 0.013, 0.010), neck=[(0.18, 0.13), (0.10, 0.27), (0.12, 0.45), (0.21, 0.53), (0.27, 0.50)], neck_r=(0.038, 0.020), head=(0.045, 0.027, 0.032), beak=(0.095, 0.019, 0.006), beak_down=48, span=1.5, chord=0.26, neck_fly=[(0.26, 0.05), (0.40, 0.05), (0.54, 0.03)], tail=(0.10, 0.07), fps=8,
-        paint=plume("f0a7a2", breast="f8cfc6", wing="e57f80", wtip="2a2022", head="f3b3ac", neck="f2aca6", beak="f1d9c8", leg="d9717a", span=1.5, extra=_rose))),
+    "rosewader": dict(make=lambda: Bird(S=1.08, body=(0.205, 0.105, 0.125), lean=10, leg=0.64, leg_r=(0.046, 0.019, 0.016), neck=[(0.18, 0.13), (0.10, 0.27), (0.12, 0.45), (0.21, 0.53), (0.27, 0.50)], neck_r=(0.048, 0.030), head=(0.052, 0.034, 0.038), beak=(0.095, 0.019, 0.006), beak_down=48, span=1.5, chord=0.26, neck_fly=[(0.26, 0.05), (0.40, 0.05), (0.54, 0.03)], tail=(0.10, 0.07), fps=8,
+        paint=plume("f58a92", breast="ffb9b4", wing="ea5568", wtip="2a2022", head="ffa3a4", neck="ff9a9e", beak="f6dccb", leg="ef5f78", span=1.5, extra=_rose))),
     "saddleturtle": dict(make=lambda: Crawler(len=1.15, body=(0.26, 0.20, 0.07), neck=0.05, head=(0.085, 0.055, 0.050), jaw=(0.02, 0.035, 0.022), tail=(0.06, 0.03, 0.008), z=0.09, leg=(0.22, 0.040, 0.016), stride=0.07, wave=0.06, more=turtle_more, head_up=0.35, res=120,
         paint=scales("7f8a52", "d9cf9a", "5e6a3c", spots="c9c07e", S=1.15, extra=_turtle))),
     "shoreseal": dict(make=lambda: Seal(1.95, coat("8c8680", belly="c9c1b4", back="625d5b", H=1.0, feet="4a4644", nose="1c191a", grain=0.06, extra=lambda c, p, n, m: mix(c, hexc("4b4645"), step(0.60, 0.68, noise(p, 9, 161)) * 0.7)))),
@@ -693,10 +693,10 @@ KINDS = {
     "crestback": dict(make=lambda: Crawler(len=1.35, body=(0.19, 0.055, 0.052), head=(0.062, 0.034, 0.034), jaw=(0.030, 0.024, 0.018), tail=(0.56, 0.036, 0.004), more=crest(0.045), head_up=0.45, res=190,
         paint=scales("6fa23e", "cfd88a", "4f8434", bands="2f5a34", band_n=9, S=1.35, extra=lambda c, p, n, m: mix(mix(c, hexc("e0a24a"), m("crest") * 1.0), hexc("d9683c"), m("flap") * 1.0)))),
     # lava
-    "ashlizard": dict(make=lambda: Crawler(len=0.85, body=(0.20, 0.070, 0.048), head=(0.070, 0.042, 0.032), jaw=(0.035, 0.028, 0.018), tail=(0.44, 0.042, 0.006), more=plates(5, 0.015, tail=False), res=150,
-        paint=scales("2c2729", "6a4a40", "1e1b1e", S=0.85, extra=lambda c, p, n, m: _ember(mix(c, hexc("3c3538"), m("plate") * 1.0), p, n, m))), glow="ff7a2a"),
+    "ashlizard": dict(make=lambda: Crawler(len=1.25, body=(0.20, 0.070, 0.048), head=(0.070, 0.042, 0.032), jaw=(0.035, 0.028, 0.018), tail=(0.44, 0.042, 0.006), more=plates(5, 0.015, tail=False), res=150,
+        paint=scales("1c191c", "4a3a38", "121013", S=1.25, extra=lambda c, p, n, m: _ember(mix(c, hexc("2b272b"), m("plate") * 1.0), p, n, m))), glow="ff7a2a"),
     # the sky
-    "skyhook": dict(make=lambda: Bird(S=1.0, walk=False, legs_back=False, body=(0.25, 0.11, 0.11), neck=[(0.24, 0.02)], neck_r=(0.075, 0.055), head=(0.058, 0.042, 0.042), beak=(0.07, 0.020, 0.006), beak_down=40, span=2.9, chord=0.50, fingers=6, tail=(0.24, 0.16), fan=1.3, fps=3.5, flap=0.45,
+    "skyhook": dict(make=lambda: Bird(S=1.0, walk=False, legs_back=False, body=(0.33, 0.14, 0.13), neck=[(0.34, 0.03), (0.50, 0.03)], neck_r=(0.10, 0.075), head=(0.085, 0.058, 0.058), beak=(0.09, 0.028, 0.008), beak_down=40, span=3.1, chord=0.46, sweep=0.16, fingers=6, tail=(0.46, 0.20), fan=1.5, fps=3.5, flap=0.45,
         paint=plume("3a2c27", breast="5a4238", wing="4a372f", wtip="221a18", head="c9694a", neck="efe6da", beak="d9c9a8", tail="2e2421", span=2.9))),
     "moorhawk": dict(make=lambda: Bird(S=0.62, walk=False, legs_back=False, body=(0.28, 0.11, 0.115), neck=[(0.26, 0.03)], neck_r=(0.095, 0.072), head=(0.080, 0.060, 0.060), beak=(0.055, 0.024, 0.006), beak_down=45, span=2.0, chord=0.40, fingers=5, tail=(0.34, 0.16), fan=1.2, fps=5, flap=0.55,
         paint=plume("8a5f3e", breast="e6d2b0", wing="7a5236", wtip="33251e", tail="b06a3c", beak="2c2723", bars="5a3d2b", span=1.24))),

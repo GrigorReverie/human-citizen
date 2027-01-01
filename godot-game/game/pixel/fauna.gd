@@ -265,7 +265,7 @@ func _spread(kind: String) -> float:
 func _one(g: Dictionary, kind: String, p: Vector2, q: RandomNumberGenerator, i: int) -> void:
 	var body: String = FaunaKits.KINDS[kind]["body"]
 	var young: bool = body == "walk" and i > 1 and q.randf() < 0.22 and kind != "crowndeer"
-	var a := {"k": kind, "p": p, "off": p - g["at"], "face": Vector2.RIGHT.rotated(q.randf() * TAU), "mv": "idle", "f": q.randf() * 8.0, "st": "stand", "t": q.randf_range(0.5, 6.0), "goal": p, "v": 0.0, "h": 0.0,
+	var a := {"k": kind, "p": p, "off": p - g["at"], "face": Vector2.RIGHT.rotated(q.randf() * TAU), "mv": {"sky": "glide", "flock": "fly", "sea": "swim"}.get(body, "idle"), "f": q.randf() * 8.0, "st": "stand", "t": q.randf_range(0.5, 6.0), "goal": p, "v": 0.0, "h": 0.0,
 		"size": q.randf_range(0.93, 1.07) * (q.randf_range(0.55, 0.72) if young else 1.0), "tint": q.randf_range(0.80, 1.12), "young": young, "y": NAN, "sink": 0.0, "k0": q.randf(), "in": 0.0, "key": "fa_%d_%d" % [g["id"], i], "down": false}
 	if body == "sea":
 		a["t"] = q.randf_range(1.0, 25.0)
@@ -650,6 +650,9 @@ func _do(g: Dictionary, kd: Dictionary, a: Dictionary, dt: float, lead: Vector2)
 	var pace: Array = kd["pace"]
 	var st: String = a["st"]
 	var gs: String = g["state"]
+	if a.has("tree"):
+		_climb(a, dt)
+		return
 	if a["h"] > 0.0 or st == "fly":
 		_fly(g, kd, a, dt)
 		return
@@ -668,6 +671,8 @@ func _do(g: Dictionary, kd: Dictionary, a: Dictionary, dt: float, lead: Vector2)
 				a["st"] = "flee"
 			elif st != "flee":
 				a["st"] = "flee"
+			if kd.has("climbs") and _to_tree(a, 16.0, pace[1] * 0.9, dt):
+				return
 			var away: Vector2 = g["way"]
 			# together, but not in one clump: each keeps its own side of the herd
 			var to: Vector2 = lead + away * 16.0 + a["off"].limit_length(16.0) * 1.1
@@ -749,8 +754,18 @@ func _do(g: Dictionary, kd: Dictionary, a: Dictionary, dt: float, lead: Vector2)
 				a["face"] = _turn(a["face"], _to_water(a["p"], a["face"]), 2.0 * dt)
 				_play(a, "eat", dt)
 				return
+	if a["st"] == "tree":
+		if a["t"] > 0.0 and _to_tree(a, 14.0, pace[0] * 1.6, dt):
+			return
+		a["st"] = "stand"
+		a["t"] = _rng.randf_range(1.0, 4.0)
 	if a["t"] <= 0.0:
 		var r := _rng.randf()
+		if kd.has("climbs") and r < 0.30:
+			a["st"] = "tree"
+			a["t"] = 12.0
+			a.erase("trunk")
+			return
 		if kd.has("lazy"):
 			a["st"] = "lie" if r < 0.7 else "stand"
 			a["t"] = _rng.randf_range(12.0, 40.0)
@@ -782,6 +797,69 @@ func _do(g: Dictionary, kd: Dictionary, a: Dictionary, dt: float, lead: Vector2)
 			_play(a, a["st"] if art_has(a["k"], a["st"]) else "idle", dt)
 		_:
 			_play(a, "idle", dt)
+
+
+## what climbs runs to the nearest trunk and goes up it; false when there is none
+func _to_tree(a: Dictionary, reach: float, v: float, dt: float) -> bool:
+	if not a.has("trunk") or a["trunk"] is bool and float(a.get("seek", 0.0)) < _t:
+		a["seek"] = _t + 2.0
+		a["trunk"] = false
+		var best := reach
+		if main.play != null and main.play.props != null:
+			for e in main.play.props.near(a["p"], reach):
+				if e.get("cls", "") != "trunk" or not String(e.get("id", "")) in CLIMBED:
+					continue
+				var d: float = a["p"].distance_to(e["pos"])
+				if d < best:
+					best = d
+					a["trunk"] = e["pos"]
+					a["girth"] = float(e["r"])
+	if a["trunk"] is bool:
+		return false
+	var to: Vector2 = a["trunk"]
+	if a["p"].distance_to(to) < float(a["girth"]) + 1.0:
+		a["tree"] = a["trunk"]
+		a["top"] = _rng.randf_range(3.6, 5.2)
+		a["up"] = 1.0
+		a["quick"] = 3.0 if a["st"] == "flee" else 1.5
+		a["stay"] = _rng.randf_range(12.0, 40.0)
+		a["st"] = "climb"
+		return true
+	return _run(a, to, v, dt, 6.0)
+
+
+const CLIMBED := ["ju_broad", "ju_kapok", "we_cypress", "gr_acacia", "acacia"]
+
+
+## up the side of the trunk that faces the camera, into the leaves, a while up there, and down again head first
+func _climb(a: Dictionary, dt: float) -> void:
+	var b: Vector3 = main.rig.camera.global_basis.z
+	var side: Vector2 = a["tree"] + Vector2(b.x, b.z).normalized() * (float(a["girth"]) * 0.7 + 0.25)
+	a["p"] = a["p"].move_toward(side, 3.0 * dt)
+	a["y"] = NAN
+	a["mv"] = "walk"
+	if float(a["up"]) > 0.0:
+		a["pin"] = 4
+		a["h"] = minf(a["h"] + float(a["quick"]) * dt, a["top"])
+		if a["h"] >= float(a["top"]):
+			a["out"] = false
+			a["in"] = maxf(0.0, a["in"] - 2.5 * dt)
+			a["stay"] = float(a["stay"]) - dt
+			if a["stay"] <= 0.0 and a["p"].distance_to(him["p"]) > 7.0:
+				a["up"] = -1.0
+				a["f"] = 0.0
+			return
+	else:
+		a["pin"] = 0
+		a["in"] = minf(1.0, a["in"] + 2.5 * dt)
+		a["h"] = maxf(0.0, a["h"] - 1.3 * dt)
+		if a["h"] <= 0.0:
+			for k in ["tree", "trunk", "pin", "out"]:
+				a.erase(k)
+			a["st"] = "stand"
+			a["t"] = 1.0
+			return
+	a["f"] += dt * 9.0
 
 
 func _to_water(p: Vector2, old: Vector2) -> Vector2:
@@ -899,7 +977,7 @@ func _back_off(g: Dictionary, a: Dictionary) -> void:
 ## a wader on the wing: up and away with the others, round, and down where the water is right
 func _fly(g: Dictionary, kd: Dictionary, a: Dictionary, dt: float) -> void:
 	var v: float = kd["pace"][1]
-	if g.get("land_t", -1.0) < _t - 60.0:
+	if not g.has("down_at") or float(g.get("land_t", -100.0)) < _t - 60.0:
 		g["land_t"] = _t
 		g["down_at"] = Vector2.INF
 	if g["down_at"] == Vector2.INF:
@@ -1117,17 +1195,20 @@ func _show(a: Dictionary, which: int) -> void:
 ## which of the eight pictures: seen dead straight on a long animal reads as a post, so those two are kept for when it
 ## really walks at him or from him; and it holds a picture a little past its edge, so none flickers
 func _row(a: Dictionary, right: Vector3, fwd: Vector3) -> int:
+	if a.has("pin"):
+		return a["pin"]
 	var face: Vector2 = a["face"]
 	var t := fposmod(atan2(-(face.x * right.x + face.y * right.z), -(face.x * fwd.x + face.y * fwd.z)) / (PI / 4.0), 8.0)
 	var old: int = a.get("row", -1)
 	var post := 0.55 if a["mv"] in ["walk", "run"] else 1.1
 	if not FaunaKits.KINDS[a["k"]]["body"] in ["walk", "hop"]:
 		post = 0.0
+	var wing := 0.6 if a["mv"] in ["fly", "glide"] else 0.0      # (and on the wing side on is the poor one: two wing tips over each other)
 	var best := 0
 	var least := INF
 	for r in 8:
 		var d := absf(fposmod(t - r + 4.0, 8.0) - 4.0)
-		d += post if r % 4 == 0 else 0.0
+		d += post if r % 4 == 0 else (wing if r % 4 == 2 else 0.0)
 		d -= 0.12 if r == old else 0.0
 		if d < least:
 			least = d
@@ -1193,19 +1274,19 @@ func _draw(dt: float) -> void:
 			var e := at - cam.global_position
 			var sx := e.dot(cb.x)
 			var sy := e.dot(cb.y)
-			var room: float = float(A["json"]["len"]) + 3.0 + a["h"]
+			var room: float = maxf(float(A["json"]["len"]), float(A["json"]["wide"])) + 3.0 + a["h"]
 			if absf(sx) > half_w + room or absf(sy) > half_h + room:
 				continue
 			near[k] = true
 			var of: Dictionary = A["of"]
 			var mpp: float = float(of["mpp"]) * a["size"]
-			if float(A["json"]["len"]) * a["size"] < art_m * 3.0:
+			if maxf(float(A["json"]["len"]), float(A["json"]["wide"])) * a["size"] < art_m * 3.0:
 				continue                                   # (three art pixels or less: it would only blink)
 			var row := _row(a, right, fwd)
 			var flip := row > 4
 			if flip:
 				row = 8 - row
-			var mv: Dictionary = A["json"]["moves"][a["mv"]] if A["json"]["moves"].has(a["mv"]) else A["json"]["moves"]["idle"]
+			var mv: Dictionary = A["json"]["moves"][a["mv"]] if A["json"]["moves"].has(a["mv"]) else A["json"]["moves"].values()[0]
 			var fn := int(mv["n"])
 			var fi := int(a["f"])
 			if mv["how"] == "pingpong" and fn > 1:
@@ -1279,7 +1360,7 @@ func near(at: Vector2, reach: float) -> Array:
 	for g in groups:
 		var n := 0
 		for a in g["who"]:
-			if a["p"].distance_to(at) < reach and not a["down"] and float(a["in"]) > 0.0:
+			if a["p"].distance_to(at) < reach and not a["down"] and a.get("out", true) != false:
 				n += 1
 		if n > 0:
 			out.append([_mean(g), g["kind"], n, doing(g), g["id"]])

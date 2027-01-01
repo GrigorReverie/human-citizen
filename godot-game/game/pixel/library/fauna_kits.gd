@@ -27,7 +27,7 @@ const KINDS := {
 	"snowhare": {"one": "Snow hare", "many": "Snow hares", "does": "sitting tight", "note": "Only the ear tips give them away.", "pack": "snow", "herd": [1, 4], "body": "walk", "mood": "shy", "pace": [0.8, 9.5], "near": 8.0, "where": "land"},
 	"greywader": {"one": "Grey wader", "many": "Grey waders", "does": "fishing", "note": "Stands still for an hour, strikes once.", "pack": "wetland", "herd": [1, 4], "body": "wade", "mood": "shy", "pace": [0.5, 9.0], "near": 15.0, "where": "wet"},
 	"mudback": {"one": "Mudback", "many": "Mudback pod", "does": "soaking", "note": "Looks slow. Isn't. Keep well back.", "pack": "wetland", "herd": [3, 7], "body": "walk", "mood": "bold", "pace": [0.8, 7.5], "near": 12.0, "where": "bank", "hurt": 0.26},
-	"logjaw": {"one": "Logjaw", "many": "Logjaws", "does": "lying very still", "note": "If a log has eyes, walk round it.", "pack": "wetland", "herd": [1, 2], "body": "crawl", "mood": "bold", "pace": [0.5, 7.0], "near": 5.5, "where": "bank", "hide": 0.16, "hurt": 0.30},
+	"logjaw": {"one": "Logjaw", "many": "Logjaws", "does": "lying very still", "note": "If a log has eyes, walk round it.", "pack": "wetland", "herd": [1, 2], "body": "crawl", "mood": "bold", "pace": [0.5, 7.0], "near": 5.5, "where": "bank", "hide": 0.20, "hurt": 0.30},
 	"reedfrog": {"one": "Reed frog", "many": "Reed frogs", "does": "in the reeds", "note": "One jump and it is gone.", "pack": "wetland", "herd": [2, 5], "body": "hop", "mood": "shy", "pace": [0.6, 2.4], "near": 3.0, "where": "bank"},
 	"shalebuck": {"one": "Shalebuck", "many": "Shalebuck herd", "does": "grazing", "note": "They bolt at about fifteen paces.", "pack": "desert", "herd": [4, 9], "body": "walk", "mood": "shy", "pace": [1.1, 9.5], "near": 15.0, "where": "land"},
 	"sandmonitor": {"one": "Sand monitor", "many": "Sand monitors", "does": "warming up on the stones", "note": "All tongue and tail. Harmless, unless you're an egg.", "pack": "desert", "herd": [1, 2], "body": "crawl", "mood": "shy", "pace": [0.6, 5.0], "near": 6.0, "where": "land", "when": "day"},
@@ -37,10 +37,10 @@ const KINDS := {
 	"rosewader": {"one": "Rose wader", "many": "Rose wader flock", "does": "sifting the brine", "note": "Walk up slowly and you'll see them all go at once.", "pack": "salt", "herd": [18, 40], "body": "wade", "mood": "shy", "pace": [0.5, 11.0], "near": 18.0, "where": "flat"},
 	"cliffgoat": {"one": "Cliff goat", "many": "Cliff goats", "does": "up where nothing else stands", "note": "Where a goat stands, a boot can too. Mostly.", "pack": "canyon", "herd": [3, 8], "body": "walk", "mood": "calm", "pace": [1.0, 7.5], "near": 11.0, "where": "steep"},
 	"plateback": {"one": "Plateback", "many": "Platebacks", "does": "sunning itself", "note": "Curls up if you catch it. You won't.", "pack": "canyon", "herd": [1, 3], "body": "crawl", "mood": "shy", "pace": [0.5, 3.6], "near": 4.5, "where": "land", "when": "day"},
-	"skyhook": {"one": "Red condor", "many": "Red condors", "does": "turning on the warm air", "note": "If they circle low, something down there is finished.", "pack": "canyon", "herd": [2, 4], "body": "sky", "mood": "calm", "pace": [9.0, 9.0], "near": 0.0, "where": "any", "high": [26, 48], "ring": [22, 46], "when": "day"},
+	"skyhook": {"one": "Red condor", "many": "Red condors", "does": "turning on the warm air", "note": "If they circle low, something down there is finished.", "pack": "canyon", "herd": [2, 4], "body": "sky", "mood": "calm", "pace": [9.0, 9.0], "near": 0.0, "where": "any", "high": [12, 20], "ring": [13, 26], "when": "day"},
 	"shagox": {"one": "Shag ox", "many": "Shag ox herd", "does": "chewing into the wind", "note": "The hair keeps the rain out. The horns keep you out.", "pack": "high", "herd": [4, 10], "body": "walk", "mood": "bold", "pace": [0.8, 7.0], "near": 8.5, "where": "land", "hurt": 0.2},
 	"moorhare": {"one": "Moor hare", "many": "Moor hares", "does": "sitting tight", "note": "It lets you nearly step on it, then it's away.", "pack": "high", "herd": [1, 4], "body": "walk", "mood": "shy", "pace": [0.8, 9.5], "near": 7.0, "where": "land"},
-	"moorhawk": {"one": "Moor hawk", "many": "Moor hawks", "does": "hanging on the wind", "note": "Watch it drop.", "pack": "high", "herd": [1, 2], "body": "sky", "mood": "calm", "pace": [6.0, 6.0], "near": 0.0, "where": "any", "high": [14, 26], "ring": [12, 26], "when": "day"},
+	"moorhawk": {"one": "Moor hawk", "many": "Moor hawks", "does": "hanging on the wind", "note": "Watch it drop.", "pack": "high", "herd": [1, 2], "body": "sky", "mood": "calm", "pace": [6.0, 6.0], "near": 0.0, "where": "any", "high": [7, 13], "ring": [9, 18], "when": "day"},
 	"crowndeer": {"one": "Crown deer", "many": "Crown deer", "does": "listening", "note": "The stag stands nearest you. That's on purpose.", "pack": "forest", "herd": [1, 1], "body": "walk", "mood": "shy", "pace": [1.1, 10.0], "near": 16.0, "where": "land", "with": ["crownhind", 2, 5]},
 	"crownhind": {"one": "Crown hind", "many": "Crown deer", "does": "listening", "note": "No antlers, better ears.", "pack": "forest", "herd": [2, 5], "body": "walk", "mood": "shy", "pace": [1.1, 10.0], "near": 16.0, "where": "land"},
 	"bristleback": {"one": "Bristleback", "many": "Bristlebacks", "does": "turning over the leaves", "note": "Short temper, hard head.", "pack": "forest", "herd": [2, 6], "body": "walk", "mood": "bold", "pace": [1.1, 8.0], "near": 7.5, "where": "land", "hurt": 0.14},
@@ -51,7 +51,7 @@ const KINDS := {
 	"deepback": {"one": "Deepback", "many": "Deepbacks", "does": "coming up for air", "note": "Fourteen metres of it, and that's only the back.", "pack": "coast", "herd": [1, 4], "body": "sea", "mood": "calm", "pace": [2.2, 2.2], "near": 0.0, "where": "deep"},
 	"shadecat": {"one": "Shade cat", "many": "Shade cats", "does": "watching", "note": "Don't run. Back away.", "pack": "jungle", "herd": [1, 1], "body": "walk", "mood": "bold", "pace": [1.2, 11.5], "near": 9.0, "where": "land", "hurt": 0.3, "prey": ["leaper", "crownhind"]},
 	"leaper": {"one": "Leaper", "many": "Leaper troop", "does": "arguing over fruit", "note": "Gold heads, quick hands. Count your gear.", "pack": "jungle", "herd": [4, 9], "body": "walk", "mood": "shy", "pace": [1.0, 7.5], "near": 9.0, "where": "land", "sits": true, "climbs": true},
-	"flarebird": {"one": "Flarebird", "many": "Flarebirds", "does": "crossing over", "note": "You hear the colour first. Well, you would.", "pack": "jungle", "herd": [3, 8], "body": "flock", "mood": "calm", "pace": [8.5, 8.5], "near": 0.0, "where": "any", "high": [9, 14], "ring": [45, 80], "when": "day"},
+	"flarebird": {"one": "Flarebird", "many": "Flarebirds", "does": "crossing over", "note": "Same sky, same hour, every day. You could set a clock by them.", "pack": "jungle", "herd": [3, 8], "body": "flock", "mood": "calm", "pace": [8.5, 8.5], "near": 0.0, "where": "any", "high": [9, 14], "ring": [45, 80], "when": "day"},
 	"crestback": {"one": "Crestback", "many": "Crestbacks", "does": "pretending to be a branch", "note": "Eats leaves. Looks like it doesn't.", "pack": "jungle", "herd": [1, 2], "body": "crawl", "mood": "shy", "pace": [0.5, 4.2], "near": 4.5, "where": "land"},
 	"ashlizard": {"one": "Ember lizard", "many": "Ember lizards", "does": "soaking up the heat", "note": "The cracks glow because it's as hot inside as the rock it lies on.", "pack": "lava", "herd": [2, 6], "body": "crawl", "mood": "shy", "pace": [0.5, 4.0], "near": 4.5, "where": "land"},
 }
@@ -90,3 +90,17 @@ static func packs() -> Dictionary:
 
 static func words(kind: String, n: int) -> String:
 	return String(KINDS[kind]["many" if n > 1 else "one"])
+
+
+## "Lives in the grassland and the highlands." for the field guide
+static func home(kind: String) -> String:
+	const AT := {"desert": "the stone desert", "dunes": "the dunes", "salt": "the salt flats", "canyon": "the red canyons", "high": "the highlands", "forest": "the forests", "grass": "the grassland",
+		"snow": "the snow", "wetland": "the wetlands", "coast": "the shores", "sea": "the open sea", "jungle": "the jungle", "lava": "the lava fields"}
+	var at := []
+	for l in LANDS:
+		for e in LANDS[l]:
+			if e[0] == kind and (at.is_empty() or float(e[1]) >= 0.10):
+				at.append(AT[l])
+	if at.is_empty() and kind == "crownhind":
+		at = [AT["forest"]]
+	return ("Lives on %s." if at[0] in [AT["coast"], AT["salt"], AT["lava"], AT["grass"]] else "Lives in %s.") % " and ".join(at.slice(0, 2)) if not at.is_empty() else ""

@@ -970,6 +970,8 @@ func _shot(a: Vector3, node: Node3D, hit: bool, hostile: bool, cov := Vector2.IN
 	var s := {"a": a, "b": b, "t": fly, "fly": fly, "hit": hit, "hostile": hostile, "seed": randf(), "what": what, "who": "", "by": "", "pin": 0.0,
 		"from": Vector3.ZERO}
 	shots.append(s)
+	if main.get("fauna") != null:
+		main.fauna.scare(Vector2(a.x, a.z), 75.0)       # (a shot clears the land round it)
 	_flash.append([a, 0.1])
 	if fx != null:
 		fx.fired(a, (b - a).normalized())

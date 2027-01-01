@@ -159,6 +159,16 @@ func _init() -> void:
 	cpk.add_file("res://pixel/camp/camp_pieces.json", ProjectSettings.globalize_path("res://pixel/camp/camp_pieces.json"))
 	cpk.flush()
 	print("OUTFITS PACKED camp ", cn + 1)
+	# the animals of the lands (01-01, pixel/fauna.gd): a pack for each sort of land, fetched when one of its kinds is near
+	var fauna := FaunaKits.packs()
+	for p in fauna:
+		var apk := PCKPacker.new()
+		apk.pck_start(out.path_join("outfit_%s.pck" % p))
+		for k in fauna[p]:
+			for e in [".json", ".bin", "_fine.bin"]:
+				apk.add_file(Fauna.DIR + k + e, ProjectSettings.globalize_path(Fauna.DIR + k + e))
+		apk.flush()
+		print("OUTFITS PACKED ", p, " ", fauna[p].size() * 3)
 	# the recordings (12-30): wind, water, town, steps, rover (V3Sound.RICH), fetched as soon as the game runs
 	var spk := PCKPacker.new()
 	spk.pck_start(out.path_join("outfit_sound.pck"))

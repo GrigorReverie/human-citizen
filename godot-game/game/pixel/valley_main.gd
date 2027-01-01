@@ -972,11 +972,11 @@ func _make_fx() -> void:
 		add_child(pf)
 	# fireflies over the creek and the forest edge at night
 	_flies = CPUParticles3D.new()
-	_flies.amount = 60
+	_flies.amount = 130
 	_flies.lifetime = 6.0
 	_flies.preprocess = 6.0
 	_flies.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_flies.emission_box_extents = Vector3(60, 2, 60)
+	_flies.emission_box_extents = Vector3(42, 2, 42)
 	_flies.direction = Vector3(0, 1, 0)
 	_flies.spread = 180.0
 	_flies.gravity = Vector3.ZERO

@@ -334,9 +334,12 @@ func _gather_life(at: Vector2, reach: float, _w: String) -> Array:
 				break
 		if not put:
 			groups.append({"g": p[1], "at": p[0], "n": 1, "names": [p[2]] if p[2] != "" else [], "key": p[3]})
+	if main.get("fauna") != null:        # the animals of the land (pixel/fauna.gd): a herd is one echo, and it has a name
+		for a in main.fauna.near(at, reach):
+			groups.append({"g": "animal", "at": a[0], "n": a[2], "names": [], "key": "g%d" % a[4], "kind": a[1], "doing": a[3]})
 	var out := []
 	for g in groups:
-		var nm: String = ("Animals" if g["n"] > 1 else "An animal") if g["g"] == "animal" else "People" if g["n"] > 1 else "One person"
+		var nm: String = (FaunaKits.words(g["kind"], g["n"]) if g.has("kind") else "Animals" if g["n"] > 1 else "An animal") if g["g"] == "animal" else "People" if g["n"] > 1 else "One person"
 		out.append(_c("life:" + String(g["key"]), "life", g["at"], nm, "eye" if g["g"] == "animal" else "person", {"moves": true, "who": g}))
 	return out
 
@@ -489,6 +492,9 @@ func _about(e: Dictionary) -> Array:
 			var g: Dictionary = e["who"]
 			match String(g["g"]):
 				"animal":
+					if g.has("kind"):
+						var kd: Dictionary = FaunaKits.KINDS[g["kind"]]
+						return [FaunaKits.words(g["kind"], g["n"]), "%d of them, %s." % [g["n"], g["doing"]] if g["n"] > 1 else "On its own, %s." % g["doing"], kd["note"]]
 					return ["Shalebuck herd" if g["n"] > 1 else "A lone shalebuck", "%d of them, grazing." % g["n"] if g["n"] > 1 else "Grazing, away from its herd.", "They bolt at about fifteen paces."]
 				"armed":
 					return ["People" if g["n"] > 1 else "One person", "%d of them, and they don't move like townsfolk." % g["n"] if g["n"] > 1 else "Doesn't move like townsfolk.", "Armed. That's metal at the hip."]
