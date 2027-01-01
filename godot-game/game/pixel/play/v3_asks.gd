@@ -370,7 +370,7 @@ func _find_spots() -> Dictionary:
 			for i in steps:
 				var p := c + Vector2.from_angle(TAU * i / steps) * r
 				var k: Color = main.ground.kinds_at(p.x, p.y)
-				var kind := "water" if k.g > 0.06 and k.g < 0.5 else "forage" if k.r > 0.5 else "sample" if k.b > 0.5 else ""
+				var kind := "water" if k.g > 0.06 and k.g < 0.5 and WaterKind.at(main, p.x, p.y) == WaterKind.CLEAN else "forage" if k.r > 0.5 else "sample" if k.b > 0.5 else ""
 				if kind == "" or f.has(kind) or main._solid(_g(p)):
 					continue
 				if kind == "water" or _ready_at(kind, p, 24.0 if kind == "forage" else 72.0):

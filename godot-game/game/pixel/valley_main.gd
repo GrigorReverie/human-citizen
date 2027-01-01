@@ -116,6 +116,8 @@ var _bits_look := 0.0
 var grass: LongGrass = null    # the long grass round the view (pixel/plants/grass.gd)
 var trail: TrailMap = null     # tracks + run-over plants (pixel/trail_map.gd)
 var _foot_d := 0.0
+var _foot_t := 0.0             # when his last print was laid (trail.now)
+var footfall: V3Steps = null     # what each step presses into and throws up (pixel/play/v3_steps.gd)
 var _foot_side := 1.0
 var _foot_last := Vector3.INF
 var in_cave_dark := false        # round 7: inside the walk-in cave (MovingLights turns the torch on)
@@ -236,6 +238,11 @@ func _ready() -> void:
 	plants.on = opts.get("bend", "1") != "0"
 	add_child(plants)
 	trail.plants = plants
+	footfall = V3Steps.new()                 # what each step leaves and throws up, by the ground (01-01)
+	footfall.name = "Steps"
+	add_child(footfall)
+	footfall.setup(self)
+	trail.steps = footfall
 	if opts.get("grass", "1") != "0" and pieces.lib["atlases"].has("blender"):
 		grass = LongGrass.new()
 		add_child(grass)
@@ -3327,13 +3334,13 @@ func _trail_step() -> void:
 	if d.length() > 3.0:                        # a jump (respawn, set down): no prints across the gap
 		return
 	_foot_d += d.length()
-	if _foot_d < 0.75 or d.length() < 0.001:
+	var fv := _foot_d / maxf(trail.now - _foot_t, 0.05)
+	if _foot_d < TrailMap.stride(fv) or d.length() < 0.001:
 		return
+	_foot_t = trail.now
 	_foot_d = 0.0
 	_foot_side = -_foot_side
-	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
-		var bog: float = play.surface.mud_at(p.x, p.z) if play != null else 0.0
-		trail.boot(Vector2(p.x, p.z), d, _foot_side, lerpf(0.55, 1.0, bog))         # deep in mud
+	trail.boot(Vector2(p.x, p.z), d, _foot_side, 0.55, "him", TrailMap.running(fv))
 	trail.trample(Vector2(p.x, p.z), 1.1, 0.35)
 
 
@@ -3612,8 +3619,8 @@ func ui_actions() -> Array:
 	var bd = play.get("body") if play else null
 	if bd != null and captain.visible and not auto_busy():
 		for it in bd.gather_options():
-			if String(it[1]) in ["fill", "forage"]:
-				out.append({"id": "p:" + String(it[1]), "label": _short_cap(String(it[0])), "icon": "water" if it[1] == "fill" and V3Style.ICONS.has("water") else ("leaf" if V3Style.ICONS.has("leaf") else "more"), "main": out.is_empty()})
+			if String(it[1]) in ["fill", "murk", "forage"]:
+				out.append({"id": "p:" + String(it[1]), "label": _short_cap(String(it[0])), "icon": "water" if it[1] in ["fill", "murk"] and V3Style.ICONS.has("water") else ("leaf" if V3Style.ICONS.has("leaf") else "more"), "main": out.is_empty() and it[1] != "murk"})
 	if play != null and play.on("ore") and captain.visible and not auto_busy():
 		for it in play.ore.actions():                     # a rock he can cut, or what he brought to the ship
 			it["main"] = it.get("main", false) and not out.any(func(a): return a.get("main", false))
@@ -4957,7 +4964,7 @@ func _short(lb: String) -> String:
 
 
 const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medkit", "camp": "camp", "camp_strike": "camp", "camp_go": "camp", "camp_cook": "fire", "camp_charge": "bolt",
-	"sleep": "rest", "fill": "water_can", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
+	"sleep": "rest", "fill": "water_can", "murk": "water", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
 	"scan": "scan", "scan_life": "ping", "scan_focus": "eye", "guide": "waypoint", "guide_off": "close",
 	"status": "eye", "fire_rule": "firerule", "aim": "target", "search": "search", "let_go": "hand", "stash": "box", "help_up": "medkit",
 	"cave_tie": "rope", "cave_look_ledge": "eye", "cave_old_rope": "rope", "cave_rope_go": "down", "cave_untie": "rope",
@@ -5009,7 +5016,7 @@ func _group_of(id: String) -> String:
 	var head := id.split(":")[0]
 	if head in ["status"]:
 		return "Mode"
-	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "camp_go", "camp_cook", "camp_charge", "sleep", "fill", "forage", "scrap", "sample"]:
+	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "camp_go", "camp_cook", "camp_charge", "sleep", "fill", "murk", "forage", "scrap", "sample"]:
 		return "Body"
 	if head in ["scan_life", "scan_focus", "scan", "scan_dig"]:
 		return "Scan"

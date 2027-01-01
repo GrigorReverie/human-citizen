@@ -581,6 +581,7 @@ func pressed(id: String, answer: String) -> void:
 		return
 	match a[0]:
 		"drink", "eat", "buy": once(cs, "drink")
+		"murk": once(cs, "drink" if answer.begins_with("You drink") else "pickup")
 		"heal": once(cs, "med")
 		"fill", "forage", "scrap", "scan_dig", "find", "search", "beacon", "beacon_take", "lamp_set", "lamp_take", "cave_rope", "cargo_pick", "cargo_take", "cargo_unrack":
 			if cs.load_up or a[0].begins_with("cargo"):

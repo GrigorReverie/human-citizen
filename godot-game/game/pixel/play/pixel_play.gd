@@ -841,7 +841,7 @@ func _press(id: String) -> String:
 	if id.begins_with("role_"):
 		return roles.press(id)
 	var head := id.split(":")[0]
-	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample", "buy", "sell"]:
+	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "murk", "forage", "scrap", "sample", "buy", "sell"]:
 		return body.press(id)
 	if head in ["camp_cook", "camp_charge", "camp_go"]:
 		return camp.press(id)
