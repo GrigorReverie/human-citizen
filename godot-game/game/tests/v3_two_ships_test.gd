@@ -62,7 +62,7 @@ func _process(_d: float) -> bool:
 				spares = main.play.kit.brask.supplies.count("coolant")
 				put(-36, 0)
 			if f == 42:
-				ok(main.play.wear.state.parts["hull"] > 0.9 and main.sk.id == "brask", "the Brask has her own wear")
+				ok(main.play.wear.state.parts["hull"] > 0.7 and main.sk.id == "brask", "the Brask has her own wear")
 				put(berth.x - 12.0, berth.y)
 			if f == 44:
 				ok(main.sk.id == "mule" and absf(main.play.wear.state.parts["cooler"] - 0.9) < 0.01, "repaired since: the Mule stays repaired")

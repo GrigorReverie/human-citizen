@@ -769,7 +769,7 @@ func on_crew_down(dn: String) -> void:
 
 ## their aim (x hit chance) and how quick they shoot (x the time between shots)
 func aim_k(n: String) -> float:
-	return (1.35 if military(n) else 1.0) * (0.7 if shaken.has(n) else 1.0)
+	return (1.35 if military(n) else 1.0) * (0.7 if shaken.has(n) else 1.0) * (play.care.fit(n) if play.get("care") != null else 1.0)
 
 
 func fire_k(n: String) -> float:

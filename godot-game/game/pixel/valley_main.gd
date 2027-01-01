@@ -4785,6 +4785,8 @@ func _icon_for(id: String, label := "") -> String:
 	if head == "crew" or head == "crew_all":
 		var o := id.split(":")[1] if id.split(":").size() > 1 else ""
 		return {"follow": "you", "hold": "hand", "ship": "ship", "come": "crew"}.get(o, "crew")
+	if head == "care":
+		return {"list": "wrench", "do": "crew", "check": "medkit", "health": "health"}.get(id.split(":")[1], "crew")
 	if head.begins_with("role_"):
 		return {"role_treat": "health", "role_revive": "health", "role_carry": "crew", "role_load": "cargo", "role_unload": "cargo",
 			"role_air": "oxygen", "role_scout": "eye", "role_survey": "scan", "role_rover": "rover"}.get(head, "crew")
