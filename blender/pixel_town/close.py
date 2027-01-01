@@ -481,6 +481,8 @@ def alive():
         return
     for i, ob in enumerate([o for o in bpy.context.scene.objects if o.type == "MESH" and o.data.materials]):
         k = grown(ob.data.materials[0].name)
+        if ob.name.startswith("ledge"):            # (the land over a cave: laid out to the hand's width already, and its cut must stay open)
+            continue
         if not k or len(ob.data.vertices) < 20 or min(ob.dimensions) < .05 and k == "rock":
             continue
         seed = zlib.crc32(("%s%d" % (ob.data.materials[0].name, i)).encode()) % 100000
