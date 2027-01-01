@@ -110,6 +110,7 @@ varying float far;
 varying float local_x;
 varying float front;
 varying float stiff;
+varying flat vec4 look;       // what this one wears over its picture (PieceLooks): paint r g b, and rust (high four bits) with dust (low four)
 varying vec3 qpos;
 varying vec2 half_w;          // a building's own half width and depth (m)
 varying vec2 gone_v;          // how far gone, down to what height
@@ -137,6 +138,35 @@ vec3 rig_paint(vec3 c) {
 }
 #endif
 
+// a colour over what is bare on a picture: greys and dull metal take it, keeping their own light and dark; what has a colour of
+// its own (rust, lettering, timber, rails, glass) stays. h = height above the ground: the plinth is never painted
+vec3 px_paint(vec3 c, vec3 paint, float h) {
+	float mx = max(c.r, max(c.g, c.b));
+	float sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.004);
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	float k = (1.0 - smoothstep(0.26, 0.38, sat)) * smoothstep(0.30, 0.42, h) * (1.0 - smoothstep(0.76, 0.84, l));
+	return mix(c, min(paint * (0.36 + l * 1.10), vec3(1.0)), k * 0.94);
+}
+
+// what sun, sand and damp do to it: paint gone pale in patches, rust that starts somewhere and runs straight down, sand blown
+// against the foot and lying on top. All from where it stands, so no two are alike
+vec3 px_wear(vec3 c, vec3 n, float h, float x, vec2 at, vec2 top_at, float rust, float dust) {
+	float side = 1.0 - smoothstep(0.30, 0.65, n.y);
+	vec2 s = fract(at * 0.137) * 40.0;
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	float pale = smoothstep(0.42, 0.75, px_noise(vec2(x * 0.55, h * 0.5) + s));
+	c = mix(c, mix(vec3(l), c, 0.62) * 1.13 + 0.025, pale * 0.55 * max(rust, dust) * step(0.3, h));
+	float from = px_noise(vec2(x * 0.9, floor(h / 1.1) * 3.7) + s.yx);               // which seams weep
+	float run = px_noise(vec2(x * 6.5, h * 0.35) + s);
+	float len = fract(h / 1.1);
+	float r = smoothstep(0.50, 0.66, from) * smoothstep(0.52, 0.74, run) * smoothstep(0.05, 0.9, len + 0.25 * run) * side;
+	r = max(r, smoothstep(0.72, 0.80, px_noise(vec2(x, h) * 3.1 + s)) * smoothstep(0.5, 0.7, from) * side);           // and where it has come off
+	c = mix(c, vec3(0.43, 0.25, 0.15) * (0.55 + 0.9 * l), clamp(r * rust * 1.35, 0.0, 0.86));
+	float foot = 1.0 - smoothstep(0.0, 0.25 + 0.75 * px_noise(vec2(x * 1.1, 3.0) + s), h);
+	float lies = smoothstep(0.70, 0.92, n.y) * smoothstep(0.44, 0.68, px_noise(top_at * 1.1) * 0.7 + px_noise(top_at * 3.7) * 0.3);
+	return mix(c, vec3(0.76, 0.56, 0.37) * (0.72 + 0.5 * l), clamp((foot * side * 0.75 + lies * 0.70) * dust, 0.0, 0.85));
+}
+
 void vertex() {
 	rect = INSTANCE_CUSTOM;
 	base = MODEL_MATRIX[3].xyz;
@@ -151,7 +181,10 @@ void vertex() {
 	float w = length(MODEL_MATRIX[0].xyz);
 	float hp = length(MODEL_MATRIX[1].xyz);
 	psize = max(hp, length(MODEL_MATRIX[0].xyz));
-#ifdef RIG
+#ifndef RIG
+	look = vec4(MODEL_MATRIX[0].yz, MODEL_MATRIX[1].xz) * 100.0;
+#else
+	look = vec4(0.0);
 	w = length(MODEL_MATRIX[0].xy);
 	hp = length(MODEL_MATRIX[1].xy);
 	psize = 8.0;
@@ -433,6 +466,17 @@ void fragment() {
 #ifdef RIG
 	if (paint_on > 0.0 && rig_y0 != 0.0) {          // (the wheels stand on 0: their rims stay bare)
 		c.rgb = mix(c.rgb, rig_paint(c.rgb), paint_on);
+	}
+#endif
+#if !defined(RIG) && !defined(CUT)
+	if (look.r + look.g + look.b + look.a > 0.004) {
+		float glows = step(0.97, t.a);                       // (a lit window is glass)
+		float lh = t.b * hgt;
+		if (look.r + look.g + look.b > 0.01) {
+			c.rgb = mix(c.rgb, px_paint(c.rgb, look.rgb, lh), glows);
+		}
+		float wr = floor(look.a * 255.0 + 0.5);
+		c.rgb = mix(c.rgb, px_wear(c.rgb, n, lh, local_x, base.xz, wp_true.xz, floor(wr / 16.0) / 15.0, mod(wr, 16.0) / 15.0), glows);
 	}
 #endif
 	vec3 albedo = min(c.rgb * gain, vec3(1.0)) * (1.0 - 0.22 * crushed);      // run-over plants: bruised, a little darker

@@ -5,7 +5,7 @@ extends SceneTree
 
 class Listed extends PixelPieces:
 	var got := []
-	func add(id: String, p: Vector3, k := 1.0, _flip := false, _sway := 1.0) -> void:
+	func add(id: String, p: Vector3, k := 1.0, _flip := false, _sway := 1.0, _look := {}) -> void:
 		got.append([id, p, k])
 	func begin_chunk(_key: Variant, _cell := 0.0) -> void:
 		pass

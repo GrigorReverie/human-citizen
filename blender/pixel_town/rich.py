@@ -146,12 +146,9 @@ def k_shed(b):
         b.box((-5.03, y, z), (.06, w, h), b.m("sheet%.1f" % y, c))
         many(b, [((-5.06, y - w / 2 + k, z), (.05, .06, h)) for k in np.arange(.1, w, .22)], b.m("sheetl%.1f" % y, tuple(min(1, v * 1.25) for v in c)))
     many(b, [((-5.06, 0, .35), (.1, 7.1, .7))], b.m("shedfoot", (.36, .33, .30)))
-    # roof: ribs, two clear strips, a turning vent, a patched tarp, sand
+    # roof: ribs (what lets the light in is an extra, extras.py), a turning vent, a patched tarp, sand
     b.box((0, 0, 4.65), (10.6, 7.6, .3), b.m("roof", (.38, .36, .34)))
     many(b, [((x, 0, 4.83), (.09, 7.6, .07)) for x in np.arange(-5.2, 5.3, .34)], b.m("roofrib", (.47, .44, .41)))
-    for x in (-2.6, 1.9):
-        b.box((x, .2, 4.845), (.95, 5.6, .05), b.m("glass", (.44, .52, .52)), glow=True)
-        many(b, [((x + k, .2, 4.875), (.05, 5.6, .03)) for k in (-.34, 0, .34)], b.m("skyrib", (.58, .64, .62)))
     many(b, [((0, y, 4.875), (10.4, .07, .03)) for y in (-2.0, 1.9)], b.m("rooflap", (.26, .25, .25)))
     b.box((-.3, -1.0, 4.9), (1.5, 2.0, .05), b.m("patch_rust", (.56, .34, .23)))
     for x, y in ((3.9, 1.8), (-4.3, -1.6)):
@@ -203,9 +200,7 @@ def k_tank(b):
         for k in range(8):
             a = (k + (r_ % 2) * .5) * math.pi / 4
             b.line((2.205 * math.cos(a), 2.205 * math.sin(a), z0), (2.205 * math.cos(a), 2.205 * math.sin(a), z0 + .7), .014, seam, segs=4)
-    # a painted band, a level gauge, rust running from the seams
-    b.cyl((0, 0, 3.64), 2.215, .46, b.m("paintband", (.70, .28, .18)), segs=40)
-    letters(b, Q.Face(0, -2.24, "S"), 0, 3.64, "WATER", .36, CREAM, 5)
+    # a level gauge, rust running from the seams (colour, band, numbers, stairs: extras.py lays them on top)
     many(b, [((-1.5, -1.66, 2.3), (.12, .08, 3.2))], b.m("gauge", (.86, .82, .70)))
     many(b, [((-1.52, -1.71, z), (.1, .03, .03)) for z in np.arange(.8, 3.9, .2)], b.m("gauge_d", (.15, .15, .15)))
     rng = random.Random(7)

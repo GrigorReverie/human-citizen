@@ -296,7 +296,12 @@ func _ready() -> void:
 			var xz := bits[1].split(",")
 			var px := float(xz[0])
 			var pz := float(xz[1])
-			pieces.add(bits[0], Vector3(px, ground.height_at(px, pz), pz), float(bits[2]) if bits.size() > 2 else 1.0, bits.size() > 3 and bits[3] == "f")
+			var said := {}                     # @paint=green&with=band+stairs&rust=0.5 (PieceLooks)
+			for kv in (bits[4].split("&") if bits.size() > 4 else PackedStringArray()):
+				var key := kv.get_slice("=", 0)
+				var val := kv.get_slice("=", 1)
+				said[key] = Array(val.split("+", false)) if key == "with" else (val if key == "paint" else float(val))
+			pieces.add(bits[0], Vector3(px, ground.height_at(px, pz), pz), float(bits[2]) if bits.size() > 2 and bits[2] != "" else 1.0, bits.size() > 3 and bits[3] == "f", 1.0, said)
 		pieces.end_chunk()
 		hf.mark_dirty()
 	if opts.get("sand", "1") == "0":            # 12-23 sand detail + boot prints off (the before still)

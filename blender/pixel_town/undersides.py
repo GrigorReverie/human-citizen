@@ -32,6 +32,9 @@ for f in ("camp", "campkit", "canyon", "caveprops", "creek", "creek2", "farm", "
     ROOMS.update(T.INSIDE)
 T.KINDS.update(ALL)
 T.INSIDE.update(ROOMS)
+import extras as X  # noqa: E402
+
+X.register()
 C = T.C
 LOW = .45          # what hangs lower than this lets no light through worth showing
 
@@ -58,7 +61,7 @@ def tree(b):
     rnd = random.Random(7)
     dg = bpy.context.evaluated_depsgraph_get()
     for ob in b.root.children_recursive:
-        if ob.type != "MESH" or ob.hide_render:
+        if ob.type != "MESH" or ob.hide_render or ob.is_holdout:
             continue
         me = ob.evaluated_get(dg).to_mesh()
         mw = Matrix.Translation((0, 0, rnd.uniform(-.03, .03))) @ ob.matrix_world      # (faces that lie in one another are told apart)
@@ -111,14 +114,14 @@ def grey(a, k, f, back=False):
 
 def main():
     out = sys.argv[1]
-    lib = json.load(open(os.path.join(out, "town_pieces.json")))["pieces"]
-    want = sys.argv[2].split(",") if len(sys.argv) > 2 and sys.argv[2] != "all" else [k for k in sorted(lib) if "top" in lib[k] and k in T.KINDS]
+    lib = json.load(open([os.path.join(out, f) for f in ("town_pieces.json", "extras.json") if os.path.exists(os.path.join(out, f))][0]))["pieces"]
+    want = sys.argv[2].split(",") if len(sys.argv) > 2 and sys.argv[2] != "all" else [k for k in sorted(lib) if "top" in lib[k] and k in T.KINDS and ("." not in k or k.split(".")[1] in X.GROUND)]
     if len(sys.argv) > 3:
         a, n = (int(v) for v in sys.argv[3].split("/"))
         want = want[a::n]
     C.reset()
     for name in want:
-        f = os.path.join(out, "top", name + "_hb.png")
+        f = os.path.join(out, "top", name.replace(".", "_") + "_hb.png")
         im = np.array(Image.open(f).convert("RGBA"))
         n = im.shape[0]
         if name == "town_cave" or n > 420:

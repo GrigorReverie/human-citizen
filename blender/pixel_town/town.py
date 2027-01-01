@@ -1690,7 +1690,7 @@ def build_one(name, sc, tmp, cut=False):
     hbimg = np.zeros((n, n, 4), np.uint8)
     hbimg[..., 0] = np.clip(th * 255 + 0.5, 0, 255)
     hbimg[..., 3] = np.where(ta > 0.4, 255, 0)
-    hbimg = hbimg[::-1]       # EXR rows run bottom-up here? keep north (+Y) at the top: checked below
+    # (read_exr already gives north, +Y, at the top: turning it over here stood every shadow card on its head until 01-01)
     if cut:
         # a cutaway that casts its walls into the height buffer (the cave: the torch is shadowed by its rock)
         return {"name": name + "_cut", "base": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
