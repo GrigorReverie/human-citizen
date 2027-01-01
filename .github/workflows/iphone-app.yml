@@ -133,7 +133,7 @@ jobs:
         run: bash ../simulate.sh
 
       - name: Pictures of the simulated iPhone
-        if: always()
+        if: always() && contains(env.LINE, 'simulator')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
