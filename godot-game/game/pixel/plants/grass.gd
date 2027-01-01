@@ -5,8 +5,8 @@ extends MultiMeshInstance3D
 ## the rustle of steps and for hiding in it.
 
 const S := 0.5                      # metres between tufts
-const MOST := 36000                 # tufts at most: a phone held upright needs about 9,000 on foot and 33,000 at the widest
-                                    # view the grass is drawn in (96 m), so the grass never ends inside the picture
+const MOST := 44000                 # tufts at most: a phone held upright needs about 9,000 on foot; 44,000 fill the picture
+                                    # up to a 101 m view (cover_view), past which the grass sinks away before it could end inside it
 const HARD := 130.0                 # past this view (flying) the grass sinks away even while it is in the picture
 const FADE := Vector2(72.0, 96.0)   # the view's height (m) over which the grass sinks into the painted ground
 ## a phone that can't keep up (under 25 pictures a second for 4 s with grass in the picture) stops drawing the grass in
@@ -82,6 +82,15 @@ func _card(rows: int) -> Mesh:
 
 
 ## focus = the ground point in the middle of the picture, view = metres of screen height, aspect = width / height
+## the widest view (m) at which the grid of MOST tufts still covers the picture from side to side, with the margins
+## follow() adds (footprint d = view / 0.5736 + 24, width view * aspect + 6)
+static func cover_view(aspect: float) -> float:
+	var a := aspect / 0.5736
+	var b := 24.0 * aspect + 6.0 / 0.5736
+	var c := 144.0 - MOST * S * S
+	return (-b + sqrt(b * b - 4.0 * a * c)) / (2.0 * a) - 2.0      # (less a little for the steps of 8 tufts)
+
+
 func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
 	var near := _any_near_old(focus, view) if pop_old else (_any_near(focus, view, aspect) or _any_out(focus, view, aspect))
 	if near:
@@ -98,13 +107,16 @@ func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
 			_held_t += get_process_delta_time()
 			if _held_t > 10.0:
 				_forcing = true
-		var hold := near and _show >= 0.0 and view < HARD and not _forcing
+		# before the widest view the grid of tufts fills side to side, the grass sinks away evenly over 10 m of view:
+		# kept on, it would end in a straight line inside the picture (about 101 m on an upright phone)
+		var top := minf(HARD, cover_view(aspect))
+		var hold := near and _show >= 0.0 and view < top - 10.0 and not _forcing
 		if not hold:
 			_fade = FADES[ease_off]
 			_held_t = 0.0
 		var want := 1.0 - smoothstep(_fade.x, _fade.y, view)
-		if view >= HARD:
-			want = minf(want, 1.0 - smoothstep(HARD, HARD + 30.0, view))
+		if view >= top - 10.0:
+			want = minf(want, 1.0 - smoothstep(top - 10.0, top, view))
 		if not hold:
 			_show = want if (_show < 0.0 or not near) else move_toward(_show, want, 0.02)
 		elif want > _show:
