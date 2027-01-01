@@ -9,6 +9,8 @@ What differs between the two, and what is done about it:
   brightens them. A colour table in the picture's last step undoes that (pixel/metal_look.gd), so mixing happens in the same
   space as before and no program needs a change. Colours marked source_color would be converted twice: the mark goes.
 - It keeps half the brightness in its picture, so what multiplies the picture (blend_mul) has to be doubled.
+- OpenGL loses a little of very dark colours. The table does the same to the whole picture; what is added to the picture
+  (blend_add) has to lose it beforehand, or every faint glow and haze comes out brighter.
 - Depth runs 1 (near) .. 0 (far) instead of -1 .. 1: a pass over the whole picture lies at 0.5 instead of 0.
 - Plain materials' colours go through MetalLook.col().
 In the game itself, behind a check: the height pictures (height_field.gd, ship_shadow.gd, *_height.gdshader), DEPTH_K in
@@ -26,7 +28,11 @@ def both(s, name, gl, metal):
     return re.sub(r"(shader_type spatial;[^\n]*\n)", lambda m: m[1] + "#if %s\n#define %s %s\n#else\n#define %s %s\n#endif\n" % (GL, name, gl, name, metal), s, count=1)
 
 
-n = {"programs": 0, "blend_mul": 0, "whole picture": 0, "plain colours": 0}
+# OpenGL's small loss in the darkest tones, which faint glows and haze lose before they are added to the picture
+LIN = "((c) * ((c) * ((c) * 0.305306011 + 0.682171111) + 0.012522878))"
+ADD = "max(1.055 * pow(%s, vec3(0.416666667)) - 0.055, vec3(0.0))" % LIN
+
+n = {"programs": 0, "blend_mul": 0, "blend_add": 0, "whole picture": 0, "plain colours": 0}
 for p in glob.glob("**/*.gdshader", recursive=True) + glob.glob("**/*.gdshaderinc", recursive=True):
     s = o = open(p, encoding="utf-8").read()
     if "shader_type canvas_item" in s:
@@ -38,12 +44,14 @@ for p in glob.glob("**/*.gdshader", recursive=True) + glob.glob("**/*.gdshaderin
     if w:
         n["whole picture"] += 1
         s = both(s, "FULL_Z", "0.0", "0.5")
-    if re.search(r"render_mode[^;]*\bblend_mul\b", s):
-        n["blend_mul"] += 1
-        f = s.index("void fragment()")
-        e = re.compile(r"^}", re.M).search(s, f).start()
-        s = s[:f] + re.sub(r"\breturn;", "{ ALBEDO *= MUL_K; return; }", s[f:e]) + "\tALBEDO *= MUL_K;\n" + s[e:]
-        s = both(s, "MUL_K", "1.0", "2.0")
+    for mode, name, gl, metal in [("blend_mul", "MUL_K", "(c)", "((c) * 2.0)"), ("blend_add", "ADD_K", "(c)", ADD)]:
+        if re.search(r"render_mode[^;]*\b%s\b" % mode, s):
+            n[mode] += 1
+            f = s.index("void fragment()")
+            e = re.compile(r"^}", re.M).search(s, f).start()
+            last = "ALBEDO = %s(ALBEDO);" % name
+            s = s[:f] + re.sub(r"\breturn;", "{ %s return; }" % last, s[f:e]) + "\t%s\n" % last + s[e:]
+            s = both(s, name + "(c)", gl, metal)
     if s != o:
         n["programs"] += 1
         open(p, "w", encoding="utf-8").write(s)
