@@ -12,6 +12,7 @@ What differs between the two, and what is done about it:
 - OpenGL loses a little of very dark colours. The table does the same to the whole picture; what is added to the picture
   (blend_add, blend_premul_alpha) has to lose it beforehand, or every faint glow and haze comes out brighter.
 - Depth runs 1 (near) .. 0 (far) instead of -1 .. 1: a pass over the whole picture lies at 0.5 instead of 0.
+- Apple takes no more than 16 ways of reading a picture, and Godot's anisotropic ones are numbered 17 and 18: refused.
 - Plain materials' colours go through MetalLook.col().
 In the game itself, behind a check: the height pictures (height_field.gd, ship_shadow.gd, *_height.gdshader), DEPTH_K in
 piece_body. And one thing to keep to there: a local variable in a shared .gdshaderinc may not have the name of a setting
@@ -40,6 +41,7 @@ for p in glob.glob("**/*.gdshader", recursive=True) + glob.glob("**/*.gdshaderin
     s = re.sub(r":\s*source_color\s*,", ":", s)
     s = re.sub(r":\s*source_color\s*(?=[=;])", "", s)
     s = re.sub(r",\s*source_color\b", "", s)
+    s = re.sub(r"(filter_\w+)_anisotropic\b", r"\1", s)
     s, w = re.subn(r"(POSITION = vec4\(VERTEX\.xy, )0\.0(, 1\.0\);)", r"\1FULL_Z\2", s)
     if w:
         n["whole picture"] += 1

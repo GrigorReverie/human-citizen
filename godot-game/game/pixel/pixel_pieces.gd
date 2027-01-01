@@ -485,8 +485,7 @@ var under_on := true                # link under=0: no underside cards (the shad
 ## does this top card carry an underside (G > 0 anywhere)? read once per picture
 func _has_under(path: String) -> bool:
 	if not _under.has(path):
-		var tex: Texture2D = load(path)
-		var img := tex.get_image() if tex else null
+		var img := MetalLook.picture(path)
 		var any := false
 		if img:
 			if img.is_compressed():

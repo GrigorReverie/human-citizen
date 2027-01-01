@@ -31,3 +31,36 @@ static func fit(env: Environment) -> void:
 	env.adjustment_enabled = true
 	env.adjustment_color_correction = ImageTexture.create_from_image(im)
 	env.background_color = env.background_color.linear_to_srgb()
+
+
+## a picture file's pixels for the game's own sums. Asking the graphics for them makes Metal finish everything it has in hand
+## first (a second each on the test Mac, while new land comes in), so there they come straight from the file
+static func picture(path: String) -> Image:
+	if on():
+		var im := _file(path)
+		if im != null:
+			return im
+	var tex: Texture2D = load(path)
+	return tex.get_image() if tex else null
+
+
+static func _file(path: String) -> Image:
+	var c := ConfigFile.new()
+	if c.load(path + ".import") != OK:
+		return null
+	var f := FileAccess.open(str(c.get_value("remap", "path", "")), FileAccess.READ)
+	if f == null or f.get_length() < 60 or f.get_buffer(4).get_string_from_ascii() != "GST2":
+		return null
+	f.seek(36)                            # the header's nine words; then how it is packed, size, smaller copies, format
+	var kind := f.get_32()
+	var w := f.get_16()
+	var h := f.get_16()
+	f.get_32()
+	f.get_32()
+	if kind != 1 and kind != 2:           # (1 png, 2 webp; the others are for the graphics alone)
+		return null
+	var b := f.get_buffer(f.get_32())
+	var im := Image.new()
+	if (im.load_png_from_buffer(b) if kind == 1 else im.load_webp_from_buffer(b)) != OK or im.get_width() != w or im.get_height() != h:
+		return null
+	return im

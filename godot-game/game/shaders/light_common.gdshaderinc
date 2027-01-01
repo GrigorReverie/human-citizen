@@ -108,6 +108,9 @@ global uniform vec4 lc7;
 
 
 float hf_dec(vec2 rg) {
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	rg = floor(rg * 255.0 + 0.5) / 255.0;      // (Metal keeps them in half numbers, 2 cm off: whole steps again)
+#endif
 	return hf_z.x + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (hf_z.y - hf_z.x);
 }
 
@@ -400,6 +403,9 @@ float ss_shadow(vec3 wp, vec3 n) {
 		for (int j = 0; j < 4; j++) {
 			ivec2 ij = clamp(i0 + ivec2(j & 1, j >> 1), ivec2(0), ivec2(nn - 1));
 			vec4 t = texelFetch(ss_l0, ij, 0);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+			t.rg = floor(t.rg * 255.0 + 0.5) / 255.0;
+#endif
 			float ym = ss_z.x + (t.r * 255.0 * 256.0 + t.g * 255.0) / 65535.0 * (ss_z.y - ss_z.x);
 			s4[j] = (t.b > 0.5 && py < ym - ss_on.z) ? 1.0 : 0.0;
 		}

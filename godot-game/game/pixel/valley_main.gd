@@ -1780,7 +1780,7 @@ func _shadow_card() -> void:
 		var top: Dictionary = pieces.piece(sk.pic).get("top", {})
 		if top.is_empty():
 			return
-		var hb: Image = (load(top["img"]) as Texture2D).get_image()
+		var hb: Image = MetalLook.picture(top["img"])
 		if hb.is_compressed():
 			hb.decompress()
 		hb.convert(Image.FORMAT_RGBA8)
@@ -2520,8 +2520,7 @@ func _in_outline(pic: String, dx: float, dz: float) -> bool:
 		var top: Dictionary = pieces.piece(pic).get("top", {})
 		if top.is_empty():
 			return false
-		var tex: Texture2D = load(top["img"])
-		e = [tex.get_image(), Vector2(top["size"][0], top["size"][1])]
+		e = [MetalLook.picture(top["img"]), Vector2(top["size"][0], top["size"][1])]
 		_hb[pic] = e
 	var sz: Vector2 = e[1]
 	var u := dx / sz.x + 0.5
