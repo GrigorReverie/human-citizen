@@ -85,7 +85,8 @@
      ]
     }
    },
-   "head": 528.0
+   "head": 528.0,
+   "mb": 11.02
   },
   "land_desert": {
    "pack": "zoom_land_desert",
@@ -104,7 +105,8 @@
     }
    },
    "head": 96.0,
-   "with": "land_desert"
+   "with": "land_desert",
+   "mb": 0.56
   },
   "land_dunes": {
    "pack": "zoom_land_dunes",
@@ -123,7 +125,8 @@
     }
    },
    "head": 72.0,
-   "with": "land_dunes"
+   "with": "land_dunes",
+   "mb": 0.47
   },
   "land_salt": {
    "pack": "zoom_land_salt",
@@ -142,7 +145,8 @@
     }
    },
    "head": 72.0,
-   "with": "land_salt"
+   "with": "land_salt",
+   "mb": 0.37
   },
   "land_canyon": {
    "pack": "zoom_land_canyon",
@@ -161,7 +165,8 @@
     }
    },
    "head": 168.0,
-   "with": "land_canyon"
+   "with": "land_canyon",
+   "mb": 0.93
   },
   "land_high": {
    "pack": "zoom_land_high",
@@ -180,7 +185,8 @@
     }
    },
    "head": 72.0,
-   "with": "land_high"
+   "with": "land_high",
+   "mb": 0.47
   },
   "land_forest": {
    "pack": "zoom_land_forest",
@@ -199,7 +205,8 @@
     }
    },
    "head": 384.0,
-   "with": "land_forest"
+   "with": "land_forest",
+   "mb": 2.05
   },
   "land_grass": {
    "pack": "zoom_land_grass",
@@ -218,7 +225,8 @@
     }
    },
    "head": 216.0,
-   "with": "land_grass"
+   "with": "land_grass",
+   "mb": 1.21
   },
   "land_snow": {
    "pack": "zoom_land_snow",
@@ -237,7 +245,8 @@
     }
    },
    "head": 168.0,
-   "with": "snow"
+   "with": "snow",
+   "mb": 1.68
   },
   "land_wetland": {
    "pack": "zoom_land_wetland",
@@ -256,7 +265,8 @@
     }
    },
    "head": 144.0,
-   "with": "land_wetland"
+   "with": "land_wetland",
+   "mb": 0.84
   },
   "land_coast": {
    "pack": "zoom_land_coast",
@@ -275,7 +285,8 @@
     }
    },
    "head": 168.0,
-   "with": "land_coast"
+   "with": "land_coast",
+   "mb": 0.93
   },
   "land_jungle": {
    "pack": "zoom_land_jungle",
@@ -294,7 +305,8 @@
     }
    },
    "head": 240.0,
-   "with": "land_jungle"
+   "with": "land_jungle",
+   "mb": 1.59
   },
   "land_lava": {
    "pack": "zoom_land_lava",
@@ -313,7 +325,8 @@
     }
    },
    "head": 120.0,
-   "with": "land_lava"
+   "with": "land_lava",
+   "mb": 0.75
   },
   "look_forest": {
    "with": "look_forest",
@@ -332,7 +345,8 @@
      ]
     }
    },
-   "head": 312
+   "head": 312,
+   "mb": 6.16
   },
   "look_dune": {
    "with": "look_dune",
@@ -351,7 +365,8 @@
      ]
     }
    },
-   "head": 240
+   "head": 240,
+   "mb": 4.76
   },
   "look_canyon": {
    "with": "look_canyon",
@@ -370,7 +385,8 @@
      ]
     }
    },
-   "head": 312
+   "head": 312,
+   "mb": 6.35
   },
   "blender": {
    "with": "blender",
@@ -389,7 +405,8 @@
      ]
     }
    },
-   "head": 24
+   "head": 24,
+   "mb": 0.19
   },
   "cave": {
    "with": "cave",
@@ -408,7 +425,8 @@
      ]
     }
    },
-   "head": 144
+   "head": 144,
+   "mb": 0.84
   },
   "desert": {
    "with": "desert",
@@ -427,7 +445,8 @@
      ]
     }
    },
-   "head": 504
+   "head": 504,
+   "mb": 6.16
   },
   "forest": {
    "with": "forest",
@@ -446,7 +465,8 @@
      ]
     }
    },
-   "head": 48
+   "head": 48,
+   "mb": 0.37
   },
   "town": {
    "with": "town",
@@ -465,7 +485,8 @@
      ]
     }
    },
-   "head": 480
+   "head": 480,
+   "mb": 7.1
   },
   "trees": {
    "with": "trees",
@@ -484,7 +505,8 @@
      ]
     }
    },
-   "head": 120
+   "head": 120,
+   "mb": 0.75
   },
   "market": {
    "with": "market",
@@ -503,7 +525,8 @@
      ]
     }
    },
-   "head": 72
+   "head": 72,
+   "mb": 1.31
   },
   "town_cut": {
    "with": "town_cut",
@@ -522,7 +545,8 @@
      ]
     }
    },
-   "head": 216
+   "head": 216,
+   "mb": 2.43
   },
   "extras": {
    "with": "extras",
@@ -541,7 +565,8 @@
      ]
     }
    },
-   "head": 72
+   "head": 72,
+   "mb": 0.37
   },
   "look_salt": {
    "with": "look_salt",
@@ -560,7 +585,8 @@
      ]
     }
    },
-   "head": 216
+   "head": 216,
+   "mb": 4.2
   },
   "look_fell": {
    "with": "look_fell",
@@ -579,7 +605,8 @@
      ]
     }
    },
-   "head": 288
+   "head": 288,
+   "mb": 6.26
   },
   "camp": {
    "with": "camp",
@@ -598,7 +625,8 @@
      ]
     }
    },
-   "head": 216
+   "head": 216,
+   "mb": 2.33
   },
   "camp_cut": {
    "with": "camp_cut",
@@ -617,7 +645,8 @@
      ]
     }
    },
-   "head": 120
+   "head": 120,
+   "mb": 0.84
   },
   "brask_landed": {
    "with": "brask_landed",
@@ -636,7 +665,8 @@
      ]
     }
    },
-   "head": 360
+   "head": 360,
+   "mb": 4.02
   },
   "brask_main_cut": {
    "with": "brask_main_cut",
@@ -655,7 +685,8 @@
      ]
     }
    },
-   "head": 264
+   "head": 264,
+   "mb": 2.33
   },
   "brask_upper_cut": {
    "with": "brask_upper_cut",
@@ -674,7 +705,8 @@
      ]
     }
    },
-   "head": 288
+   "head": 288,
+   "mb": 2.8
   },
   "brask_bits_cut": {
    "with": "brask_bits_cut",
@@ -693,7 +725,8 @@
      ]
     }
    },
-   "head": 216
+   "head": 216,
+   "mb": 1.21
   },
   "mule_parked": {
    "with": "mule_parked",
@@ -712,7 +745,8 @@
      ]
     }
    },
-   "head": 168
+   "head": 168,
+   "mb": 1.12
   },
   "mule_cut": {
    "with": "mule_cut",
@@ -731,7 +765,28 @@
      ]
     }
    },
-   "head": 168
+   "head": 168,
+   "mb": 1.12
+  },
+  "cave_cut": {
+   "with": "cave_cut",
+   "pack": "zoom_cave_cut",
+   "atlases": {
+    "cave_cut": {
+     "box": [
+      0,
+      0,
+      136,
+      78
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 312,
+   "mb": 4.58
   }
  }
 }

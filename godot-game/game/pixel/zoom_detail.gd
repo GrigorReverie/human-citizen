@@ -15,6 +15,7 @@ extends RefCounted
 const FINE_AT := [0.062, 0.080]        # metres an art pixel covers: all fine under the first (a 53 m view), all coarse over the
                                        # second (68 m), where a coarse picture's own dot is as small as the screen's
 const KEEP_S := 3.0                    # zoomed out this long: the fine pictures leave video memory
+const TAB_MB := 10.0                   # a browser tab holds at most this much of them at once, the nearest things' first (an app: all)
 const MIX_S := 0.45                    # the quickest the two are ever mixed over
 const BOOK := "res://pixel/zoom/zoom.json"
 
@@ -97,6 +98,8 @@ func tick(dt: float) -> void:
 		for n in places:
 			if places[n].has("with") and main.pieces._atlas_on.get(places[n]["with"], false) and not (at != "" and _shares(n, at)):
 				wanted[n] = true           # (a place that has that atlas's things on its own page goes before)
+	if not AppBuild.on():
+		_fit(wanted, at)
 	main.pieces.close_r = main.rig.camera.size * 1.5 + 35.0 if not wanted.is_empty() and main.pieces.close_cam == null else 0.0
 	# one place at a time, and one page an atlas: the last one's pictures fade out and go before the next one's come
 	for n in wanted:
@@ -128,6 +131,23 @@ func tick(dt: float) -> void:
 		if not places[n].has("with"):
 			on = n
 			k = held[n]["k"]
+
+
+## a tab has little room: the place's own page always, then what is his and what makes this place look like itself (rooms, ships,
+## camp, a building style, a land), then the common town kit, then the small ones, as long as they fit
+func _fit(wanted: Dictionary, at: String) -> void:
+	var sum := 0.0
+	var line := wanted.keys()
+	var styled := line.any(func(n): return String(n).begins_with("look_"))        # (a town with a style of its own: not open desert)
+	var rank := func(n: String) -> float:
+		var mb: float = places[n].get("mb", 4.0)
+		return -1.0 if n == at else mb * 0.01 if n.ends_with("_cut") or ["look", "land", "bras", "mule", "camp"].has(n.left(4)) else (0.9 if n == "desert" and not styled else 1.0 if n == "town" else 2.0 + mb)
+	line.sort_custom(func(a, b): return rank.call(a) < rank.call(b))
+	for n in line:
+		sum += places[n].get("mb", 4.0)
+		if sum > TAB_MB and n != line[0]:
+			sum -= places[n].get("mb", 4.0)
+			wanted.erase(n)
 
 
 func _shares(a: String, b: String) -> bool:

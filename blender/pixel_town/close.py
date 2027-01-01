@@ -575,6 +575,15 @@ def main():
             c = I.make(n, sc, tmp) if base in I.ITEMS else L.make(base, style, L.SLOTS, sc, tmp, whole=base not in T.INSIDE)
             print(n, c["col"].shape[1], "x", c["col"].shape[0], "%.0f s" % (time.time() - t), flush=True)
             continue
+        if n.startswith("cave:"):                    # a generated cave: cave:<id>:<seed>:<size>:<land>, with _cut for its inside
+            _, cid, seed, size, land = (n[:-4] if cut else n).split(":")
+            G = importlib.import_module("cave_gen")
+            G.register(cid, G.cave_plan.Cave(seed, size).build(), land)
+            T.build_one(cid, sc, tmp, cut=cut)
+            q = "_cut.npz" if cut else ".npz"
+            os.replace(os.path.join(OUT[0], cid + q), os.path.join(OUT[0], "w_cave_" + cid + q))
+            print(n, "%.0f s" % (time.time() - t), flush=True)
+            continue
         if (n[:-4] if cut else n) not in T.KINDS:
             print("NOT IN THE KIT", n, flush=True)
             continue
