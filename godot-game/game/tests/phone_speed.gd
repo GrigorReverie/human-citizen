@@ -10,6 +10,7 @@ var spots := {
 	"pad50": [Vector2(-12, 38), "50", "18.8"], "field14": [Vector2(66, -190), "14", "11.0"], "field50": [Vector2(66, -190), "50", "11.0"],
 	"mill50": [Vector2(3491, -635), "50", "13.0"], "salt50": [Vector2(-5204, 2104), "50", "13.0"], "road50": [Vector2(-5066, 1662), "50", "13.0"],
 	"street50": [Vector2(-3009, 180), "50", "16.5"], "street26": [Vector2(-3009, 180), "26", "16.5"], "street14": [Vector2(-3009, 180), "14", "16.5"], "halden26": [Vector2(100, -20), "26", "16.5"],
+	"grass50": [Vector2(34893, 6121), "50", "10.4"], "wood14": [Vector2(-28761, 7739), "14", "8.6"], "south25": [Vector2(75066, -19792), "25", "14.9"],
 	"far50": [Vector2(31925, -26027), "50", "16.5"], "forest50": [Vector2(1845, 197), "50", "15.0"]}
 var name_ := ""
 var out := ""
@@ -18,7 +19,7 @@ var g: Array = []
 var gh: Array = []
 var wall: Array = []
 var t0 := 0
-var o_abl := ""               # abl=noground|nopieces|last : what one part of the picture costs
+var o_abl := ""               # abl=noground|nograss|nopieces|noroad|last : what one part of the picture costs
 
 func _initialize():
 	var only := "river16"
@@ -71,6 +72,8 @@ func _ablate() -> void:
 		"noground":
 			main.ground.near.visible = false
 			main.ground.far.visible = false
+		"nograss":
+			main.grass.layers = 0
 		"nopieces":
 			main.pieces.visible = false
 		"noroad":

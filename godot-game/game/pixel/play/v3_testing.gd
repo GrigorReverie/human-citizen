@@ -186,6 +186,7 @@ func _world_rows() -> Array:
 	out.append({"k": "row", "id": "reveal", "label": "Show the whole map", "icon": "map"})
 	out.append(_sec("Screen"))
 	out.append({"k": "flip", "id": "readout", "label": "Speed readout", "icon": "bolt", "on": main.show_readout})
+	out.append({"k": "row", "id": "speed", "label": "Speed check", "sub": "Stand where it lags. The picture flickers for 15 s", "icon": "sensor"})
 	out.append(_sec("This game"))
 	if play.save.on:
 		out.append({"k": "row", "id": "save", "label": "Save now", "icon": "cargo"})
@@ -301,6 +302,9 @@ func press(id: String) -> String:
 		"reveal": return reveal()
 		"readout":
 			main.show_readout = not main.show_readout
+		"speed":
+			SpeedCheck.start(main, func(t): main.hud.toast(t, 8.0))
+			return "Stand still for 15 seconds."
 		"save": return play.press("save")
 		"back": return back()
 		"keep": return keep()
@@ -378,7 +382,7 @@ func press(id: String) -> String:
 
 ## does the menu shut itself for this one, so that he sees what it did?
 func closes(id: String) -> bool:
-	return id.get_slice(":", 0) in ["street", "jump", "raiders", "meet", "ship", "rover", "ships_home", "squad", "idea", "talks"]
+	return id.get_slice(":", 0) in ["street", "jump", "raiders", "meet", "ship", "rover", "ships_home", "squad", "idea", "talks", "speed"]
 
 
 # ------------------------------------------------------------------ places

@@ -134,6 +134,8 @@ func report_facts() -> Dictionary:
 	d["played_s"] = int(Time.get_ticks_msec() / 1000)
 	d["cap"] = FrameCap.cap_fps
 	d["code_ms"] = snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1)      # (the worst of the last second)
+	if main and main.get("_clock_b") != null:
+		d["script_ms"] = snappedf(float(main._clock_b.ms), 0.1)      # (usual, the last 30 frames)
 	d["physics_ms"] = snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1)
 	d["objects"] = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	d["nodes"] = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))

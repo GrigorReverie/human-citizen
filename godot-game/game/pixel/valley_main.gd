@@ -232,7 +232,6 @@ func _ready() -> void:
 		grass = LongGrass.new()
 		add_child(grass)
 		grass.setup(pieces.lib)
-		grass.planet = ground.planet
 		grass.pop_old = opts.get("grasspop", "0") == "1"
 	cs = CaptainSprite.new()
 	captain.add_child(cs)
@@ -327,8 +326,7 @@ func _ready() -> void:
 	_mule_gain()
 	if grass != null:
 		_pieces_mats.append(grass.mat)
-		grass.mat.set_shader_parameter("hmap", ground.tex_h)
-		grass.mat.set_shader_parameter("kmap", ground.tex_k)
+		grass.setup_land(ground.tex_h, ground.tex_k, ground.planet)
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
 	hour_s = maxf(1.0, float(opts.get("hour_s", "75")))
