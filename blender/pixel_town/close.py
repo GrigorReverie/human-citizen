@@ -16,6 +16,7 @@ import time
 
 import bpy
 import numpy as np
+from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -514,8 +515,20 @@ def edges(a, nv, hh):
 OUT = [""]
 
 
+T_AO = T.ao_pass
+
+
+def soft_corners(b, sc, tmp, ground=True):
+    """the corner shading at half the size: it is soft by nature, and it takes most of the time a picture costs"""
+    sc.render.resolution_percentage = 50
+    r = T_AO(b, sc, tmp, ground)
+    sc.render.resolution_percentage = 100
+    q = np.where(r[..., 3] > .02, r[..., 0] / np.maximum(r[..., 3], 1e-6), 1.0)
+    return ndimage.zoom(ndimage.median_filter(q, 3), 2, order=1, grid_mode=True, mode="nearest")[..., None]
+
+
 def keep(name, a, col, nv, hh, aor, cw, ch, anchor_px):
-    ao = np.clip(aor[..., 0] / np.maximum(a, 1e-6), 0, 1)
+    ao = np.clip(aor[..., 0], 0, 1)
     e = edges(a, nv, hh)
     rng = np.random.default_rng(5)
     rub = rng.random((a.shape[0] // 12 + 2, a.shape[1] // 12 + 2)).repeat(12, 0).repeat(12, 1)[:a.shape[0], :a.shape[1]]
@@ -548,7 +561,7 @@ def main():
     if "+" in sys.argv[2]:                       # a building style's own (layers.py) and its people's things (items.py)
         L, I = importlib.import_module("layers"), importlib.import_module("items")
     T.MPP, T.SS, C.SS = fine, 2, 2
-    C.CLOSE[0], T.CLOSE_ONLY[0] = surface, keep
+    C.CLOSE[0], T.CLOSE_ONLY[0], T.ao_pass = surface, keep, soft_corners
     sc = C.reset()
     tmp = "/tmp/close_%d.exr" % os.getpid()
     for n in sys.argv[2].split(","):

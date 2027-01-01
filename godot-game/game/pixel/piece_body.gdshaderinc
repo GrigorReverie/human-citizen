@@ -274,7 +274,7 @@ void vertex() {
 		// past the dressed ground (px_lod.w m round the focus) the far canopy stands in for the forest: a tree gives way
 		// to it over the outer quarter, so trees never pop in as their ground is dressed, nor end along a hard line
 		float dd0 = distance(base.xz, px_focus.xz);
-		edge_k = 1.0 - smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, dd0);
+		edge_k = 1.0 - smoothstep(0.86 * px_lod.w, 0.97 * px_lod.w, dd0);
 	}
 	if (lod_tree > 0.5 && (tree_canopy() > 0.995 || edge_k < 0.01) && sway > 0.01 && hgt > 4.0) {
 		wv = vec3(0.0, -1.0e5, 0.0);          // all canopy: the tree is not drawn at all (no pixels to light)
@@ -608,12 +608,11 @@ void fragment() {
 				// walls now take their true point, stepped out along the wall's own normal (and up) so the march clears
 				// the building's own cell. People's shadows are read there too; a wall facing the sun loses more light
 				// than the ground does, so their share is eased to read as the same shadow.
-				vec3 nm = n;
-				if (relief > 0.5) {
-					vec2 mxy = nsum / 9.0 * 2.0 - 1.0;
-					mxy.x *= sign(nflip + 0.0001);
-					nm = normalize((INV_VIEW_MATRIX * vec4(mxy, sqrt(max(0.0, 1.0 - dot(mxy, mxy))), 0.0)).xyz);
-				}
+				// (the wall as a whole, from nine dots: the joint between two bricks faces up for one dot, read the shade like
+				// a roof would and stood there as a bright speck on a shaded wall)
+				vec2 mxy = nsum / 9.0 * 2.0 - 1.0;
+				mxy.x *= sign(nflip + 0.0001);
+				vec3 nm = normalize((INV_VIEW_MATRIX * vec4(mxy, sqrt(max(0.0, 1.0 - dot(mxy, mxy))), 0.0)).xyz);
 				vec3 nw = normalize(vec3(nm.x, 0.0, nm.z) + vec3(0.0, 0.001, 0.0));
 				if (relief > 0.5) {
 					nw = nm.z > -nm.x ? vec3(0.0, 0.0, 1.0) : vec3(-1.0, 0.0, 0.0);      // (street blocks have two walls in view: every pixel of one steps out the same way)
@@ -649,6 +648,9 @@ void fragment() {
 					if (relief < 0.5) {
 						v = mix(px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy), v, up);
 					}
+				}
+				if (up < 0.9 && nm.y < 0.85 && dot(nw, sun_dir) < 0.0) {
+					v = 0.0;                          // (a wall with its back to the sun, its joints and all)
 				}
 				vis = v * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
 			} else {

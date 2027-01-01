@@ -49,6 +49,7 @@ def main():
             BR.do_pods(sc, tmp, OUT, (0,))
         else:
             import brask_decks as D
+            C.CLOSE[0] = None                           # (the rooms paint their own plates, as the Mule does)
             D.BR.MPP, D.BR.keep = BR.MPP, BR.keep
             if job == "bits":
                 D.do_bits(sc, tmp, OUT)

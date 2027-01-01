@@ -120,8 +120,16 @@ func dress(key: Vector2i, small: bool) -> void:
 		var gv := pl.grove(x, z)
 		var slope := 1.0 - 1.0 / sqrt(1.0 + w.y * w.y + w.z * w.z)
 		var want := lerpf(float(kit["open"]), float(kit["tree"]), gv.x)
+		var gap: float = kit["gap"]
+		if roll < want * 2.4 and slope < 0.16:
+			# 01-01 (Grigor from the ship: "the terrain looks repetitive"): trees at even distances read as a pattern, so they
+			# keep company: thick in some stretches of a few hundred metres, next to none in others, some nearly touching
+			var herd := clampf((gap - 6.0) / 12.0, 0.0, 0.9)      # (a closed wood stays one: the far canopy draws the same groves)
+			var far := pl.grove((x + pl.origin.x) * 0.17 + 311.0, (z + pl.origin.y) * 0.17 + 97.0)
+			want *= lerpf(1.0, 2.4 * smoothstep(0.42, 0.72, far.y), herd)
+			gap *= lerpf(1.0, 0.3 + 1.1 * rng.randf() * rng.randf(), herd)
 		if roll < want and slope < 0.16:
-			_big(_pick(rng, kit["trees"]), x, z, w, rng, stood, float(kit["gap"]), whole)
+			_big(_pick(rng, kit["trees"]), x, z, w, rng, stood, gap, whole)
 			continue
 		roll = rng.randf()
 		if slope > 0.13:

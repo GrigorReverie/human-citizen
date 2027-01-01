@@ -5,6 +5,7 @@ import os
 import sys
 
 import numpy as np
+import trunks
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,6 +82,8 @@ for land in dict.fromkeys(p[0] for p in PIECES.values()):
             t = c["card"]
             page[ty:ty + t.shape[0], tx:tx + t.shape[1]] = t
             s = round(float(c["card_m"]), 3)
+            fixed = trunks.one_trunk(t, round(h, 2), s, n) if kind == "tree" else None      # (the trunk alone stands under its crown)
+            page[ty:ty + t.shape[0], tx:tx + t.shape[1]] = t if fixed is None else fixed[0]
             e["top"] = {"img": "res://pixel/lands/top/%s_tops.png" % atlas, "rect": [tx, ty, t.shape[1], t.shape[0]], "range": round(h, 2), "size": [s, s]}
         lib["pieces"][n] = e
     col, nh = C._atlas_bleed()(col, nh)

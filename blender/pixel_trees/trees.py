@@ -293,6 +293,9 @@ def main():
         card[..., 0] = np.clip(H * 255.0, 0, 255).astype(np.uint8)
         card[..., 1] = np.clip(L * 255.0, 0, 255).astype(np.uint8)
         card[..., 3] = np.where(cov & (H * rng_h > 0.05), 255, 0).astype(np.uint8)
+        import trunks
+        fixed = trunks.one_trunk(card, rng_h, n * TOP_MPP)
+        card = card if fixed is None else fixed[0]
         Image.fromarray(card).save(os.path.join(out, "top", name + "_r_hb.png"))
         cells.append({"name": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
                       "anchor": [cw / 2.0 - x0, ch - cell.anchor_px - y0], "h": h, "sway": sway, "fr": fr, "edge": edge,

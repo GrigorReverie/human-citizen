@@ -513,6 +513,8 @@ void fragment() {
 	float b1 = px_noise(nz / 9.0);
 	float b2 = px_noise(nz / 40.0 + 3.0);
 	float detail = 1.0 - smoothstep(60.0, 260.0, view_m);
+	vec4 ft = far_tones(nz, b2);
+	float air = smoothstep(90.0, 300.0, view_m);      // from high up the patches of a few metres melt into the broad ones
 	// dry ground palette (style guide: ochre sand, pale wash, cracked clay), display space
 	vec3 sand = mix(vec3(0.84, 0.62, 0.41), vec3(0.89, 0.69, 0.47), b1);
 	sand = mix(sand, vec3(0.80, 0.56, 0.37), smoothstep(0.55, 0.8, b2) * 0.7);
@@ -612,6 +614,13 @@ void fragment() {
 		float lum = dot(sand, vec3(0.42, 0.40, 0.18)) / 0.655;
 		vec3 pc = paint.rgb * mix(1.0, lum, 0.8) * (0.93 + 0.14 * smoothstep(0.25, 0.75, b2)) * (1.0 + (s2 - 0.5) * 0.05);
 		sand = mix(sand, pc, paint.a);
+	}
+	if (sand_w > 0.004) {
+		// pale pans, darker gravel, the wind's streaks and here and there the line of a dry wash
+		vec3 wide_c = mix(vec3(0.86, 0.85, 0.86), vec3(1.10, 1.09, 1.05), smoothstep(0.15, 0.85, ft.x)) * mix(vec3(1.06, 1.0, 0.92), vec3(0.95, 1.0, 1.06), ft.y);
+		wide_c *= 1.0 + (ft.z - 0.5) * 0.13;
+		wide_c *= 1.0 + ft.w * 0.10 * smoothstep(0.35, 0.65, ft.y);
+		sand *= mix(vec3(1.0), wide_c, smoothstep(40.0, 140.0, sq));
 	}
 	// where this spot lies on the painted covers, what this land lays down, and the size of a dot there
 	vec2 gp = gs_spot(nz, wpos.y, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz));
@@ -726,6 +735,12 @@ void fragment() {
 		float lush = smoothstep(0.3, 0.75, px_noise(mq / 7.0 + 11.0 + b1 * 1.5));
 		float dry = smoothstep(0.55, 0.85, px_noise(mq / 12.0 + 41.0 + b2)) * (1.0 - edge_t * 0.6);
 		float tall = clamp(smoothstep(0.5, 0.78, px_noise(mq / 5.0 + 23.0 + b2 * 2.0)) + edge_t, 0.0, 1.0);
+		if (pgrass) {
+			// some stretches green, some bleached, and from the ship only those
+			lush = clamp(mix(lush, 0.5, air * 0.75) + (ft.y - 0.5) * 1.1, 0.0, 1.0);
+			dry = clamp(mix(dry, 0.35, air * 0.75) + (ft.x - 0.5) * 1.2 + (ft.z - 0.5) * 0.35, 0.0, 1.0);
+			tall = mix(tall, smoothstep(0.35, 0.75, ft.z), air * 0.6);
+		}
 		float bare = smoothstep(0.78, 0.95, px_noise(mq / 3.2 + 71.0 + wn * 0.6)) * (1.0 - tall) * (1.0 - edge_t);
 		vec3 gr = mix(vec3(0.43, 0.56, 0.24), vec3(0.32, 0.48, 0.19), lush);
 		gr = mix(gr, vec3(0.58, 0.58, 0.31), dry * 0.7);
@@ -734,8 +749,19 @@ void fragment() {
 			gr = mix(gr, paint.rgb * vec3(1.24, 1.12, 0.94) + 0.02, dry * 0.8);
 		}
 		gr = mix(gr, gr * vec3(0.90, 0.94, 0.88), tall * 0.5);      // long grass holds more shade
-		vec4 gpx = gs_two(GS_TURF, GS_THATCH, clamp(cov.x * 1.4 - 0.35 + (dry - 0.4) * 0.5 + (wn - 0.5) * 1.3, 0.0, 1.0), gr, gp, gpx_m);
-		if (bare > 0.0) {
+		vec4 gpx = vec4(gr, 0.5);
+		if (detail > 0.0) {
+			gpx = gs_two(GS_TURF, GS_THATCH, clamp(cov.x * 1.4 - 0.35 + (dry - 0.4) * 0.5 + (wn - 0.5) * 1.3, 0.0, 1.0), gr, gp, gpx_m);
+		}
+		if (air > 0.0 && px_m < 1.6) {
+			// from the ship the grass is a pelt: clumps lit on the sun's side, thicker and thinner by the wind's streaks
+			vec2 cq = nz / 3.4 + vec2(b2, b1) * 1.3;
+			vec2 cs = sun_dir.xz * 0.32;
+			float cl = px_noise(cq) * 0.6 + px_noise(cq * 2.3 + 5.0) * 0.4;
+			float cl2 = px_noise(cq + cs) * 0.6 + px_noise(cq * 2.3 + 5.0 + cs * 2.3) * 0.4;
+			gr *= 1.0 + ((cl - cl2) * 0.55 + (cl - 0.5) * 0.16) * air * (0.6 + 0.8 * ft.z) * (1.0 - smoothstep(0.8, 1.6, px_m));
+		}
+		if (bare > 0.0 && detail > 0.0) {
 			vec3 loam = pgrass ? mix(vec3(0.47, 0.39, 0.27), paint.rgb * vec3(0.95, 0.80, 0.72), 0.5) : vec3(0.47, 0.39, 0.27);
 			vec4 so = gs_sheet(GS_SOIL, gp, gpx_m);
 			loam = mix(loam, gr, 0.35);
@@ -1352,11 +1378,11 @@ void fragment() {
 		// full past it
 		// and past the buffer's square when the forest is drawn as canopy anyway, over a soft band; and everywhere from
 		// high up (view 700..1000 m, ~250 m up and more): trees can't be dressed as fast as she flies up there
-		float out_k = px_lod.w > 0.0 ? max(max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)),
+		float out_k = px_lod.w > 0.0 ? max(max(smoothstep(0.86 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)),
 				(1.0 - smoothstep(0.0, 0.12, edge)) * px_lod.x), smoothstep(700.0, 1000.0, px_lod.y)) * far_canopy
 				: (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy * px_lod.x;
 		if (pl_wood) {
-			out_k = max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)), smoothstep(300.0, 480.0, px_lod.y));
+			out_k = max(smoothstep(0.86 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)), smoothstep(300.0, 480.0, px_lod.y));
 		}
 		vec4 kq = out_k > 0.0 ? land_k(q.xz) : vec4(0.0);
 		float fr = kq.r;

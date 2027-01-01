@@ -1,11 +1,13 @@
 extends SceneTree
 ## Stills and video memory of a place at several zooms: one launch, one place after the other.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 786x1704 --fixed-fps 60 --path . -s res://tests/zoom_shots.gd --
+##   fly=58 (from the ship, that many metres up; the view is then the ship's own unless zoom is over 0)
 ##   out=/tmp/z shots=name:x:z:zoom[:hour];... (x = @forest: out in that land of the planet, z = metres to the right of where he lands) [opts=k:v;k:v] [tex=1] (tex=1: the largest pictures held in video memory)
 var out := "/tmp/z"
 var shots: Array = []
 var o := {"time_run": "0", "save": "0", "hud": "0", "fps": "0", "readout": "0", "welcome": "0", "wx": "0"}
 var tex := false
+var fly := 0.0
 var i := 0
 var f := 0
 var main
@@ -23,6 +25,8 @@ func _initialize() -> void:
 		elif a.begins_with("opts="):
 			for kv in a.substr(5).split(";"):
 				o[kv.get_slice(":", 0)] = kv.get_slice(":", 1).replace("|", ";")
+		elif a.begins_with("fly="):
+			fly = float(a.substr(4))
 		elif a == "tex=1":
 			tex = true
 	DirAccess.make_dir_recursive_absolute(out)
@@ -55,11 +59,20 @@ func _process(_d) -> bool:
 		var to := Vector3(spot.x + float(sh[2]), 0, spot.z - float(sh[2]))
 		to.y = main.ground.height_at(to.x, to.z)
 		main.captain.position = to
+	if fly > 0.0 and f == 120:
+		if main.ship == null:
+			main._ship_at = main.captain.position
+			main.opts["falt"] = str(fly)
+			main._take_off(true)
+		main.core.pos = Vector2(main.captain.position.x, main.captain.position.z)
+		main.core.y = main.ground.height_at(main.core.pos.x, main.core.pos.y) + fly
+		if float(sh[3]) > 0.0:
+			main.rig._goal = float(sh[3])
 	if f == 4 and i > 0 and sh[1][0] != "@":
 		var s: PackedStringArray = sh
 		main.captain.position = Vector3(float(s[1]), main.captain.position.y, float(s[2]))
 		main.rig._goal = float(s[3])
-	if f == (345 if i == 0 or sh[1][0] == "@" else 245):
+	if f == 345:
 		var n: String = shots[i].get_slice(":", 0)
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
 		print("SHOT %s view %.1f m, world %s, %.1f MB video, %d draws, at %s" % [n, main.rig.camera.size, main.pixel.low_size(), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,

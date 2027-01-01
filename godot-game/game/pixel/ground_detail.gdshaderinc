@@ -95,3 +95,18 @@ vec3 gs_flowers(vec3 c, vec2 sv, vec2 mq, float g, float detail) {
 	}
 	return c;
 }
+
+// ---------------------------------------------------------------------------------------------------------------- from the ship
+// What a land shows over hundreds of metres (01-01, Grigor in the air: "The terrain looks repetitive from the ship view").
+// The biggest pattern in the ground was 40 m wide, so a picture 400 m high held the same ten patches ten times over. Four
+// wide ones, bent by each other so that no grid shows: x, y broad stretches about 230 and 100 m wide, 0..1; z the wind's
+// long streaks, 0..1; w the line of a dry wash, 0..1. They are the land's own, the same at every zoom: on foot they only
+// make one place a little paler, greener or barer than the next.
+vec4 far_tones(vec2 nz, float b2) {
+	float w1 = px_noise(nz / 230.0 + 19.0);
+	float w2 = px_noise(nz / 97.0 + vec2(w1, b2) * 0.9 + 47.0);
+	vec2 wp = nz + (vec2(w2, w1) - 0.5) * 70.0;
+	float st = px_noise(vec2(dot(wp, vec2(0.83, 0.56)) / 120.0, dot(wp, vec2(-0.56, 0.83)) / 13.0) + 7.0);
+	float r = abs(px_noise(wp / 170.0 + 5.0) - 0.5) + (b2 - 0.5) * 0.02;
+	return vec4(w1, w2, st, 1.0 - smoothstep(0.004, 0.030, r));
+}

@@ -93,18 +93,21 @@ func tick(dt: float) -> void:
 	var wanted := {}
 	if at != "" and to > 0.0:
 		wanted[at] = true
-	if main.pieces.close_cam == null and to > 0.0:
+	if to > 0.0:
 		for n in places:
-			if places[n].has("with") and main.pieces._atlas_on.get(places[n]["with"], false):
-				wanted[n] = true
-	main.pieces.close_r = main.rig.camera.size * 1.5 + 35.0 if not wanted.is_empty() else 0.0
-	# one place at a time: the last one's pictures fade out and go before the next one's come
-	var busy := false
-	for n in held:
-		if not places[n].has("with") and n != at and float(held[n]["k"]) > 0.0:
-			busy = true
+			if places[n].has("with") and main.pieces._atlas_on.get(places[n]["with"], false) and not (at != "" and _shares(n, at)):
+				wanted[n] = true           # (a place that has that atlas's things on its own page goes before)
+	main.pieces.close_r = main.rig.camera.size * 1.5 + 35.0 if not wanted.is_empty() and main.pieces.close_cam == null else 0.0
+	# one place at a time, and one page an atlas: the last one's pictures fade out and go before the next one's come
 	for n in wanted:
-		if not held.has(n) and not (busy and n == at):
+		var busy := false
+		for o in held.keys():
+			if o != n and not wanted.has(o) and (_shares(o, n) or not places[n].has("with") and not places[o].has("with")):
+				if float(held[o]["k"]) > 0.0:
+					busy = true
+				else:
+					_drop(o)
+		if not held.has(n) and not busy:
 			held[n] = {"k": 0.0, "asked": 0.0, "away": 0.0, "page": null}
 	for n in held.keys():
 		var h: Dictionary = held[n]
@@ -117,7 +120,7 @@ func tick(dt: float) -> void:
 		h["k"] = step_k(h["k"], to if ready and go else 0.0, dt)
 		for a in _atlases(n):
 			(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine_k", h["k"] if ready else 0.0)
-		if h["k"] <= 0.0 and not w and (at != "" and to > 0.0 and not places[n].has("with") or h["away"] > (120.0 if AppBuild.on() else KEEP_S)):
+		if h["k"] <= 0.0 and h["away"] > (120.0 if AppBuild.on() else KEEP_S):
 			_drop(n)
 	on = ""
 	k = 0.0
@@ -125,6 +128,10 @@ func tick(dt: float) -> void:
 		if not places[n].has("with"):
 			on = n
 			k = held[n]["k"]
+
+
+func _shares(a: String, b: String) -> bool:
+	return places[a].get("atlases", {}).keys().any(func(x): return places[b].get("atlases", {}).has(x))
 
 
 func _atlases(n: String) -> Array:

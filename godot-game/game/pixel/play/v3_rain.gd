@@ -38,6 +38,7 @@ var _bolt := 9.0
 var _flash_t := -1.0
 var _tint: MeshInstance3D
 var _fall: MeshInstance3D
+var _hull: MeshInstance3D           # the rain on a ship in the air
 var _fog: MeshInstance3D
 var _snow: MeshInstance3D
 var snow_k := 0.0                   # how much of the snow land he is in (snow falls only there)
@@ -343,6 +344,7 @@ func _make() -> void:
 	elif _tint == null:
 		_tint = _quad("RainTint", "res://pixel/fx/rain_tint.gdshader", 108)
 		_fall = _quad("RainFall", "res://pixel/fx/rain_fall.gdshader", 109)
+		_hull = _quad("RainShip", "res://pixel/fx/rain_ship.gdshader", 109)
 
 
 ## the lamps, for their mirror in the puddles (valley_main hands them over with everybody else's)
@@ -352,6 +354,14 @@ func lamps(gp: Array, gc: Array, n: int) -> void:
 		m.set_shader_parameter("glow_p", gp)
 		m.set_shader_parameter("glow_c", gc)
 		m.set_shader_parameter("glow_n", n)
+
+
+## the ship while she flies: her belly's middle and how far round it she reaches (w 0 = she stands, or is not here)
+func _ship_up() -> Vector4:
+	if main.ship == null or not main.ship.is_visible_in_tree():
+		return Vector4.ZERO
+	var p: Vector3 = main.ship.global_position
+	return Vector4(p.x, p.y, p.z, main.sk.shadow_r * 1.6 + 12.0)
 
 
 func _draw() -> void:
@@ -364,10 +374,13 @@ func _draw() -> void:
 		var wet: bool = wetting() or soak > 0.0 or creek > 0.0
 		_tint.visible = wet
 		_fall.visible = wet
+		var up := _ship_up()
+		_hull.visible = wet and up.w > 0.0
 		if wet:
-			for n in [_tint, _fall]:
+			for n in [_tint, _fall, _hull]:
 				var m: ShaderMaterial = n.material_override
 				main.storm.phone_view(m)
+				m.set_shader_parameter("ship_up", up)
 				m.set_shader_parameter("st", _clock)
 				m.set_shader_parameter("rain", rain())
 				m.set_shader_parameter("squall", squall())

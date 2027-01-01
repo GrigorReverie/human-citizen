@@ -88,7 +88,6 @@
    "head": 528.0
   },
   "land_desert": {
-   "land": "desert",
    "pack": "zoom_land_desert",
    "atlases": {
     "land_desert": {
@@ -104,10 +103,10 @@
      ]
     }
    },
-   "head": 96.0
+   "head": 96.0,
+   "with": "land_desert"
   },
   "land_dunes": {
-   "land": "dunes",
    "pack": "zoom_land_dunes",
    "atlases": {
     "land_dunes": {
@@ -123,10 +122,10 @@
      ]
     }
    },
-   "head": 72.0
+   "head": 72.0,
+   "with": "land_dunes"
   },
   "land_salt": {
-   "land": "salt",
    "pack": "zoom_land_salt",
    "atlases": {
     "land_salt": {
@@ -142,10 +141,10 @@
      ]
     }
    },
-   "head": 72.0
+   "head": 72.0,
+   "with": "land_salt"
   },
   "land_canyon": {
-   "land": "canyon",
    "pack": "zoom_land_canyon",
    "atlases": {
     "land_canyon": {
@@ -161,10 +160,10 @@
      ]
     }
    },
-   "head": 168.0
+   "head": 168.0,
+   "with": "land_canyon"
   },
   "land_high": {
-   "land": "high",
    "pack": "zoom_land_high",
    "atlases": {
     "land_high": {
@@ -180,10 +179,10 @@
      ]
     }
    },
-   "head": 72.0
+   "head": 72.0,
+   "with": "land_high"
   },
   "land_forest": {
-   "land": "forest",
    "pack": "zoom_land_forest",
    "atlases": {
     "land_forest": {
@@ -197,24 +196,12 @@
       0.0,
       0.0
      ]
-    },
-    "land_grass": {
-     "box": [
-      0.0,
-      50.0,
-      4.0,
-      53.0
-     ],
-     "map": [
-      23.0,
-      -50.0
-     ]
     }
    },
-   "head": 384.0
+   "head": 384.0,
+   "with": "land_forest"
   },
   "land_grass": {
-   "land": "grass",
    "pack": "zoom_land_grass",
    "atlases": {
     "land_grass": {
@@ -230,43 +217,31 @@
      ]
     }
    },
-   "head": 216.0
+   "head": 216.0,
+   "with": "land_grass"
   },
   "land_snow": {
-   "land": "snow",
    "pack": "zoom_land_snow",
    "atlases": {
     "snow": {
      "box": [
-      0,
-      0,
-      113,
-      39
+      0.0,
+      0.0,
+      113.0,
+      39.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 168
+   "head": 168.0,
+   "with": "snow"
   },
   "land_wetland": {
-   "land": "wetland",
    "pack": "zoom_land_wetland",
    "atlases": {
-    "land_grass": {
-     "box": [
-      0.0,
-      50.0,
-      4.0,
-      53.0
-     ],
-     "map": [
-      32.0,
-      -50.0
-     ]
-    },
     "land_wetland": {
      "box": [
       0.0,
@@ -280,10 +255,10 @@
      ]
     }
    },
-   "head": 144.0
+   "head": 144.0,
+   "with": "land_wetland"
   },
   "land_coast": {
-   "land": "coast",
    "pack": "zoom_land_coast",
    "atlases": {
     "land_coast": {
@@ -299,24 +274,12 @@
      ]
     }
    },
-   "head": 168.0
+   "head": 168.0,
+   "with": "land_coast"
   },
   "land_jungle": {
-   "land": "jungle",
    "pack": "zoom_land_jungle",
    "atlases": {
-    "land_forest": {
-     "box": [
-      8.0,
-      82.0,
-      18.0,
-      88.0
-     ],
-     "map": [
-      38.0,
-      -82.0
-     ]
-    },
     "land_jungle": {
      "box": [
       0.0,
@@ -328,24 +291,12 @@
       0.0,
       0.0
      ]
-    },
-    "land_wetland": {
-     "box": [
-      7.0,
-      25.0,
-      12.0,
-      30.0
-     ],
-     "map": [
-      49.0,
-      -25.0
-     ]
     }
    },
-   "head": 240.0
+   "head": 240.0,
+   "with": "land_jungle"
   },
   "land_lava": {
-   "land": "lava",
    "pack": "zoom_land_lava",
    "atlases": {
     "land_lava": {
@@ -361,86 +312,452 @@
      ]
     }
    },
-   "head": 120.0
+   "head": 120.0,
+   "with": "land_lava"
   },
-  "valley": {
-   "land": "valley",
-   "pack": "zoom_valley",
+  "look_forest": {
+   "with": "look_forest",
+   "pack": "zoom_look_forest",
    "atlases": {
-    "blender": {
+    "look_forest": {
      "box": [
-      12.0,
-      0.0,
-      24.0,
-      6.0
+      0,
+      0,
+      256,
+      75
      ],
      "map": [
-      651.0,
-      0.0
-     ]
-    },
-    "cave": {
-     "box": [
-      0.0,
-      0.0,
-      31.0,
-      33.0
-     ],
-     "map": [
-      508.0,
-      0.0
-     ]
-    },
-    "desert": {
-     "box": [
-      1.0,
-      2.0,
-      256.0,
-      125.0
-     ],
-     "map": [
-      -1.0,
-      -2.0
-     ]
-    },
-    "forest": {
-     "box": [
-      63.0,
-      0.0,
-      152.0,
-      8.0
-     ],
-     "map": [
-      511.0,
-      0.0
-     ]
-    },
-    "town": {
-     "box": [
-      0.0,
-      23.0,
-      253.0,
-      115.0
-     ],
-     "map": [
-      255.0,
-      -23.0
-     ]
-    },
-    "trees": {
-     "box": [
-      0.0,
-      0.0,
-      35.0,
-      30.0
-     ],
-     "map": [
-      539.0,
-      0.0
+      0,
+      0
      ]
     }
    },
-   "head": 504.0
+   "head": 312
+  },
+  "look_dune": {
+   "with": "look_dune",
+   "pack": "zoom_look_dune",
+   "atlases": {
+    "look_dune": {
+     "box": [
+      0,
+      0,
+      256,
+      57
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 240
+  },
+  "look_canyon": {
+   "with": "look_canyon",
+   "pack": "zoom_look_canyon",
+   "atlases": {
+    "look_canyon": {
+     "box": [
+      0,
+      0,
+      252,
+      76
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 312
+  },
+  "blender": {
+   "with": "blender",
+   "pack": "zoom_blender",
+   "atlases": {
+    "blender": {
+     "box": [
+      0,
+      0,
+      24,
+      6
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 24
+  },
+  "cave": {
+   "with": "cave",
+   "pack": "zoom_cave",
+   "atlases": {
+    "cave": {
+     "box": [
+      0,
+      0,
+      31,
+      33
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 144
+  },
+  "desert": {
+   "with": "desert",
+   "pack": "zoom_desert",
+   "atlases": {
+    "desert": {
+     "box": [
+      0,
+      78,
+      256,
+      125
+     ],
+     "map": [
+      0,
+      -78
+     ]
+    }
+   },
+   "head": 192
+  },
+  "forest": {
+   "with": "forest",
+   "pack": "zoom_forest",
+   "atlases": {
+    "forest": {
+     "box": [
+      63,
+      0,
+      152,
+      8
+     ],
+     "map": [
+      -63,
+      0
+     ]
+    }
+   },
+   "head": 48
+  },
+  "town": {
+   "with": "town",
+   "pack": "zoom_town",
+   "atlases": {
+    "town": {
+     "box": [
+      0,
+      0,
+      253,
+      115
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 480
+  },
+  "trees": {
+   "with": "trees",
+   "pack": "zoom_trees",
+   "atlases": {
+    "trees": {
+     "box": [
+      0,
+      0,
+      35,
+      30
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 120
+  },
+  "market": {
+   "with": "market",
+   "pack": "zoom_market",
+   "atlases": {
+    "market": {
+     "box": [
+      0,
+      0,
+      241,
+      15
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 72
+  },
+  "town_cut": {
+   "with": "town_cut",
+   "pack": "zoom_town_cut",
+   "atlases": {
+    "town_cut": {
+     "box": [
+      0,
+      0,
+      178,
+      50
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 216
+  },
+  "extras": {
+   "with": "extras",
+   "pack": "zoom_extras",
+   "atlases": {
+    "extras": {
+     "box": [
+      5,
+      15,
+      128,
+      29
+     ],
+     "map": [
+      -5,
+      -15
+     ]
+    }
+   },
+   "head": 72
+  },
+  "look_salt": {
+   "with": "look_salt",
+   "pack": "zoom_look_salt",
+   "atlases": {
+    "look_salt": {
+     "box": [
+      0,
+      0,
+      254,
+      52
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 216
+  },
+  "look_fell": {
+   "with": "look_fell",
+   "pack": "zoom_look_fell",
+   "atlases": {
+    "look_fell": {
+     "box": [
+      0,
+      0,
+      256,
+      72
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 288
+  },
+  "camp": {
+   "with": "camp",
+   "pack": "zoom_camp",
+   "atlases": {
+    "camp": {
+     "box": [
+      0,
+      0,
+      127,
+      52
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 216
+  },
+  "camp_cut": {
+   "with": "camp_cut",
+   "pack": "zoom_camp_cut",
+   "atlases": {
+    "camp_cut": {
+     "box": [
+      0,
+      0,
+      34,
+      29
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 120
+  },
+  "brask_landed": {
+   "with": "brask_landed",
+   "pack": "zoom_brask_landed",
+   "atlases": {
+    "brask_landed": {
+     "box": [
+      0,
+      0,
+      123,
+      88
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 360
+  },
+  "brask_main_cut": {
+   "with": "brask_main_cut",
+   "pack": "zoom_brask_main_cut",
+   "atlases": {
+    "brask_main_cut": {
+     "box": [
+      0,
+      0,
+      93,
+      64
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 264
+  },
+  "brask_upper_cut": {
+   "with": "brask_upper_cut",
+   "pack": "zoom_brask_upper_cut",
+   "atlases": {
+    "brask_upper_cut": {
+     "box": [
+      0,
+      0,
+      96,
+      68
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 288
+  },
+  "brask_bits_cut": {
+   "with": "brask_bits_cut",
+   "pack": "zoom_brask_bits_cut",
+   "atlases": {
+    "brask_bits_cut": {
+     "box": [
+      0,
+      0,
+      32,
+      51
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 216
+  },
+  "mule_parked": {
+   "with": "mule_parked",
+   "pack": "zoom_mule_parked",
+   "atlases": {
+    "mule_parked": {
+     "box": [
+      0,
+      0,
+      62,
+      41
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 168
+  },
+  "mule_cut": {
+   "with": "mule_cut",
+   "pack": "zoom_mule_cut",
+   "atlases": {
+    "mule_cut": {
+     "box": [
+      0,
+      0,
+      31,
+      41
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 168
+  },
+  "anvil": {
+   "at": [
+    760.0,
+    -430.0
+   ],
+   "half": [
+    80.0,
+    70.0
+   ],
+   "pack": "zoom_anvil",
+   "atlases": {
+    "desert": {
+     "box": [
+      0,
+      2,
+      256,
+      125
+     ],
+     "map": [
+      0,
+      -2
+     ]
+    }
+   },
+   "head": 504
   }
  }
 }

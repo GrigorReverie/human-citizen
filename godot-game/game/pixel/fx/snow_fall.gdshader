@@ -8,17 +8,6 @@ uniform float storm_k = 0.0;              // 0 quiet snowfall .. 1 blizzard
 uniform vec3 him = vec3(0.0);
 uniform float see = 14.0;                 // metres seen clearly round him
 
-float h21(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * 0.1031);
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
-}
-
-void over_(inout vec3 c, inout float a, vec3 lc, float la) {
-	c = c * (1.0 - la) + lc * la;
-	a = a * (1.0 - la) + la;
-}
-
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.0, 1.0);
 }
