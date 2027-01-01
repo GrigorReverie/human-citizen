@@ -102,6 +102,8 @@ func watch() -> void:
 		var c: Vector3 = nd.global_position - main._ship_at
 		if on_feet and nd.visible and crew_last.get(n, Vector3.INF) != Vector3.INF:
 			crew_jump = maxf(crew_jump, c.distance_to(crew_last[n]))
+			if trace and c.distance_to(crew_last[n]) > 0.3:
+				print("TR f%d step %d phase '%s' t %.1f %s %s -> %s st %s" % [f, step, main.aloft.phase, main.aloft._t, n, crew_last[n], c, str(main.play.crew.posts.who.get(n, {}))])
 		crew_last[n] = c if on_feet and nd.visible else Vector3.INF
 
 func land_shown() -> int:
@@ -143,6 +145,8 @@ func _process(_d: float) -> bool:
 		return false
 	watch()
 	film()
+	if trace and main.aloft.phase == "board" and f % 15 == 0:
+		print("TR board t %.1f ramp %s %.1f on '%s' rook %s kaia %s boarding %s: %s" % [main.aloft._t, main.ramp_open, main._ramp_move, main._on_ramp(), main.play.crew.home["Rook"]["node"].global_position - main._ship_at, main.play.crew.home["Kaia"]["node"].global_position - main._ship_at, main.play.crew.yard.boarding(), str(main.play.crew.home.keys().filter(func(n): return not main.play.crew.yard.inside(n)))])
 	if trace and not main._auto.is_empty() and main._auto[0]["k"] == "move":
 		print("Y f%d lv '%s' cs %.2f cap %.2f t %.2f parent %s" % [f, main.sk.decks.level, main.cs.global_position.y - main._ship_at.y, main.captain.position.y - main._ship_at.y, main._auto[0].get("t", 0), main.cs.get_parent().name])
 	match part:
@@ -204,7 +208,8 @@ func trip() -> void:
 				ok(main.landed() and main.ground.visible and land_shown() > 0 and main.dressed(), "the land is back round her")
 				ok(absf(main._ship_at.y - main.ground.land_at(main._ship_at.x, main._ship_at.z)) < 0.3, "she stands on it")
 				shot("3_down")
-				main.ui_press("ship_ramp")
+				if not main.ramp_open and main._ramp_move <= 0.0:
+					main.ui_press("ship_ramp")
 				go(6)
 			else:
 				stuck("the trip", 200.0)

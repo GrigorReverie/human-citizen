@@ -23,6 +23,7 @@ const HIDE_S := 0.8
 const SHOW_S := 1.1
 const TURN_S := 1.7
 const UP_M := 60.0                  # m she climbs to when she only takes her up
+const WAIT_S := 40.0                # s she waits for those who are still on their way in (he can see them come, so nobody is put there)
 const CLEAR_S := 14.0               # s she waits for him to step off the ramp
 
 ## what the flight code moves when there is no picture of her: legs and pods
@@ -39,6 +40,7 @@ var out_k := 0.0                     # 0 the land as ever .. 1 dark
 var turn_k := 1.0                    # how far the picture has turned from the landed way round (0) to her real heading (1)
 var body := Frame.new()
 var _t := 0.0
+var _told := false
 var shut := false                    # she is going: the ramp is not let down again for anybody
 var _hidden := false
 var _out := []                       # what went with the light
@@ -123,6 +125,7 @@ func tick(delta: float) -> void:
 
 func _go(p: String) -> void:
 	shut = false
+	_told = false
 	phase = p
 	_t = 0.0
 
@@ -296,10 +299,13 @@ func _board() -> void:
 		return
 	var cr = main.play.crew if main.play != null else null
 	if main.ramp_open:
-		if cr != null and cr.yard.boarding() and _t < ShipYard.HOLD_UP:
+		if cr != null and cr.yard.boarding() and _t < WAIT_S:
+			if not _told:
+				_told = true
+				main.ines_says("A moment, Captain. Somebody's still on the way in.", 3.5)
 			return
 		if main._on_ramp() != "":
-			if _t > CLEAR_S:
+			if _t > WAIT_S + CLEAR_S:
 				_stay("Somebody's on the ramp. Tell me when it's clear.")
 			return
 		main.ramp_toggle(false)

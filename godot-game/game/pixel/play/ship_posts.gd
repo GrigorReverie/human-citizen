@@ -112,7 +112,7 @@ func tick(delta: float) -> void:
 ## her inside was moved by d, them with it (ShipAloft)
 func carry(d: Vector3) -> void:
 	if _at != Vector3.INF:
-		_at += d
+		_at = main._ship_at              # (not + d: rounded differently, she would count as newly landed)
 	for n in who:
 		var c: Dictionary = crew.home.get(n, crew.members().get(n, {}))
 		if not c.is_empty():
@@ -606,8 +606,11 @@ func _show(n: String, c: Dictionary) -> void:
 	var ramp: bool = p.x < main.sk.ramp_x.y
 	if ramp:
 		var w := Vector2(main._ship_at.x + p.x, main._ship_at.z + p.y)
+		var he: String = _dk().level                     # (with him upstairs the floor asked for is the one he is on)
+		_dk().level = "main" if he == "up" else he
 		var f: float = main.sk.floor_at(p.x, 0.0, main.ship_ground.low(main.sk))
 		nd.global_position = Vector3(w.x, main.ground.height_at(w.x, w.y) if is_nan(f) else maxf(main.ground.land_at(w.x, w.y), main._ship_at.y + f), w.y)
+		_dk().level = he
 	else:
 		if is_nan(y):
 			y = b.get("y", main.sk.floor_y)
