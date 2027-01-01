@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the app for the simulated iPhone, starts it upright on foot, in the city and flying, and keeps a picture and the log.
+# Builds the app for the simulated iPhone, starts it once and keeps a picture and the log.
 # Run from godot-game/app/build. What it can't tell: the real phone's speed, heat and graphics chip.
 set -eo pipefail
 out="$RUNNER_TEMP/sim"; mkdir -p "$out"
@@ -45,6 +45,7 @@ shot() {
   cp "$d"/Documents/logs/godot.log "$out/$n.godot.log" 2>/dev/null || find "$d" -name 'godot*.log' -exec cp {} "$out/$n.godot.log" \;
   tail -25 "$out/$n.godot.log" || true
 }
-shot foot 300 -- save=0 at=68,10 t=15 plainground=1 timing=1
-shot fly 180 -- save=0 fly=1 t=15 plainground=1 timing=1
-shot start 180 -- plainground=1 timing=1
+# One short start: it shows that the app opens and the whole game loads without errors. It never gets past the loading picture:
+# with no graphics chip, preparing the drawing programs takes longer than 7 minutes, even the plainest ones (pixel/app_start.gd).
+# The drawing itself is checked by mac-start.yml, on Apple's real graphics.
+shot start 90 -- plainground=1 timing=1
