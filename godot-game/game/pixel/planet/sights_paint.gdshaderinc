@@ -50,50 +50,112 @@ vec3 sp_cliff(vec3 c, vec2 nz, float u, float y, float steep, float pxm, float s
 	return o;
 }
 
-// lava: black plates that ride on it and part, redder towards the cracks, bright where it runs fast or stands open.
-// open: 0 at the shore .. 1 where it is hottest. Returns the colour it gives off (a: how much crust lies there)
-vec4 sp_lava(vec2 nz, vec2 v, float open, float t, float pxm) {
+// the colours of heat, 0 a dull red skin .. 1 nearly white, in the few steps a painter would mix
+vec3 sp_heat(float h) {
+	h = floor(clamp(h, 0.0, 1.0) * 8.0 + 0.5) / 8.0;
+	vec3 c = mix(vec3(0.26, 0.030, 0.030), vec3(0.72, 0.085, 0.030), smoothstep(0.0, 0.26, h));
+	c = mix(c, vec3(1.00, 0.30, 0.045), smoothstep(0.22, 0.50, h));
+	c = mix(c, vec3(1.00, 0.62, 0.13), smoothstep(0.48, 0.74, h));
+	return mix(c, vec3(1.00, 0.93, 0.58), smoothstep(0.72, 1.0, h));
+}
+
+// lava (01-01, Grigor: "yellow would be like glowing red, glowing basically hot lava", "Red should be like a little stream"):
+// it glows wherever it is open, marbled by its own flow, and rafts of black crust ride on it, broken into plates.
+// d: metres in from its edge, hw: half its width, v: how it runs, m/s. Returns the colour it gives off (a: crust there)
+vec4 sp_lava(vec2 nz, vec2 v, float d, float hw, float t, float pxm) {
 	vec2 q = nz - floor(nz / 512.0) * 512.0;
 	float every = 9.0;
-	// seen from higher up the plates are bigger, so the net of cracks never gets finer than the eye can take
+	bool thin = hw <= 1.6;
+	// seen from higher up everything on it is bigger, so it never gets finer than the eye can take
 	float big = pow(2.0, max(ceil(log2(max(pxm, 0.01) / 0.42)), 0.0));
-	float calm = px_noise(q / (19.0 * big) + 3.0) * 0.65 + px_noise(q / (7.0 * big)) * 0.35;      // wide sheets of crust, and where it stands open
-	open *= smoothstep(0.34, 0.66, calm);
-	vec3 sum = vec3(0.0);
-	float crust = 0.0;
-	for (int k = 0; k < 2; k++) {
-		float a = fract(t / every + float(k) * 0.5);
-		vec2 p = (q - v * (a - 0.5) * every) / (3.3 * big) + float(k) * 7.3;
-		p += (vec2(px_noise(p * 0.7), px_noise(p * 0.7 + 9.0)) - 0.5) * 1.1;
-		vec2 id = floor(p);
-		float d1 = 9.0;
-		float d2 = 9.0;
-		float who = 0.0;
-		for (int j = -1; j <= 1; j++) {
-			for (int i = -1; i <= 1; i++) {
-				vec2 g = id + vec2(float(i), float(j));
-				vec2 e = g + 0.15 + 0.7 * vec2(px_hash(g), px_hash(g + 31.0)) - p;
-				float dd = dot(e, e);
-				if (dd < d1) { d2 = d1; d1 = dd; who = px_hash(g + 5.0); } else if (dd < d2) { d2 = dd; }
-			}
-		}
-		float gap = sqrt(d2) - sqrt(d1);
-		float w = mix(0.07, 0.42, open) * mix(0.6, 1.5, who) + pxm / big * 0.10;
-		float hot = 1.0 - smoothstep(w * 0.45, w, gap);
-		float warm = 1.0 - smoothstep(w, w + 0.34, gap);
-		float dim = mix(0.45, 1.0, smoothstep(0.0, 0.35, open + 0.25 * who));
-		vec3 c = mix(vec3(0.105, 0.075, 0.078), vec3(0.175, 0.125, 0.12), who);      // the plate
-		c *= 1.0 + 0.5 * step(0.62, px_noise(p * 3.1)) * (1.0 - warm);
-		c = mix(c, vec3(0.52, 0.09, 0.035), warm * 0.85);
-		c = mix(c, vec3(1.00, 0.33, 0.06) * dim, hot);
-		c = mix(c, vec3(1.25, 0.78, 0.26), (1.0 - smoothstep(0.0, w * 0.5, gap)) * mix(0.25, 1.0, open));
-		float m = k == 0 ? abs(a * 2.0 - 1.0) : 1.0 - abs(fract(t / every) * 2.0 - 1.0);
-		m = k == 0 ? 1.0 - abs(a * 2.0 - 1.0) : m;
-		sum += c * (k == 0 ? m : 1.0 - (1.0 - abs(fract(t / every) * 2.0 - 1.0)));
-		crust += (1.0 - max(hot, warm * 0.5)) * 0.5;
+	// the glowing melt: broad slow tongues of brighter and darker heat, a finer marbling in them, and close by the skin
+	// that forms on it, drawn out into strings and wrinkles, with the bright melt between
+	float fit = big * (thin ? 0.42 : 1.0);
+	float m1 = sp_drift(q / (4.6 * fit), v / (4.6 * fit), t, every);
+	float m2 = sp_drift(q / (1.5 * fit) + m1 * 1.7, v * 1.2 / (1.5 * fit), t, 5.0);
+	float m3 = sp_drift(q / (0.55 * fit) + m2 * 1.3, v * 1.3 / (0.55 * fit), t, 3.5);
+	float close_ = smoothstep(0.11, 0.04, pxm);
+	float skin = 0.0;
+	if (close_ > 0.0) {
+		vec2 along = length(v) > 0.05 ? normalize(v) : vec2(0.8, 0.6);
+		vec2 qs = q + (vec2(m2, m3) - 0.5) * 1.1;
+		float s1 = sp_drift(vec2(dot(qs, along) / 0.62, dot(qs, vec2(-along.y, along.x)) / 0.17), vec2(length(v) / 0.62, 0.0), t, 4.0);
+		float s2 = px_noise(q / 0.11 + m3 * 2.0);
+		skin = (smoothstep(0.50, 0.62, s1) * 0.30 + (s2 - 0.5) * 0.12 - smoothstep(0.34, 0.22, s1) * 0.16) * close_;
 	}
-	float pulse = 0.94 + 0.06 * sin(t * 1.3 + px_noise(q / 17.0) * 6.0);
-	return vec4(sum * pulse, crust);
+	float in_ = smoothstep(0.0, thin ? 0.9 : 2.4, d);
+	float h = (thin ? 0.24 : 0.33) + (m1 - 0.5) * 0.55 + (m2 - 0.5) * 0.50 + (m3 - 0.5) * 0.28 * smoothstep(0.5, 0.2, pxm) + in_ * (thin ? 0.20 : 0.22);
+	h -= skin;
+	h += 0.05 * sin(t * 1.1 + px_noise(q / 21.0) * 6.0);      // (it breathes)
+	vec3 c = sp_heat(h);
+	// the rafts
+	float where = px_noise(q / (17.0 * big) + 3.0) * 0.6 + px_noise(q / (6.0 * big)) * 0.4;
+	float raft = thin ? smoothstep(0.60, 0.72, m1 * 0.5 + where * 0.5) * 0.7 : smoothstep(0.50, 0.66, where + 0.12 * (1.0 - in_));
+	float crust = 0.0;
+	if (raft > 0.02) {
+		vec3 sum = vec3(0.0);
+		for (int i2 = 0; i2 < 2; i2++) {
+			float a = fract(t / every + float(i2) * 0.5);
+			float size = (thin ? 0.9 : 2.7) * big;
+			vec2 p = (q - v * (a - 0.5) * every) / size + float(i2) * 7.3;
+			p += (vec2(px_noise(p * 0.7), px_noise(p * 0.7 + 9.0)) - 0.5) * 1.1;
+			vec2 id = floor(p);
+			float d1 = 9.0;
+			float d2 = 9.0;
+			float who = 0.0;
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 g = id + vec2(float(i), float(j));
+					vec2 e = g + 0.15 + 0.7 * vec2(px_hash(g), px_hash(g + 31.0)) - p;
+					float dd = dot(e, e);
+					if (dd < d1) { d2 = d1; d1 = dd; who = px_hash(g + 5.0); } else if (dd < d2) { d2 = dd; }
+				}
+			}
+			float gap = sqrt(d2) - sqrt(d1);
+			float w = mix(0.60, 0.13, raft) * mix(0.7, 1.4, who) + pxm / size * 0.3;
+			float solid = smoothstep(w, w + 0.05 + pxm / size * 0.5, gap);
+			vec3 pc = mix(vec3(0.085, 0.050, 0.052), vec3(0.165, 0.100, 0.092), who);      // the plate, its edges still dull red
+			pc *= 1.0 + 0.45 * step(0.62, px_noise(p * 3.1));
+			pc = mix(pc, vec3(0.50, 0.055, 0.025), (1.0 - smoothstep(w, w + 0.26, gap)) * 0.8);
+			float part = 1.0 - abs(a * 2.0 - 1.0);
+			sum += mix(c, pc, solid) * part;
+			crust += solid * part;
+		}
+		c = sum;
+	}
+	return vec4(c, crust);
+}
+
+// lava that has cooled: the crust that bridges it, and the bed it has left
+vec3 sp_crust(vec2 nz, float pxm) {
+	vec2 q = nz - floor(nz / 512.0) * 512.0;
+	vec2 p = q / 1.9 + (vec2(px_noise(q / 2.6), px_noise(q / 2.6 + 9.0)) - 0.5) * 1.2;
+	vec2 id = floor(p);
+	float d1 = 9.0;
+	float d2 = 9.0;
+	float who = 0.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 g = id + vec2(float(i), float(j));
+			vec2 e = g + 0.15 + 0.7 * vec2(px_hash(g), px_hash(g + 31.0)) - p;
+			float dd = dot(e, e);
+			if (dd < d1) { d2 = d1; d1 = dd; who = px_hash(g + 5.0); } else if (dd < d2) { d2 = dd; }
+		}
+	}
+	float gap = sqrt(d2) - sqrt(d1);
+	vec3 c = mix(vec3(0.150, 0.118, 0.118), vec3(0.250, 0.205, 0.198), who) * (1.0 + 0.30 * (px_noise(q / 0.34) - 0.5));
+	return mix(c, c * 0.42, 1.0 - smoothstep(0.05, 0.05 + max(0.06, pxm * 0.4), gap));
+}
+
+// and the glow that still stands in its cracks, added to it by day as in the dark. near: metres to what still flows
+vec3 sp_crust_glow(vec2 nz, float near, float t, float pxm) {
+	float hot = exp(-near / 1.7);
+	if (hot < 0.03) {
+		return vec3(0.0);
+	}
+	vec2 q = nz - floor(nz / 512.0) * 512.0;
+	float ck = abs(px_noise(q / 1.5 + 21.0) - 0.5) + abs(px_noise(q / 0.5) - 0.5) * 0.10;
+	return sp_heat(0.28 + 0.4 * hot) * (1.0 - smoothstep(0.015, 0.045 + pxm * 0.05, ck)) * hot * (0.85 + 0.15 * sin(t * 1.7 + q.x));
 }
 
 // a hot spring: blue where it is deep, then the colours of what lives in the heat, ring by ring. d: depth, under 0 the

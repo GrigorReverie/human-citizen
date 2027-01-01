@@ -753,7 +753,7 @@ func stance() -> int:
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
 	var out: Array = []
-	for n in ["kit", "body", "combat", "cave", "camp", "encounters", "mine"]:
+	for n in ["kit", "body", "combat", "cave", "camp", "encounters", "mine", "lava"]:
 		if on(n):
 			out.append_array(get(n).lamps())
 	return out
