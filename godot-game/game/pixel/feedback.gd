@@ -135,6 +135,7 @@ func report_facts() -> Dictionary:
 	d["minute"] = minute_line()
 	d["played_s"] = int(Time.get_ticks_msec() / 1000)
 	d["cap"] = FrameCap.cap_fps
+	d["held_at_30"] = FrameCap.held
 	d["graphics"] = AppGraphics.way()
 	d["code_ms"] = snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1)      # (the worst of the last second)
 	if main and main.get("_clock_b") != null:
