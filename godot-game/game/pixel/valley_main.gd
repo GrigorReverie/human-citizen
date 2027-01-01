@@ -1954,6 +1954,24 @@ func _in_rooms() -> bool:
 	return _roomy
 
 
+## 01-01 (257 MB of the phone's 256 by the Brask's ramp, zoomed in): on his feet beside a parked ship with the view this close,
+## nothing but her and the pad is in the picture. The land's and the town's pictures wait outside it (PixelPieces.close_r)
+## and come back one at a time as he zooms out or walks off
+var _ship_close := false
+func _close_by_ship() -> void:
+	var was := _ship_close
+	_ship_close = opts.get("close", "1") != "0" and _parked and not aloft.on and captain.visible and pieces.close_cam == null and zoom_detail.on == "" \
+		and maxf(rig.camera.size, float(rig._goal)) < (24.0 if was else 20.0) and captain.position.distance_to(_ship_at) < (50.0 if was else 45.0)
+	if _ship_close:
+		if not was:
+			for s in ["mule", "brask"]:
+				for a in ShipKind.by_id(s).pic_atlases():
+					pieces.close_more[a] = 30.0
+		pieces.close_r = maxf(pieces.close_r, rig.camera.size * 1.5 + 14.0)
+	elif was and zoom_detail.places.is_empty():
+		pieces.close_r = 0.0
+
+
 ## 0 outdoors, 1 on the ramp .. 2 under the ship's roof (how the rover is lit when the roof is off)
 func rover_indoors() -> float:
 	return 0.0 if rover_zone() == "" else 1.0 + smoothstep(-2.5, 2.5, rover.position.x - _ship_at.x - sk.ramp_x.y)
@@ -2461,6 +2479,7 @@ func _process(delta: float) -> void:
 		city.tick(delta)
 	elif zoom_detail != null:
 		zoom_detail.tick(delta)
+		_close_by_ship()
 	aloft.tick(delta)
 	_ramp_tick(delta)
 	_pose_tick(delta)
