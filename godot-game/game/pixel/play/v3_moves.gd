@@ -435,6 +435,8 @@ func _busy(cs: CaptainSprite, s: Dictionary, kind: String, _stance: int) -> void
 				cs.act = "work"
 			elif play.mine != null and play.mine.hands_busy():
 				cs.act = "work"
+			elif play.wear is V3ShipSys and play.wear.bench.working():
+				cs.act = "work"
 			elif play.body.resting:
 				cs.act = "rest"
 		"crew":

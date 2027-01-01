@@ -143,11 +143,12 @@ func walk() -> void:
 				return
 			if s() < 0.05:
 				main.hud.close_ring()
+				w.bench.close()
 				var t: String = w.go(todo[0])
 				if t != "":
 					print("   go says: " + t)
-			elif s() > 0.2 and main.hud.ring_open:
-				ok(w.near(todo[0]) and main.hud.ring_target == "m:sys_" + todo[0] and not main.hud.ring_items.is_empty(), "tap %s: he walks there and its menu opens (%.0f s)" % [todo[0], s()])
+			elif s() > 0.2 and (w.bench.id == todo[0] or main.hud.ring_open and main.hud.ring_target == "m:sys_" + todo[0]):
+				ok(w.near(todo[0]), "tap %s: he walks there and it opens (%.0f s)" % [todo[0], s()])
 				shot("at_" + todo[0])
 				todo.pop_front()
 				go(2)
@@ -177,7 +178,10 @@ func fix() -> void:
 				was = {"battery": w.state.supplies.count("battery"), "coolant": w.state.supplies.count("coolant")}
 				main.ui_press("p:care:list")
 				ok(main.hud.stack_open and main.hud.stack_rows.size() == 11 and main.hud.stack_rows[0]["id"] == "p:care:all", "MAINTENANCE: a list, all of it on top, worst first (%d rows)" % main.hud.stack_rows.size())
-				ok(has(mk("sys_battery"), "care:do:battery"), "the battery's own mark offers Tomas too")
+				w.check("battery")
+				ok(w.bench.options().any(func(o): return o["id"] == "mate" and not o["off"]), "the battery's own window offers Tomas too")
+				w.bench.close()
+				main.ui_press("p:care:list")
 				go(2)
 			else:
 				stuck("the leak")

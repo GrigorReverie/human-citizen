@@ -360,7 +360,7 @@ func footprints(with_small := true) -> Array:
 	if talking():
 		out.append(["talk", talk.rect()])
 	if mining():
-		out.append_array(main.play.mine.view.footprints())
+		out.append_array(hands().footprints())
 		return out
 	for b in _buttons:
 		match String(b["kind"]):
@@ -596,7 +596,7 @@ func _down(i: int, p: Vector2) -> void:
 		return
 	if mining():
 		t["role"] = "mine"
-		main.play.mine.view.down(i, p)
+		hands().down(i, p)
 		return
 	if scans.busy():
 		t["role"] = "scan"                 # the choice of what to scan for, or an echo being read
@@ -772,7 +772,8 @@ func _move(i: int, p: Vector2) -> void:
 		return
 	match t["role"]:
 		"mine":
-			main.play.mine.view.move(i, p)
+			if mining():
+				hands().move(i, p)
 		"test":
 			tester.finger_move(p)
 		"scan":
@@ -837,7 +838,8 @@ func _up(i: int, p: Vector2) -> void:
 		dial.close()
 	match t["role"]:
 		"mine":
-			main.play.mine.view.up(i, p)
+			if mining():
+				hands().up(i, p)
 		"stick":
 			_end_stick()
 			if tap:
@@ -1590,7 +1592,7 @@ func _draw_layers(c) -> void:
 			V3Style.text(c, at, ln, 9.5, V3Style.a(V3Style.TEXT, 0.78))
 			ry += fs * 1.35
 	if mining():
-		main.play.mine.view.draw(c, get_process_delta_time())
+		hands().draw(c, get_process_delta_time())
 		_flush(c)
 	elif not talking():
 		_draw_cones(c)
@@ -2016,8 +2018,13 @@ func _ship_mark_tap(key: String) -> bool:
 		main.sk.decks.go(key)
 		return true
 	var w = main.play.wear if main.get("play") != null else null
-	if not key.begins_with("sys_") or w == null or w.near(key.substr(4)):
+	if not key.begins_with("sys_") or w == null:
 		return false
+	if w.near(key.substr(4)):
+		if not w.by.has(key.substr(4)) or main.play.kit.working != "":
+			return false
+		w.check(key.substr(4))                 # one of her systems: straight to the machine
+		return true
 	var says: String = w.go(key.substr(4))
 	if says != "":
 		toast(says)
@@ -2677,7 +2684,18 @@ var convo := {}                       # {who: Node3D, items: [[short, press id, 
 
 ## he is cutting a rock: the screen is the rock's (pixel/play/v3_mine.gd)
 func mining() -> bool:
-	return main.play != null and main.play.mine != null and main.play.mine.on
+	return hands() != null
+
+
+## what has the whole screen while his hands are in it: the rock (V3MineView) or one of her machines (ShipBenchView)
+func hands():
+	var pl = main.get("play") if main else null
+	if pl == null:
+		return null
+	if pl.mine != null and pl.mine.on:
+		return pl.mine.view
+	var bn = pl.wear.get("bench") if pl.wear != null else null
+	return bn.view if bn != null and bn.on() else null
 
 
 func talking() -> bool:
