@@ -9,12 +9,12 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_
 #include "res://pixel/land.gdshaderinc"
 
 uniform sampler2D mask : filter_linear, repeat_disable;       // R thick and tall, G green (0 straw)
-uniform sampler2D col : filter_nearest, repeat_disable;       // the Blender meadow tufts (pixel/atlas/blender_col.png)
+uniform sampler2D col : filter_nearest, repeat_disable;       // the tufts' blades, light and dark (tufts.png)
 uniform vec4 grid;            // first cell (across, up the screen), cells across, metres between tufts
 uniform vec2 ax_r = vec2(0.70711, 0.70711);         // screen right and screen up, on the ground (x, z)
 uniform vec2 ax_f = vec2(0.70711, -0.70711);
-uniform vec4 tuft[5];         // atlas rects (uv) of the tufts: 0..2 low meadow grass, 3..4 tall
-uniform vec4 tuft_m[5];       // width, height (m), anchor from the bottom (0..1), unused
+uniform vec4 tuft[24];        // rects (uv) of the tufts: 0..3 low, 4..7 tall; then the same with dots twice, and four times as big
+uniform vec4 tuft_m[24];       // width, height (m), anchor from the bottom (0..1), unused
 uniform float show = 1.0;     // 0..1: sinks away as the view gets wide (the painted grass takes over)
 uniform float reach = 60.0;   // the grass sinks away at this distance from the focus, sideways
 uniform vec2 focus;
@@ -67,7 +67,6 @@ varying float up;             // 0 root .. 1 tip
 varying float far;
 varying flat float root;      // how dark the foot is: dark where it stands thick, the ground's own light at the ragged edge
 varying flat float calm;       // 0 close up .. 1 where a blade is thinner than a dot of the picture: light and dark blades come closer
-varying flat float rect_l;    // (the low tufts' pictures are darker than the tall ones')
 
 // the planet's ground at a place: height, metres of water (pl_ground's x and w), and what grows in which colour
 void land_read(vec2 xz, out vec2 hw, out vec4 grow) {
@@ -120,7 +119,8 @@ vec3 torch(vec3 p, vec4 lp, vec4 ld, vec4 lc) {
 
 void vertex() {
 	POSITION = vec4(2.0, 2.0, 2.0, 1.0);          // (nothing grows here: all its corners in one point off the screen)
-	calm = smoothstep(0.03, 0.09, 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y));
+	float pxm = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	calm = smoothstep(0.03, 0.09, pxm);
 	int nx = int(grid.z);
 	vec2 cell = grid.xy + vec2(float(INSTANCE_ID % nx), float(INSTANCE_ID / nx));
 	vec2 hc = mod(cell, 2048.0);
@@ -152,10 +152,10 @@ void vertex() {
 		float side = 1.0 - smoothstep(reach - 6.0, reach, abs(dot(xz - focus, ax_r)));
 		float size = show * open_k * side * (1.0 - smoothstep(0.02, 0.3, wi_t.y));
 		if (grows && size > 0.05) {
-			int id = thick > 0.35 ? (c1 < 0.5 * thick ? 3 : 4) : int(c1 * 97.0) % 3;
+			int id = int(c1 * 977.0) % 4 + (thick > 0.35 ? 4 : 0);
 			rect = tuft[id];
 			root = mix(0.95, 0.5, smoothstep(0.1, 0.5, thick));
-			rect_l = id < 3 ? 2.3 : 1.45;
+			id += pxm < 0.034 ? 0 : (pxm < 0.068 ? 8 : 16);       // (a dot of it is never much smaller than the screen's)
 			vec4 tm = tuft_m[id];
 			float stand = (0.72 + 0.5 * smoothstep(0.1, 0.9, thick)) * (0.82 + 0.36 * b) * size;
 			float H = tm.y * stand;
@@ -240,7 +240,7 @@ void fragment() {
 	// the tuft's own blades (light and dark from its picture), dark at the root where the blades stand close
 	float l = dot(c.rgb, vec3(0.35, 0.55, 0.10));
 	// (01-01, Grigor: "it flickers .. pixel by pixel": from afar single dark and light blades jumped from dot to dot)
-	vec3 al = tint * mix(clamp(0.42 + l * rect_l, 0.4, 1.25), 1.10, 0.74 * calm) * mix(mix(root, 0.92, 0.8 * calm), 1.15, smoothstep(0.0, 0.8, up));
+	vec3 al = tint * mix(clamp(0.30 + l * 1.55, 0.35, 1.30), 1.10, 0.74 * calm) * mix(mix(root, 0.92, 0.8 * calm), 1.15, smoothstep(0.0, 0.8, up));
 	vec3 o = al * light + al * lamps / (1.0 + 0.6 * max(max(lamps.r, lamps.g), lamps.b));
 	// the picture's last steps, as everything else (pixel_common px_grade: change both)
 	o *= grade.rgb;

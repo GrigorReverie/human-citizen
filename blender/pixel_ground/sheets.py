@@ -399,11 +399,11 @@ def litter(q):
     """under broad trees: leaves of several autumns on each other, twigs, soil showing through, a green shoot"""
     q.floor((0.23, 0.17, 0.11), 0.018, 0.22)
     br = [(0.44, 0.29, 0.16), (0.52, 0.36, 0.19), (0.36, 0.24, 0.14), (0.60, 0.44, 0.24), (0.47, 0.25, 0.13), (0.30, 0.21, 0.13)]
-    s, k, c = q.size(0.115, 2.3)
-    p = q.spots(300 * k, lambda p: 0.35 + 0.65 * q.at(0.7, p, 1))
-    q.leaves(p, s, q.tone(len(p), np.array(br) * 0.72, 0.12), 0.55, 0.22, 0.15, 0.004)
-    p = q.spots(230 * k, lambda p: np.clip(q.at(0.8, p, 2) * 1.6 - 0.25, 0, 1))
-    q.leaves(p, s * 1.05, q.tone(len(p), br, 0.14, [3, 3, 2, 1.5, 1.5, 1]), 0.58, 0.34, 0.22, 0.02)
+    s, k, c = q.size(0.15, 3.4)
+    p = q.spots(330 * k)                               # an old, dark, pressed layer
+    q.leaves(p, s * 0.9, q.tone(len(p), np.array(br) * 0.52, 0.10), 0.5, 0.15, 0.08, 0.004, 1.05)
+    p = q.spots(46 * k, lambda p: 0.2 + 0.8 * q.at(0.8, p, 2))      # and this autumn's, each for itself on top of it
+    q.leaves(p, s * 1.05, q.tone(len(p), br, 0.10, [3, 3, 1, 2, 2, 0.5]) * 1.08, 0.56, 0.30, 0.25, 0.035, 1.20)
     w, k2, _ = q.size(0.014, 0.8)
     p = q.spots(5.0 * k2 ** 0.5)
     q.sticks(p, max(0.30, q.t * 6), w, q.tone(len(p), [(0.37, 0.29, 0.21), (0.46, 0.38, 0.29), (0.28, 0.21, 0.15)], 0.1), 0.3, 0.03, 0.6)
@@ -547,7 +547,7 @@ def crust(q):
 SHEETS = {"turf": turf, "litter": litter, "pine": pine, "soil": soil, "stones": stones, "rock": rock, "thatch": thatch, "crust": crust}
 # how far its dots may stray from the middle colour at each size: from further off a field is calmer
 CALM = [1.0, 0.92, 0.80, 0.66]
-CONTRAST = {"turf": 0.18, "litter": 0.25, "pine": 0.215, "soil": 0.17, "stones": 0.25, "rock": 0.18, "thatch": 0.20, "crust": 0.09}
+CONTRAST = {"turf": 0.18, "litter": 0.21, "pine": 0.215, "soil": 0.17, "stones": 0.25, "rock": 0.18, "thatch": 0.20, "crust": 0.09}
 HUE = {"turf": 0.30, "litter": 0.75, "pine": 0.55, "soil": 0.6, "stones": 0.7, "rock": 0.6, "thatch": 0.5, "crust": 0.5}
 
 

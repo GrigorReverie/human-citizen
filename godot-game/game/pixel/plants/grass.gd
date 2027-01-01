@@ -14,8 +14,7 @@ const FADE := Vector2(72.0, 96.0)   # the view's height (m) over which the grass
 const FADES := [FADE, Vector2(40.0, 54.0), Vector2(22.0, 30.0)]
 const RIGHT := Vector2(0.70711, 0.70711)
 const UP := Vector2(0.70711, -0.70711)
-const TUFTS := [["meadow_grass_a", 1.25, 1.15], ["meadow_grass_b", 1.25, 1.15], ["meadow_grass_c", 1.25, 1.15],
-	["tall_grass_a", 1.12, 1.32], ["tall_grass_b", 1.12, 1.32]]      # piece, wider by, taller by
+const TUFT := "res://pixel/plants/tufts"      # .png and .json: every tuft at three sizes of dot (blender/pixel_ground/tufts.py)
 
 var mat: ShaderMaterial
 var ease_off := 0                   # which of FADES is used
@@ -43,15 +42,14 @@ func setup(lib: Dictionary) -> void:
 	mat.shader = load("res://pixel/plants/grass.gdshader")
 	mat.render_priority = 108       # after his ghost (107): legs in grass show no ghost. Under the storm (109)
 	mat.set_shader_parameter("mask", ImageTexture.create_from_image(_mask))
-	mat.set_shader_parameter("col", load(lib["atlases"]["blender"]["col"]))
-	var sz: Array = lib["atlases"]["blender"]["size"]
+	mat.set_shader_parameter("col", load(TUFT + ".png"))
+	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TUFT + ".json"))
+	var sz: Array = book["size"]
 	var rects := PackedVector4Array()
 	var dims := PackedVector4Array()
-	for t in TUFTS:
-		var d: Dictionary = lib["pieces"][t[0]]
-		var r: Array = d["rect"]
+	for r in book["rects"]:
 		rects.append(Vector4(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1]))
-		dims.append(Vector4(float(r[2]) * float(d["m_per_px"]) * t[1], float(r[3]) * float(d["m_per_px"]) * t[2], 1.0 - float(d["anchor"][1]) / float(r[3]), 0.0))
+		dims.append(Vector4(r[4], r[5], r[6], 0.0))
 	mat.set_shader_parameter("tuft", rects)
 	mat.set_shader_parameter("tuft_m", dims)
 	material_override = mat
