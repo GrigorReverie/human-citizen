@@ -21,6 +21,7 @@ var near := false                # lava lies within NEAR of him
 var soles := 0.0                 # how hot his boots are, 0..1
 var on_red := false              # he stands in a red stream right now
 var tyres := 0.0                 # the rover's, 0..1
+var air: LavaAir                 # the heat over it, embers, its light (01-01)
 var _t := 0.0
 var _who := {}                   # person (instance id) -> {next, hot, leap 0..1 (-1 none), long, dir}
 var _warn_t := {}
@@ -30,6 +31,9 @@ func setup(m: Node3D, p: Node) -> void:
 	main = m
 	play = p
 	CaptainSprite.lava = self
+	air = LavaAir.new()
+	add_child(air)
+	air.setup(m, self)
 
 
 func _exit_tree() -> void:
@@ -136,9 +140,13 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> void:
 			landed.emit(cs.global_position)
 		return
 	w["next"] = float(w["next"]) - delta
-	if float(w["next"]) > 0.0 or speed < FROM or stance != 0 or cs.cave_move != "" or cs.is_down():
+	if float(w["next"]) > 0.0:
 		return
 	w["next"] = 0.05
+	if speed < FROM and sights().scorch(cs.global_position.x, cs.global_position.z):
+		air.burn(id, cs.global_position)
+	if speed < FROM or stance != 0 or cs.cave_move != "" or cs.is_down():
+		return
 	var p := cs.global_position
 	var si := sights()
 	var d := Vector3(cs.facing.x, 0.0, cs.facing.y).normalized()
@@ -159,6 +167,10 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> void:
 	# (longer than anyone leaps: he runs along it, and burns)
 
 
+func lamps() -> Array:
+	return air.lamps()
+
+
 signal landed(at: Vector3)
 
 
@@ -172,7 +184,9 @@ func _rover(delta: float) -> void:
 	var hot := false
 	for o in [Vector2(1.6, 0.9), Vector2(1.6, -0.9), Vector2(-1.6, 0.9), Vector2(-1.6, -0.9)]:
 		var q: Vector3 = r.position + Vector3(cos(r.heading), 0, -sin(r.heading)) * o.x + Vector3(sin(r.heading), 0, cos(r.heading)) * o.y
-		hot = hot or si.scorch(q.x, q.z)
+		if si.scorch(q.x, q.z):
+			hot = true
+			air.burn(int(o.x * 10.0 + o.y * 100.0), Vector3(q.x, main.ground.height_at(q.x, q.z), q.z))
 	if not hot:
 		return
 	tyres = minf(1.0, tyres + delta * (1.0 / SOFT_S if absf(r.speed) < 2.0 else 0.12))

@@ -1,6 +1,6 @@
 // What grows and lies on the land, as the wrist map and the plan map draw it: woods as single crowns, long grass as
 // tufts, stones, mud, cracked lava. Every land has it, Halden's and the planet's alike (Grigor 12-31: "even on the map
-// ... all of it should be to the same level"). Needs pixel/land.gdshaderinc first. Signs keep their size on the map: the
+// ... all of it should be to the same level"). Needs pixel/land.gdshaderinc and planet/lava.gdshaderinc first. Signs keep their size on the map: the
 // cells they stand in double as the map zooms out (sizes that divide 65536, so nothing moves when x, z jump).
 
 float map_hash(vec2 p) {
@@ -37,8 +37,9 @@ vec3 map_paint(vec2 w, float pl, vec4 k, float tint, out vec4 feel) {
 }
 
 // w: the place, east/north: the map's right and up in the world, e: metres a map pixel, col: the bare map there,
-// k: land_k, lc, feel: map_paint, over: metres of water (under 0: above it), shade: the hill's own light
-vec3 map_dress(vec2 w, vec2 east, vec2 north, float e, vec3 col, vec4 k, vec3 lc, vec4 feel, float over, float shade) {
+// k: land_k, lc, feel: map_paint, over: metres of water (under 0: above it), shade: the hill's own light,
+// lav: lava (lv_at)
+vec3 map_dress(vec2 w, vec2 east, vec2 north, float e, vec3 col, vec4 k, vec3 lc, vec4 feel, float over, float shade, vec4 lav) {
 	float lit = 0.45 + 0.85 * shade;
 	vec2 gr = pl_grove(w);
 	float near = 1.0 - smoothstep(14.0, 40.0, e);             // patches under a few pixels only sparkle
@@ -51,13 +52,20 @@ vec3 map_dress(vec2 w, vec2 east, vec2 north, float e, vec3 col, vec4 k, vec3 lc
 	col = mix(col, col * vec3(1.42, 1.40, 1.05), grass * (1.0 - gr.x) * near * mix(0.45, 1.0, lush));
 	float mud = land_mud(feel.y, over, gr.y) * near;
 	col = mix(col, vec3(0.150, 0.120, 0.095) * lit, step(0.5, mud) * 0.85);
-	// lava: black crust with cracks that still glow
-	if (feel.z > 0.3) {
-		vec2 bg = pl_grove(mw * 0.25);
-		float wide = abs(bg.y - 0.5);
-		float slope = max(length(vec2(pl_grove((mw + vec2(e, 0.0)) * 0.25).y, pl_grove((mw + vec2(0.0, e)) * 0.25).y) - bg.y), 0.002);
-		col = mix(col, col * 0.62, step(wide, slope * 2.2) * near);
-		col = mix(col, vec3(0.44, 0.165, 0.075), step(wide, slope * 0.75) * step(0.52, bg.x) * near);
+	// lava (01-01, Grigor: "on the map, if I see yellow or red, it should be visually what I see as well"): lav is what the
+	// ground itself paints there (lv_at). Yellow: a wide one, nobody crosses it. Red: a stream a runner leaps, a map pixel
+	// wide at least. Dark: cold crust, the line a stream has left and the bridges over the rivers
+	if (lav.z < 90.0) {
+		col = mix(col, col * 0.62, step(lav.z, max(e * 1.1, 1.2)) * near);
+	}
+	if (lav.y > 0.0) {
+		if (lav.y <= LV_THIN) {
+			col = mix(col, vec3(0.90, 0.13, 0.06), step(-0.55 * e, lav.x) * (1.0 - smoothstep(9.0, 26.0, e)));
+		} else {
+			col = mix(col, vec3(0.50, 0.13, 0.05), step(-1.6 * e, lav.x) * 0.8);
+			col = mix(col, vec3(1.00, 0.47, 0.08), step(-0.5 * e, lav.x));
+			col = mix(col, vec3(1.00, 0.78, 0.24), step(0.6 * e, lav.x));
+		}
 	}
 	// small signs: a tuft of grass or a stone in some cells
 	float c = exp2(ceil(log2(max(e * 4.0, 4.0))));

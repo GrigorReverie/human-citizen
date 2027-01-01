@@ -6,6 +6,7 @@ shader_type canvas_item;
 // Drawn on a coarse pixel grid (px) so the map reads as pixel art like the game.
 
 #include "res://pixel/land.gdshaderinc"      // hmap, kmap: the valley and the wide land round it
+#include "res://pixel/planet/lava.gdshaderinc"
 #include "res://pixel/ui/map_land.gdshaderinc"
 uniform vec4 charted = vec4(-768.0, -768.0, 3072.0, 1536.0); // how much of the land is on the map: x0, z0, w, d
 uniform vec4 view = vec4(-400.0, -300.0, 800.0, 600.0);      // the world rect shown in this control: x0, z0, w, d
@@ -48,6 +49,7 @@ void fragment() {
 		float over = -1.0;
 		vec4 k = land_k(w);
 		float liq = 0.0;                 // what fills a sight: 1 lava, 2 hot spring, 4 brine, 5 mud, 6 milk
+		vec4 ink = vec4(0.0);
 		bool big = wonder_at.z > 0.0 && length(w - wonder_at.xy) < wonder_at.z * 0.5;      // a great wonder is drawn true from further up
 		if (pl >= 1.0 && (e < 24.0 || big && e < 200.0)) {
 			// out on the planet the height, its rise and the water's edge come from the same reads, exact
@@ -60,7 +62,7 @@ void fragment() {
 			vec4 c1;
 			vec4 c2;
 			vec2 st;
-			vec4 ink = sg_ink(w, c1, c2, st);
+			ink = sg_ink(w, c1, c2, st);
 			liq = ink.w > 0.3 && ink.x > 0.0 ? ink.z : 0.0;
 		} else {
 			h = h_at(w);
@@ -78,11 +80,23 @@ void fragment() {
 		vec4 feel;
 		vec3 lc = map_paint(w, pl, k, tint, feel);
 		vec3 base = mix(vec3(dot(lc, vec3(0.33))), lc, 0.75) * 0.42;
-		if (pl >= 1.0 && liq < 0.5 && feel.z > 0.45 && k.g > 0.0 && h > PL_SEA + 0.6) {
-			liq = 1.0;                   // (the lava land's rivers run with lava)
+		// the lava land's rivers run with lava, and thin streams of it lie between them: as the ground has them
+		vec4 lav = vec4(-99.0, 0.0, 99.0, 0.0);
+		if (pl >= 1.0 && (feel.z > LV_CINDER || liq == 1.0) && h > PL_SEA + 0.6) {
+			if (e < 48.0) {
+				vec4 riv;
+				pl_bare(w, riv);
+				lav = lv_at(w, feel.z, over, riv, ink);
+			} else if (k.g > 0.0) {
+				lav = vec4(e, 9.0, 99.0, 0.0);
+			}
+			if (liq < 0.5 || liq == 1.0) {
+				k.g = 0.0;                   // (no water, and crust that bridges it is land)
+				liq = 0.0;
+			}
 		}
 		vec3 col = base * (0.45 + 0.85 * shade);
-		col = map_dress(w, axes.xy, axes.zw, m_per_px * px, col, k, lc, feel, over, shade);
+		col = map_dress(w, axes.xy, axes.zw, m_per_px * px, col, k, lc, feel, over, shade, lav);
 		// contours: thin every 10 m, brighter every 50 m; gated by slope so flat floors at a round height stay clean
 		float slope = length(vec2(hx - h, hz - h)) / e;
 		float band = e * max(slope, 0.004);
@@ -119,7 +133,7 @@ void fragment() {
 				wn = k.g >= 0.5 ? 1.0 : 0.0;
 			}
 			vec3 wcol = mix(vec3(0.431, 0.675, 0.871), vec3(0.204, 0.408, 0.588), step(0.5, wn));
-			wcol = liq == 1.0 ? mix(vec3(0.91, 0.36, 0.10), vec3(1.0, 0.68, 0.26), wn) : liq == 2.0 ? mix(vec3(0.84, 0.52, 0.22), vec3(0.22, 0.62, 0.66), wn)
+			wcol = liq == 2.0 ? mix(vec3(0.84, 0.52, 0.22), vec3(0.22, 0.62, 0.66), wn)
 					: liq == 4.0 ? vec3(0.80, 0.84, 0.66) : liq == 5.0 ? vec3(0.50, 0.44, 0.38) : liq == 6.0 ? vec3(0.50, 0.78, 0.74) : wcol;
 			col = mix(col, wcol, wet);
 		}

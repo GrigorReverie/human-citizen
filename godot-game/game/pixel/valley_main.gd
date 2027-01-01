@@ -4018,7 +4018,7 @@ func _park_behind() -> Vector2:
 		var ok := true
 		for dq in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 2), Vector2(0, -2)]:
 			var p3 := Vector3(q.x + dq.x, ground.height_at(q.x + dq.x, q.y + dq.y), q.y + dq.y)
-			if _solid(p3) or ground.kinds_at(p3.x, p3.z).g > 0.3:
+			if _solid(p3) or ground.kinds_at(p3.x, p3.z).g > 0.3 or ground.lava_near(p3.x, p3.z, 1.0):
 				ok = false
 				break
 		if ok:

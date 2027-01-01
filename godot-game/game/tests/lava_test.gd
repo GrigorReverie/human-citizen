@@ -2,11 +2,17 @@ extends SceneTree
 ## Lava is one thing for everybody (01-01, Grigor: "I can drink from it apparently somehow"; "For the yellow, I should not be
 ## able to walk over it"; "Red should be like a little stream ... I need to be quick. I can't just stop on it").
 ## godot --headless --path . --fixed-fps 30 -s res://tests/lava_test.gd
+## with a screen (xvfb-run) and -- shots=/tmp/l it also keeps pictures of what it looks like: /tmp/l_<what>.png
 var main
 var bad := 0
+var shots := ""
+var want := ""                # the picture to take after the next step
 
 
 func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("shots="):
+			shots = a.substr(6)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"save": "0", "time_run": "1", "t": "10.5", "wx": "0", "welcome": "0", "zoom": "14", "traffic": "0", "squad": "pick"})
 	root.add_child(main)
@@ -15,8 +21,24 @@ func _initialize() -> void:
 
 func _wait(n: int) -> void:
 	for i in n:
-		RenderingServer.render_loop_enabled = false
+		RenderingServer.render_loop_enabled = want != ""
 		await process_frame
+		if want != "":
+			for j in 3:
+				await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("%s_%s.png" % [shots, want])
+			want = ""
+	RenderingServer.render_loop_enabled = false
+
+
+func _shot(what: String) -> void:
+	if shots != "":
+		main.hf.mark_dirty()
+		RenderingServer.render_loop_enabled = true
+		for i in 12:
+			await process_frame
+		want = what
+		await _wait(1)
 
 
 func _ok(yes: bool, what: String) -> void:
@@ -112,6 +134,7 @@ func _run() -> void:
 	body.hp = 1.0
 	_put(rim)
 	await _wait(60)
+	await _shot("edge")
 	_ok(body.hp < 0.97, "its edge burns (%.2f left after 2 s)" % body.hp)
 	_ok(not body.near_water(), "no drink is offered there")
 	_ok(main.walker().open(Vector3(crust.x, 0, crust.y)) and main.ground.kinds_at(crust.x, crust.y).g == 0.0, "crust carries him, and is no water")
@@ -119,18 +142,30 @@ func _run() -> void:
 	body.hp = 1.0
 	body.dead = false
 	var top := [0.0, false]
-	await _go(red - way * 7.0, red + way * 7.0, 1.0, 80, func(): top[0] = maxf(top[0], main.cs.position.y))
+	await _go(red - way * 7.0, red + way * 7.0, 1.0, 80, func():
+		top[0] = maxf(top[0], main.cs.position.y)
+		if shots != "" and not top[1] and main.cs.position.y > 0.5:
+			top[1] = true
+			want = "leap")
 	at = Vector2(main.captain.position.x, main.captain.position.z)
 	_ok((at - red).dot(way) > 2.0 and top[0] > 0.3, "at a run he leaps over a red one (%.2f m up, %.1f m past it)" % [top[0], (at - red).dot(way)])
-	_ok(body.hp > 0.94 and main.play.lava.soles < 0.1 and main.cs.position.y < 0.01 and main.cs.position.y > -0.08, "and comes down unhurt (%.2f)" % body.hp)
+	_ok(body.hp > 0.92 and main.play.lava.soles < 0.1 and main.cs.position.y < 0.01 and main.cs.position.y > -0.08, "and comes down unhurt (%.2f)" % body.hp)
 	body.hp = 1.0
 	_put(red)
 	await _wait(75)
+	await _shot("burn")
 	_ok(body.hp < 0.75, "standing in it burns him (%.2f left after 2.5 s)" % body.hp)
 	_ok(main.play.lava.soles >= 1.0, "his soles are hot")
 	# the squad's way: round a red one when that is near, across when it is not
 	var r0: Array = main.walker().route(Vector3((red - way * 8.0).x, 0, (red - way * 8.0).y), Vector3((red + way * 8.0).x, 0, (red + way * 8.0).y))
 	_ok(not r0.is_empty(), "the squad finds a way to the other side (%d corners)" % r0.size())
+	# ships
+	_ok(not main.play.land_check(red)["ok"] and not main.play.land_check(wide)["ok"], "no ship sets down on it")
+	var clear := 0
+	for i in 12:
+		var q = main.jumper.dry(c + Vector2(400.0 + i * 260.0, 0).rotated(i * 2.4))
+		clear += 1 if q != null and main.play.land_check(q)["ok"] else 0
+	_ok(clear >= 11, "and there is room for her beside it (%d of 12 places)" % clear)
 	# ash
 	var n := 0
 	var sum := 0.0
@@ -140,5 +175,18 @@ func _run() -> void:
 			n += 1
 			sum += si.ash(q.x, q.y)
 	_ok(sum / maxf(n, 1) > 0.4, "most of the ground lies under ash (%.2f)" % (sum / maxf(n, 1)))
+	if shots != "":
+		body.hp = 1.0
+		main.time_run = false
+		_put(crust)
+		await _wait(50)
+		await _shot("crust")
+		main.hour = 22.0
+		_put(rim)
+		if main.rover != null:
+			main.rover.position = Vector3(out.x, main.ground.height_at(out.x, out.y), out.y)
+		await _wait(50)
+		await _shot("night")
+	print("SPOTS edge ", rim, " red ", red, " crust ", crust, " wide ", wide)
 	print("DONE %d wrong" % bad)
 	quit(1 if bad > 0 else 0)

@@ -99,7 +99,7 @@ func dry(at: Vector2):
 		var n := maxi(1, mini(int(TAU * r / 30.0), 28))
 		for i in n:
 			var q := at + Vector2(r, 0).rotated(TAU * i / n + r)
-			if g.kinds_at(q.x, q.y).g > 0.02:
+			if g.kinds_at(q.x, q.y).g > 0.02 or g.lava_near(q.x, q.y, 20.0):
 				continue
 			if r < 1500.0 and g.planet != null and g.planet_w(q.x, q.y) >= 1.0 and _woods(g.planet, q) > (0.2 if r < 500.0 else 0.4):
 				continue                   # (a glade rather than under the trees)
@@ -111,7 +111,7 @@ func dry(at: Vector2):
 				var y: float = g.height_at(e.x, e.y)
 				lo = minf(lo, y)
 				hi = maxf(hi, y)
-				wet = wet or g.kinds_at(e.x, e.y).g > 0.02
+				wet = wet or g.kinds_at(e.x, e.y).g > 0.02 or g.lava_near(e.x, e.y, 6.0) or g.lava_near((e.x + q.x) * 0.5, (e.y + q.y) * 0.5, 8.0)
 			if wet:
 				continue
 			if hi - lo < 1.6:
@@ -321,7 +321,7 @@ func _free(at: Vector2, r: float) -> Vector2:
 	var m = main
 	for k in 60:
 		var q := at + Vector2(sqrt(float(k)) * 2.2, 0).rotated(k * 2.4)
-		var ok: bool = m.ground.kinds_at(q.x, q.y).g < 0.05
+		var ok: bool = m.ground.kinds_at(q.x, q.y).g < 0.05 and not m.ground.lava_near(q.x, q.y, r + 1.0)
 		for i in 9:
 			var e := q + (Vector2(r, 0).rotated(TAU * i / 8.0) if i < 8 else Vector2.ZERO)
 			if not ok:

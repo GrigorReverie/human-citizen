@@ -272,9 +272,10 @@ def icefall(t):
 def lavacreek(t):
     """lava wells up in a small vent and winds away between banks it built itself"""
     p = curve([(70, 104), (58, 82), (30, 72), (16, 50), (34, 26), (22, 2), (-16, -6), (-32, -28), (-14, -52), (-26, -78), (-62, -98), (-70, -128)], 0.5)
+    p = p[:int(len(p) * 0.94)]
     d, s, _, _ = t.line(p)
     hill = 20.0 * np.exp(-(np.hypot(t.x - 66, t.y - 98) / 62.0) ** 2) + 11.0 * (1 - s) * (1 - sm(20, 96, d))
-    w = (3.4 + 2.2 * np.sin(s * 21.0) * 0.5 + 1.6 * t.fbm(16, 2)) * (1 - 0.55 * sm(0.8, 1.0, s)) + 5.0 * np.exp(-((s - 0.02) / 0.05) ** 2) + 6.0 * np.exp(-((s - 0.55) / 0.035) ** 2)
+    w = (3.4 + 2.2 * np.sin(s * 21.0) * 0.5 + 1.6 * t.fbm(16, 2)) * (1 - 0.62 * sm(0.72, 1.0, s)) + 5.0 * np.exp(-((s - 0.02) / 0.05) ** 2) + 6.0 * np.exp(-((s - 0.55) / 0.035) ** 2)
     sd = d - w
     crest = p[:, 0] * 0 + 0
     lvl = 11.0 * (1 - s) ** 1.1 + 20.0 * np.exp(-((p[(s * (len(p) - 1)).astype(int), 0] - 66) ** 2 + (p[(s * (len(p) - 1)).astype(int), 1] - 98) ** 2) / 62.0 ** 2) * 0.86
@@ -282,8 +283,8 @@ def lavacreek(t):
     crust = t.ridge(13, 3) * 1.1 * (1 - sm(16, 60, sd)) * sm(3, 8, sd)
     h = np.maximum(mix(lev, hill + t.fbm(40, 4) * 2.0, sm(3, 22, sd)), 0) + crust
     t.h = np.where(sd < 0.5, lvl + 0.15, h) * (1 - t.fade(0.84, 1.0))
-    t.pool(np.where(sd < 0.3, -sd * 0.6, -9) * (s < 0.985), lvl + 0 * t.x)
-    t.mat = (1 - sm(14, 62, sd + 22 * t.fbm(20, 3))) * (sd > 0) * (1 - t.fade(0.72, 0.9))
+    t.pool(np.where(sd < 0.3, -sd * 0.6, -9), lvl + 0 * t.x)
+    t.mat = (1 - sm(14, 62, sd + 22 * t.fbm(20, 3))) * (1 - t.fade(0.72, 0.9))
     t.fx = [["smoke", 66, 98, 2.0, 7], ["sparks", 66, 98, 1.0, 5]]
 
 
