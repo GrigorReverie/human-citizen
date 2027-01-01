@@ -1,7 +1,7 @@
 extends SceneTree
 ## Phone speed round (12-29): stands (or drives) at the places Grigor's play notes named and reports what the PICTURE
 ## costs there, pass by pass, at his phone's own size; saves a still of each so two builds can be compared pixel by pixel.
-## xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 --resolution 786x1504 --path . -s res://tests/phone_speed.gd -- [only=river,wreck] [out=/dir] [opts=k:v;k:v]
+## xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 --resolution 786x1504 --path . -s res://tests/phone_speed.gd -- [only=river,wreck,land_snow] [out=/dir] [opts=k:v;k:v]
 var main
 var spots := {
 	"river16": [Vector2(1074, 178), "16", "14.4"], "river49": [Vector2(1081, 156), "49", "9.8"],
@@ -35,8 +35,11 @@ func _initialize():
 			for kv in a.substr(5).split(";"):
 				o[kv.get_slice(":", 0)] = kv.get_slice(":", 1)
 	name_ = only
-	var s: Array = spots[only]
-	o.merge({"at": "%d,%d" % [s[0].x, s[0].y], "zoom": s[1], "t": s[2]})
+	if only.begins_with("land_"):           # land_snow, land_wetland ... = where "go" sets him down in that land
+		o.merge({"go": only.substr(5), "zoom": "33", "t": "10"})
+	else:
+		var s: Array = spots[only]
+		o.merge({"at": "%d,%d" % [s[0].x, s[0].y], "zoom": s[1], "t": s[2]})
 	seed(7)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", o)

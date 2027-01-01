@@ -3,7 +3,7 @@
 name: Metal check
 on:
   push:
-    branches: [claude/project-thread-ey649d]
+    branches: [claude/project-thread-ey649d, claude/project-thread-wrwg6j]
     paths: ['godot-game/app/metal/check.txt']
 concurrency:
   group: metal-check
@@ -30,6 +30,9 @@ jobs:
           cd godot-game/game && "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" --headless --import > /dev/null 2>&1 || true
       - name: Draw
         working-directory: godot-game/game
+        env:
+          PLACES: land_snow land_wetland land_lava halden26
+          LAVA: 1
         run: bash ../app/metal/check.sh "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" "$RUNNER_TEMP/shots"
       - name: Keep
         if: always()
