@@ -97,14 +97,7 @@ func layout() -> void:
 		btns.append({"id": "mode", "c": Vector2(mx, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
 	if hud.got("items"):
 		btns.append({"id": "items", "c": Vector2(ix, iy), "r": r, "label": "ITEMS", "sub": ""})
-	# his own scan (2027-01-01): tap = the last thing he looked for, hold = the choice (V3ScanUI). Not under the rock
-	if hud.got("items") and hud.device.signal_ok():
-		var sx := ix
-		var syy := iy - step
-		if syy < hud.safe_top + pt * (108 if vs.x > vs.y else 168) + r:
-			sx = ix - step
-			syy = iy
-		btns.append({"id": "scan", "c": Vector2(sx, syy), "r": r, "label": "SCAN", "sub": ""})
+	# (no SCAN here: "Remove it from the main screen. I'll do scanning through the watch", Grigor 2027-01-01)
 
 
 func hit(p: Vector2) -> String:
@@ -230,8 +223,6 @@ func _acts_here() -> Array:
 ## a tap: the quick thing
 func tap(id: String) -> void:
 	match id:
-		"scan":
-			hud.scans.tap("scan", _btn("scan").get("c", fan_c))
 		"items":
 			# Grigor NOTE 12-25 19:58Z: "When I tap items button, I should open my own inventory". The quick items
 			# stay on the hold (and the flick).
@@ -345,10 +336,7 @@ func draw(c) -> void:
 		c.draw_circle(bc + Vector2(0, pt * 1.5), r + pt, Color(0, 0, 0, 0.25))
 		c.draw_circle(bc, r, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.92 if lit else 0.86))
 		c.draw_arc(bc, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if lit else V3Style.HAIRLINE, 0.95), maxf(1.0, pt * 1.4), true)   # one amber thing: no amber rims
-		if b["id"] == "scan" and hud.scans.ready_():
-			hud.scans.draw_charge(c, bc, r + pt)
-			V3Style.icon(c, hud.scans.scan.info()["icon"], bc - Vector2(0, pt * 5), 15, hud.scans.scan.info()["col"])
-		V3Style.caps_fit(c, Vector2(bc.x - r + pt * 3, bc.y + pt * (13 if b["id"] == "scan" else 3.5)), String(b["label"]), 10, V3Style.SMOKE if lit else V3Style.TEXT, r * 2 - pt * 6, 700)
+		V3Style.caps_fit(c, Vector2(bc.x - r + pt * 3, bc.y + pt * 3.5), String(b["label"]), 10, V3Style.SMOKE if lit else V3Style.TEXT, r * 2 - pt * 6, 700)
 		if not lit:
 			V3Style.hold_mark(c, bc, r)
 	if fan_id == "":

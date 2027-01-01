@@ -1,7 +1,7 @@
 class_name V3ScanUI
 extends Control
 ## How scanning looks and is held (Grigor's pick of the mock-up, 2027-01-01). The rules are V3Scan's.
-##   - hold any SCAN control (his own button, the rover's, a ring's Scan, the wrist device's, SQUAD's SCAN HERE): the choice
+##   - hold any SCAN control (the wrist device's for his own scan, the rover's, a ring's Scan, SQUAD's SCAN HERE, Kaia's on CREW): the choice
 ##     opens beside the finger. Slide and let go, or let go and tap one; picking one also scans. A quick tap = the last choice
 ##   - marks in the land: a rough echo is a dashed circle with a ?, a sharp one a round badge; a tap on a sharp one reads it
 ##   - reading: he slides until his wave lies on the echo's wave and keeps it there a moment, or Kaia does it
@@ -68,8 +68,8 @@ func _sound(n: String) -> void:
 func holds(id: String) -> Dictionary:
 	if not ready_():
 		return {}
-	if id == "scan":
-		return {"way": scan.way(), "fire": func(): main._play_press("scan")}
+	if id == "device":
+		return {"way": scan.way(), "fire": func(): hud.device.scan()} if hud.device.signal_ok() else {}
 	if id == "r_fire" and main.get("rover") != null and main.rover.tool == "scan" or id == "r_scan":
 		return {"way": "mast" if main.rover.mast_raised() else "rover", "fire": func(): main.ui_press(id)}
 	if id == "ship_scan":
@@ -442,12 +442,16 @@ func sky_on() -> bool:
 
 
 func sky_rect() -> Rect2:
-	if not sky_on() or hud.device.is_open() or hud.talking() or hud.mining():
+	if not sky_on() or hud.talking() or hud.mining():
 		return Rect2()
 	var pt := V3Style.pt(1)
 	var vs: Vector2 = hud.vsize()
 	var wide: bool = vs.x > vs.y
 	var w := minf(pt * 250, vs.x - pt * 160)
+	if hud.device.is_open() and wide:            # beside the open watch: he asks for the weather there
+		var room: float = hud.device.sheet().position.x - pt * 66
+		w = minf(w, room - pt * 8)
+		return Rect2(pt * 62 + (room - w) * 0.5, hud.safe_top + pt * 34, w, pt * 52) if w > pt * 120 else Rect2()
 	return Rect2((vs.x - w) * 0.5, hud.safe_top + pt * (34 if wide else 52), w, pt * 52)
 
 
@@ -476,9 +480,9 @@ func _draw_sky(c) -> void:
 # ------------------------------------------------------------------ drawing: in the land (on the HUD's canvas)
 func draw_live(c) -> void:
 	_hits.clear()
-	if not ready_() or hud.device.is_open():
+	if not ready_():
 		return
-	_draw_xray(c)
+	_draw_xray(c)                        # also over the open watch: he scans from there and sees the land answer above it
 	_draw_wind(c)
 	_ups.clear()
 	var cam: Camera3D = main.rig.camera
@@ -610,7 +614,7 @@ func draw_charge(c, at: Vector2, r: float, col := Color(0, 0, 0, 0)) -> void:
 
 # ------------------------------------------------------------------ underground and wind
 func _on_scan(d: Dictionary) -> void:
-	if d["kind"] == "under" and not hud.device.is_open():
+	if d["kind"] == "under":
 		_make_xray(d["at"], minf(float(d["r"]), 110.0))
 	else:
 		_xray_at = minf(_xray_at, scan.clock - XRAY_S + 1.2)      # a new scan for something else: the lines go
