@@ -105,6 +105,18 @@ func _ok(x: float, z: float, clear := 0.0) -> bool:
 	return x > ValleyMap.X0 + 4.0 and z > ValleyMap.Z0 + 4.0 and x < ValleyMap.X0 + ValleyMap.W - 4.0 and z < ValleyMap.Z0 + ValleyMap.D - 4.0
 
 
+## lays a thing down, unless it is a wide one that would reach onto a road: _ok asks only for its middle, and a fallen
+## trunk 9 m long lay across the road east of Halden (the squad's driver lost half a minute round it). It is left out
+## after its dice are thrown, so all the rest stays where it was
+func lay(roads: Roads, id: String, at: Vector3, k: float, flip: bool) -> void:
+	var d := p.piece(id)
+	if roads != null and not d.is_empty():
+		var reach := float(d["rect"][2]) * float(d["m_per_px"]) * k * (0.8 if id in V3Props.LONG else 0.5)      # (a trunk lies aslant: its picture is the shorter)
+		if reach > 1.5 and roads.edge(Vector2(at.x, at.z)) < reach + 0.5:
+			return
+	p.add(id, at, k, flip)
+
+
 ## Grigor 12-25: thinner forest. Trees stand in groves with open glades between them (a slow world noise, ~60 m
 ## across), the deep inside thins more than the edge, and the edge facing the dry valley stays full so the forest
 ## still reads as a forest from outside. Same seed per place: the same groves every visit.
@@ -194,9 +206,9 @@ func dress(key: Vector2i, small: bool) -> void:
 			p.add(id, Vector3(x, y, z), rng.randf_range(0.8, 1.2), rng.randf() < 0.5)
 		elif slope > 0.18 or k.b > 0.3:
 			if rng.randf() < 0.12:
-				p.add(_pick(rng, DRY_ROCK if forest < 0.4 else F_ROCK), Vector3(x, y, z), rng.randf_range(0.7, 1.3), rng.randf() < 0.5)
+				lay(_roads, _pick(rng, DRY_ROCK if forest < 0.4 else F_ROCK), Vector3(x, y, z), rng.randf_range(0.7, 1.3), rng.randf() < 0.5)
 		elif rng.randf() < 0.02:
-			p.add(_pick(rng, DRY_ROCK if forest < 0.4 else F_ROCK), Vector3(x, y, z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
+			lay(_roads, _pick(rng, DRY_ROCK if forest < 0.4 else F_ROCK), Vector3(x, y, z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
 		elif forest < 0.3 and rng.randf() < 0.008:
 			# the odd tall one on the dry floor: a saguaro or a dead tree, landmarks of the emptiness
 			p.add(["saguaro", "saguaro", "dead_tree", "nat_dead", "nat_spike", "dsr_yuccatree", "dsr_yuccatree"][rng.randi() % 7], Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
@@ -222,7 +234,7 @@ func dress(key: Vector2i, small: bool) -> void:
 					p.add(_pick(rng, MEADOW), Vector3(x, y, z), rng.randf_range(0.75, 1.2), rng.randf() < 0.5)
 			elif forest > 0.4:
 				if rng.randf() < 0.55 * forest:
-					p.add(_pick(rng, UNDER), Vector3(x, y, z), rng.randf_range(0.75, 1.25), rng.randf() < 0.5)
+					lay(_roads, _pick(rng, UNDER), Vector3(x, y, z), rng.randf_range(0.75, 1.25), rng.randf() < 0.5)
 			elif wet > 0.02:
 				if rng.randf() < 0.75:
 					p.add(_pick(rng, WET_SMALL), Vector3(x, y, z), rng.randf_range(0.7, 1.2), rng.randf() < 0.5)
