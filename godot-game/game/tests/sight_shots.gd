@@ -80,6 +80,13 @@ func _run() -> void:
 			await _wait(int(o.get("wait", "50")), 16)
 			main.hf.mark_dirty()
 			await _wait(4, 4)
+			if o.has("speed"):                             # (speed=1: what a picture costs there, drawn 20 times)
+				RenderingServer.render_loop_enabled = true
+				await process_frame
+				var t0 := Time.get_ticks_usec()
+				for q in 20:
+					await process_frame
+				print("SPEED ", id, " ", v, " ", (Time.get_ticks_usec() - t0) / 20000, " ms")
 			var f := "%s_%s_%s.png" % [o.get("out", "/tmp/sight"), id, v]
 			root.get_texture().get_image().save_png(f)
 			print("SHOT ", f, " ", main.place_name(), " view ", main.rig.camera.size, " MB ", roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))

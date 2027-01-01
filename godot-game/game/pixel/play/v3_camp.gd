@@ -403,7 +403,7 @@ func _read(n: int) -> void:
 		var p := _gc + Vector2(_gi % side - GRID, _gi / side - GRID)
 		var q := _g(p)
 		_gh[_gi] = q.y
-		_grid[_gi] = 1 if main.walk_open(q) and main.ground.kinds_at(p.x, p.y).g < 0.05 else 0
+		_grid[_gi] = 1 if main.walk_open(q) and main.ground.kinds_at(p.x, p.y).g < 0.05 and not main.ground.lava_near(p.x, p.y, 1.5) else 0
 		_gi += 1
 
 

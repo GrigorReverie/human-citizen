@@ -9,20 +9,18 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_opaque, shadows_disabled, fog_disabled;
 
-global uniform vec4 sun_color;
-global uniform vec4 sky_color;
-global uniform vec4 shade_color;
-global uniform vec3 sun_dir;
-global uniform vec4 px_lod;          // y = view (m), z = metres per art pixel (0 when the cull is off)
+#include "res://shaders/light_common.gdshaderinc"
+#include "res://pixel/pixel_common.gdshaderinc"
+#include "res://pixel/fx/bit_light.gdshaderinc"
 uniform float now = 0.0;             // the spray's own clock (s)
 uniform float grain_k = 1.0;         // how big a grain is drawn (boots throw finer stuff than tyres)
-uniform vec2 wind = vec2(0.6, 0.3);  // m/s, where it blows to
 
 varying flat float kind;
 varying flat float seed;
 varying flat float n;                // art pixels across
 varying flat float turn;             // which way a blade lies, 0..3
 varying flat vec3 col;
+varying flat vec3 mid_at;            // its middle in the world: all of it is in the same light
 
 float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
 
@@ -41,7 +39,7 @@ void vertex() {
 	p.y -= w.x / w.y * (t - e);
 	if (kind < 0.5 || kind > 3.5) {
 		// light stuff: the wind takes it as the kick dies, with a small flutter of its own
-		p.xz += wind * t * t / (t + 0.8);
+		p.xz += wind.xy * (0.25 + 1.0 * wind.z) * t * t / (t + 0.8);
 		p += vec3(sin(t * 3.1 + seed * 31.0), 0.0, cos(t * 2.7 + seed * 23.0)) * 0.08 * t;
 	}
 	float art = max(px_lod.z > 0.0 ? px_lod.z : max(px_lod.y, 30.0) / 420.0, 0.055) * grain_k;     // up close no finer than her own drawing
@@ -50,6 +48,7 @@ void vertex() {
 	if (kind > 3.5) {
 		n = floor(n + age * 1.2);
 	}
+	mid_at = p;
 	float sz = age < 0.0 || age > b.y ? 0.0 : n * art;
 	p += normalize(INV_VIEW_MATRIX[2].xyz) * (0.12 + sz * 0.5);       // off the ground it lies on
 	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), vec4(p, 1.0));
@@ -81,11 +80,6 @@ void fragment() {
 		}
 		c *= UV.y < 0.5 ? 1.0 : 0.86;
 	}
-	// lit as the leaves and the land round it are: the sun by day, the dim sky after it is down, then the
-	// same curve (px_grade without the weather's tint)
-	float up = smoothstep(-0.05, 0.2, sun_dir.y);
-	vec3 o = c * mix(shade_color.rgb * 0.3 + sky_color.rgb * 0.5, sun_color.rgb * 0.88 + sky_color.rgb * 0.22, up);
-	float l = dot(o, vec3(0.3, 0.59, 0.11));
-	float ls = l * l * (3.0 - 2.0 * clamp(l, 0.0, 1.0));
-	ALBEDO = o * mix(1.0, ls / max(l, 1e-3), 0.45);
+	// lit as the ground under it is
+	ALBEDO = bit_light(c, mid_at, FRAGCOORD.xy);
 }

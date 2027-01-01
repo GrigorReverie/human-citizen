@@ -10,6 +10,7 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 #include "res://pixel/land.gdshaderinc"
 #include "res://pixel/snow_ground.gdshaderinc"
 #include "res://pixel/planet/sights_paint.gdshaderinc"
+#include "res://pixel/planet/lava.gdshaderinc"
 
 // 12-25: 1 grove, 0 glade (valley_scatter.grove_map). 01-01: it lies in the blue of the creeks' picture (smap 2, PlanetSights.set_grove):
 // with a picture of its own this drawing read 17, and a phone refuses more than 16 (app/glcheck.m)
@@ -279,25 +280,37 @@ vec3 sand_detail(vec3 sand, vec2 xz, float b1, float b2, float detail, vec2 sr, 
 // the floor of the lands that sand, grass and the painted covers don't make: the lava's own ground (feel.z): ropy crust cracked into plates, clinker, drifts of ash, rust
 vec3 land_floor(vec3 c, vec2 wq, vec2 sv, vec4 feel, vec2 gro, vec3 own, float b1, float b2, float rk, float detail, float pxm, float g) {
 	if (feel.z > 0.05) {
-		vec2 lw = wq / 2.6 + vec2(b1, b2) * 1.6;
-		float a = px_noise(lw + 5.0);
-		// folds one behind the other where it wrinkled as it flowed, smooth plates between
+		// 01-01 (Grigor: "I figured it would be ashes on the floor"): grey ash lies in drifts over the black crust, thick in the
+		// hollows (PlanetSights.ash: the same), blown into low ripples, and what stands out of it is ropy rock and clinker
+		float a = px_noise(wq / 2.6 + vec2(b1, b2) * 1.6 + 5.0);
+		float fine = px_noise(wq / 0.9 + 13.0);
 		float fold = fract(dot(wq, vec2(0.62, 0.38)) / 0.42 + px_noise(wq / 1.3) * 2.6 + a * 3.0);
-		float wrk = smoothstep(0.50, 0.68, px_noise(wq / 4.2 + 17.0)) * smoothstep(0.35, 0.12, pxm);
-		// cracks that start and end, not one long line
+		float wrk = smoothstep(0.42, 0.62, px_noise(wq / 4.2 + 17.0)) * smoothstep(0.35, 0.12, pxm);
 		float crack = (1.0 - smoothstep(0.02, 0.02 + max(0.035, pxm * 0.35), abs(px_noise(wq / 2.7 + 31.0) - 0.5))) * smoothstep(0.42, 0.56, px_noise(wq / 1.5 + 71.0));
-		float ash = smoothstep(0.55, 0.75, gro.y + (a - 0.5) * 0.3);
-		vec3 l = own * mix(0.84, 1.16, floor(a * 5.0 + gr_hash(floor(sv / (vec2(0.07, 0.10) * g))) * 0.9) / 5.0);
-		l *= 1.0 + (step(fold, 0.30) * 0.24 - step(0.62, fold) * 0.26) * wrk;
-		l = mix(l, own * vec3(1.50, 0.98, 0.80), smoothstep(0.62, 0.80, b2 + (a - 0.5) * 0.4) * 0.65);      // rusted
-		l = mix(l, own * 0.42, crack * (1.0 - ash));
-		l = mix(l, vec3(0.42, 0.39, 0.39) * (0.94 + 0.12 * a), ash * 0.75);
-		c = mix(c, l, smoothstep(0.1, 0.8, feel.z) * detail * 0.9);
-		// clinker: sharp little stones, a lit top and a shadow
+		float deep = mix(0.25, 1.0, smoothstep(0.28, 0.55, gro.y));
+		float lie = deep + (a - 0.5) * 0.9 + (fine - 0.5) * 0.35;
+		float ash = smoothstep(0.36, 0.56, lie);
+		float speck = gr_hash(floor(sv / (vec2(0.07, 0.10) * g)));
+		vec3 l = own * mix(0.72, 1.06, floor(a * 5.0 + speck * 0.9) / 5.0);
+		l *= 1.0 + (step(fold, 0.30) * 0.26 - step(0.62, fold) * 0.30) * wrk;
+		l = mix(l, own * vec3(1.42, 0.92, 0.74), smoothstep(0.64, 0.82, b2 + (a - 0.5) * 0.4) * 0.5);      // rusted
+		l = mix(l, own * 0.36, crack);
+		// the drift: its edge has a thin shade on the far side, its back a lighter one
+		float rip = sin(dot(wq, vec2(0.84, 0.54)) * 6.5 + a * 7.0 + fine * 1.6);
+		float near_ = smoothstep(0.17, 0.09, pxm);
+		vec3 as = mix(vec3(0.235, 0.240, 0.262), vec3(0.395, 0.402, 0.425), smoothstep(0.35, 1.25, lie));
+		as *= 1.0 + (smoothstep(0.35, 0.95, rip) * 0.075 - smoothstep(-0.3, -0.95, rip) * 0.065) * smoothstep(0.30, 0.10, pxm) * smoothstep(0.55, 0.9, lie);
+		as *= 1.0 + (speck - 0.5) * 0.085;
+		as = mix(as, vec3(0.140, 0.130, 0.135), step(0.988, speck) * 0.65 * near_);                // cinders
+		as = mix(as, vec3(0.56, 0.56, 0.58), step(speck, 0.012) * 0.45 * near_);                   // pale flakes
+		l *= 1.0 - 0.30 * smoothstep(0.20, 0.36, lie) * (1.0 - ash);
+		l = mix(l, as, ash);
+		c = mix(c, l, smoothstep(0.1, 0.8, feel.z) * mix(0.55, 0.96, detail));
+		// clinker: sharp little stones, a lit top and a shadow; half sunk where the ash is deep
 		vec2 pc = floor(sv / 0.20);
 		float ph = gr_hash(pc + 3.0);
 		float r = mix(0.03, 0.085, gr_hash(pc + 11.0) * gr_hash(pc + 12.0));
-		if (ph < (0.10 + 0.30 * smoothstep(0.35, 0.6, gro.y) * (1.0 - ash)) * feel.z * detail * smoothstep(1.2, 2.2, 2.0 * r / pxm)) {
+		if (ph < (0.07 + 0.26 * smoothstep(0.35, 0.6, gro.y)) * (1.0 - ash * 0.8) * feel.z * detail * smoothstep(1.2, 2.2, 2.0 * r / pxm)) {
 			vec2 dq = sv - (pc + 0.3 + vec2(gr_hash(pc + 5.0), gr_hash(pc + 8.0)) * 0.4) * 0.20;
 			float bd = step(abs(dq.x) + abs(dq.y) * 1.3, r);
 			float sh = step(abs(dq.x - 0.3 * r) + abs(dq.y + 0.6 * r) * 1.3, r * 1.1) * (1.0 - bd);
@@ -493,10 +506,26 @@ void fragment() {
 			feel *= 1.0 - beach;
 		}
 	}
-	// what fills the hollows here: 1 lava, 2 a hot spring (PlanetSights.LIQUIDS); rivers in the lava land run with lava
-	float liq = ink.w > 0.5 ? ink.z : (plw >= 1.0 && feel.z > 0.45 && over > 0.0 && wpos.y + sink > PL_SEA + 0.6 ? 1.0 : 0.0);
-	float flood = plw >= 1.0 ? over : 0.0;
-	if (liq > 0.5 && over > 0.0) {
+	// what fills the hollows here: 1 lava, 2 a hot spring (PlanetSights.LIQUIDS); the lava land's rivers run with lava, and
+	// thin streams of it between them (lava.gdshaderinc)
+	vec4 lav = vec4(-99.0, 0.0, 99.0, 0.0);
+	vec3 own_light = vec3(0.0);          // what lava gives off: laid over the picture after the hour has coloured it
+	float own_w = 0.0;
+	float cold = 0.0;                    // crust over it: a bridge, and the bed it has left
+	float liq = ink.w > 0.5 ? ink.z : 0.0;
+	if (plw >= 1.0 && (feel.z > 0.08 || liq == 1.0) && wpos.y + sink > PL_SEA + 0.6) {
+		lav = lv_at(xz, feel.z, over, riv, ink);
+		liq = ink.w > 0.5 ? liq : (lav.x > 0.0 ? 1.0 : 0.0);
+		if (lav.x <= 0.0) {
+			// (its edge is ragged: plates of it lie out over the ash)
+			float rag = (px_noise(nz / 1.9 + 3.0) - 0.36) * 4.2 + (px_noise(nz / 0.6) - 0.5) * 1.3;
+			float in_bed = liq > 0.5 ? (liq < 1.5 ? ink.x : -9.0) : riv.y > 0.5 ? riv.y - abs(riv.x) : -9.0;
+			cold = max(over > 0.0 ? max(step(0.5, liq), step(LV_CINDER, feel.z)) : 0.0,
+					smoothstep(0.08, 0.30, feel.z) * smoothstep(0.0, 0.12, in_bed + max(rag, 0.0)));
+			cold *= step(liq, 1.5);
+		}
+	}
+	if (liq > 0.5 && over > 0.0 || cold > 0.5) {
 		k.g = 0.0;                       // (none of the water's looks)
 	}
 	vec3 o;
@@ -894,8 +923,16 @@ void fragment() {
 			float two = px_noise(nz / 13.0 + 3.0) * 0.6 + b1 * 0.4;
 			vec3 mc = mix(ink1.rgb, ink2.rgb, abs(ink1.a * 255.0 - 2.0) < 0.5 ? smoothstep(0.70, 0.95, ink.y + (two - 0.5) * 0.35) : smoothstep(0.50, 0.78, two));
 			mc *= mix(0.86, 1.14, gr) * (0.92 + 0.16 * b2);
-			c = mix(c, mc, smoothstep(0.15, 0.65, sm_ + (s2 - 0.5) * 0.3));
+			// in the lava land the crust, the ash and the clinker go on through it, stained with its colour
+			float cin = smoothstep(0.1, 0.6, feel.z) * detail;
+			mc *= mix(1.0, clamp(dot(c, vec3(0.3, 0.55, 0.15)) / 0.30, 0.35, 1.75), cin * 0.85);
+			c = mix(c, mc, smoothstep(0.15, 0.65, sm_ + (s2 - 0.5) * 0.3) * mix(1.0, 0.80, cin));
 		}
+	}
+	if (cold > 0.0) {
+		c = mix(c, sp_crust(nz, max(px_m, 0.01)), cold);
+	} else if (lav.w < 0.5 && lav.z < 0.7 && lav.x < 0.0 && ink.w < 0.5) {
+		c *= 1.0 - 0.55 * (1.0 - smoothstep(0.10, 0.18 + max(px_m * 0.5, 0.05), lav.z + (px_noise(nz / 0.8) - 0.5) * 0.25)) * detail;      // where such a stream has run dry: a black crack
 	}
 	// wet ground darkens near water
 	float wet = smoothstep(0.0, 0.08, k.g);
@@ -1124,18 +1161,25 @@ void fragment() {
 	//                 rocks, trees, people and the ship show upside down in it, wobbling with the ripples
 	//  flow         - light streaks drift downstream along the creek, the shoreline laps, sun glitter sparkles,
 	//                 caustic light nets the sunny shallows, lamps and the sun glint in it
-	if (liq > 0.5 && liq < 1.5) {
-		// lava: its own light, on itself and on the ground beside it
-		float far_off = ink.w > 0.5 ? max(-ink.x, 0.0) : max(-flood, 0.0) * 3.0;
-		if (flood > 0.0) {
-			float dn = length(shp.xy);      // (it runs the way its own surface leans)
-			vec2 v = ink.w > 0.5 ? -shp.xy / max(dn, 0.02) * min(dn * 7.0, 2.0) : vec2(riv.w, -riv.z) * 0.9 * (1.0 - smoothstep(0.3, 1.0, abs(riv.x) / max(riv.y, 0.1)));
-			vec4 lv = sp_lava(nz, v, smoothstep(0.1, 1.1, flood), TIME * time_k, max(px_m, 0.01));
-			o = mix(o, lv.rgb, smoothstep(0.0, 0.10, flood));
-		} else {
-			o += (base * 0.9 + 0.05) * vec3(1.0, 0.34, 0.08) * (exp(-far_off / 2.6) * (1.25 - 0.55 * max(sun_dir.y, 0.0))
-					+ (exp(-far_off / 9.0) - 0.07) * 0.55 * (1.0 - smoothstep(0.0, 0.35, sun_dir.y)) * step(far_off, 23.9));
+	if (lav.x > 0.0) {
+		// lava gives its own light
+		float dn = length(shp.xy);      // (it runs the way its own surface leans)
+		vec2 v = ink.w > 0.5 ? -shp.xy / max(dn, 0.02) * min(dn * 7.0, 2.0) : lav.y <= LV_THIN ? vec2(0.35, 0.2) : vec2(riv.w, -riv.z) * 0.9 * (1.0 - smoothstep(0.3, 1.0, abs(riv.x) / max(riv.y, 0.1)));
+		vec4 lv = sp_lava(nz, v, lav.x, lav.y, TIME * time_k, max(px_m, 0.01));
+		o = mix(vec3(0.30, 0.035, 0.03), lv.rgb, smoothstep(0.0, 0.16, lav.x));
+		own_light = o;
+		own_w = 0.85;
+	} else if (lav.x > -24.0) {
+		// and lights the ground beside it, far out at night; by day the sun is the stronger only some steps away
+		float wide = lav.y <= LV_THIN ? 0.50 : 1.0;
+		float dark = 1.0 - smoothstep(0.0, 0.45, sun_dir.y);
+		float gl = exp(lav.x / (1.6 + 1.6 * wide)) * 1.35 * mix(0.75, 1.0, wide) + (exp(lav.x / 9.0) - 0.07) * (0.20 + 1.15 * dark) * wide;
+		own_light = (base * 0.95 + 0.045) * vec3(1.0, 0.32, 0.07) * max(gl, 0.0) * (0.94 + 0.06 * sin(TIME * time_k * 1.3 + px_noise(nz / 17.0) * 6.0));
+		if (cold > 0.0) {
+			own_light += sp_crust_glow(nz, -lav.x, TIME * time_k, max(px_m, 0.01)) * cold;
 		}
+		o += own_light * (1.0 - dark);
+		own_light *= dark;
 	}
 	if (pool_sky > 0.0) {
 		// still water in a pool: the sky lies in it, broken by small ripples
@@ -1451,5 +1495,5 @@ void fragment() {
 	}
 	o *= 1.0 - 0.985 * wi_t.y;              // in the cave: the valley outside goes dark
 	o *= 1.0 - 0.9 * clamp(wi_t.w - 1.0, 0.0, 1.0);
-	ALBEDO = px_grade(o, far);
+	ALBEDO = own_w > 0.0 ? mix(px_grade(o, far), own_light, own_w) : px_grade(o, far) + own_light;
 }

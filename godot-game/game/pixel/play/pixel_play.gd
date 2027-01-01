@@ -659,6 +659,8 @@ func land_check(at: Vector2) -> Dictionary:
 		var p: Vector2 = at + (e[0] as Vector2)
 		if main.ground.kinds_at(p.x, p.y).g > 0.08:
 			return {"ok": false, "why": "water"}
+		if main.ground.lava_near(p.x, p.y, 4.0):
+			return {"ok": false, "why": "lava"}
 		if rv != null and rv.visible and not rv._checking and rv.blocks(Vector3(p.x, 0.0, p.y)):
 			return {"ok": false, "why": "rover"}
 	return {"ok": true, "why": ""}
@@ -688,7 +690,7 @@ func _roomy(q: Vector2) -> bool:
 
 
 const LAND_WHY := {"rock": "the rock's too close", "buildings": "there are buildings under us", "rocks": "there are rocks under her belly", "trees": "there are trees under us",
-	"water": "that's water under us", "rover": "the rover's under us", "uneven": "the ground's too uneven for the gear",
+	"water": "that's water under us", "lava": "that's lava under us", "rover": "the rover's under us", "uneven": "the ground's too uneven for the gear",
 	"another ship": "your other ship stands there", "something in the way": "there's something in the way under us", "rocks under her": "there are big rocks under her",
 	"rock under her": "that's the rock face under her", "too steep": "the ground's too steep for the gear"}
 
@@ -753,7 +755,7 @@ func stance() -> int:
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
 	var out: Array = []
-	for n in ["kit", "body", "combat", "cave", "camp", "encounters", "mine"]:
+	for n in ["kit", "body", "combat", "cave", "camp", "encounters", "mine", "lava"]:
 		if on(n):
 			out.append_array(get(n).lamps())
 	return out

@@ -15,6 +15,7 @@ const float SG_H0 = -128.0;
 const float SG_HQ = 64.0;
 const float SG_DEEP = 12.0;                   // metres of depth a full B stands for (before pl_wet), and of dry land beside it
 const float SG_DRY = 24.0;
+const float SG_LAVA_END = 7.0;
 const float RV_W = 20.0;                      // half a river's width, and a creek's, at a full byte
 const float CK_W = 6.0;
 
@@ -185,5 +186,8 @@ vec4 sg_ink(vec2 xz, out vec4 c1, out vec4 c2, out vec2 t) {
 	v.x = wet > 0.0 ? wet * SG_DEEP : wet * SG_DRY;
 	v.w = 1.0 - smoothstep(0.78, 0.98, length(t) / (size * 0.5));
 	v.y = ba.y * smoothstep(0.2, 0.8, v.w);
+	if (v.z > 0.5 && v.z < 1.5) {
+		v.x -= SG_LAVA_END * (1.0 - smoothstep(0.5, 0.95, v.w));      // (a stream of lava runs dry in a narrowing tongue: PlanetSights.lava)
+	}
 	return v;
 }
