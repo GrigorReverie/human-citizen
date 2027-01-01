@@ -411,6 +411,87 @@ vec3 sward(vec3 gr, vec3 own, bool planet, vec2 sv, vec2 mq, float g, float lush
 	return gpx;
 }
 
+// how each ground takes a boot (01-01, Grigor: "I want the footprints, the effect of footprints ... to be more distinguishable
+// between biomes and especially between different surfaces"). b: trail_prints_at (x pressed in, y pushed up, zw slope), who: its
+// kind, load, the stirred patch and age. A print is 30 cm: from where he is mostly seen only its colour and the patch round it
+// tell, so each kind has its own.
+void step_look(inout vec3 c, inout vec3 n, vec4 b, vec4 who, vec2 xz, float wet, float mudk) {
+	int kd = int(who.x + 0.5);
+	vec2 hq = floor(xz / 0.06);
+	float gr = px_hash(hq - floor(hq / 512.0) * 512.0);
+	float lean = 0.017;                  // how much the print's walls catch the sun
+	float dry = 1.0 - wet;
+	if (kd == 3) {
+		// ash: a deep soft hole down to the black clinker, and the pale dust it blew out lying round it
+		c = mix(c, vec3(0.50, 0.47, 0.475) * (0.88 + 0.24 * gr), who.z * (1.0 - b.x) * 0.62 * step(0.16, gr));
+		c = mix(c, vec3(0.135, 0.115, 0.125) * (0.9 + 0.3 * gr), b.x * 0.86);
+		c *= 1.0 + b.y * 0.22;
+		lean = 0.030;
+	} else if (kd == 2) {
+		// salt: the white crust broken through to damp grey, its plates standing up round the hole, cracks running off
+		float split = step(abs(fract(atan(b.z + 1e-4, b.w + 2e-4) * 1.6) - 0.5), 0.07) * step(0.001, abs(b.z) + abs(b.w));
+		c = mix(c, c * vec3(0.72, 0.71, 0.72), who.z * max(split, step(0.80, gr)) * 0.7);
+		c = mix(c, vec3(0.50, 0.45, 0.41) * (0.92 + 0.16 * gr), b.x * 0.80);
+		c = mix(c, vec3(0.99, 0.975, 0.95), b.y * step(0.35, gr) * 0.75);
+		lean = 0.026;
+	} else if (kd == 4) {
+		// leaves and needles: kicked aside, the dark damp soil bare in a ragged patch, a few leaves thrown on the edge
+		float bare = smoothstep(0.25, 0.65, who.z + (gr - 0.5) * 0.35);
+		c = mix(c, vec3(0.215, 0.160, 0.110) * (0.85 + 0.35 * gr), bare * 0.78);
+		c = mix(c, c * 0.72, b.x * 0.6);
+		c = mix(c, vec3(0.62, 0.42, 0.20) * (0.8 + 0.5 * gr), step(0.88, gr) * step(0.05, who.z) * (1.0 - bare) * 0.9);
+		lean = 0.006;
+	} else if (kd == 5) {
+		// grass: no hole, the blades lie flat the way he went, paler in the middle, a dark edge where the others stand
+		float laid = smoothstep(0.15, 0.6, who.z);
+		c *= 1.0 - who.z * (1.0 - laid) * 0.30;
+		c = mix(c, c * mix(vec3(1.16, 1.12, 0.96), vec3(1.42, 1.34, 1.06), step(0.5, gr)), laid * 0.85);
+		c *= 1.0 - b.x * 0.20 * step(gr, 0.4);
+		lean = 0.0;
+	} else if (kd == 6) {
+		// mud: deep and clean-edged, a ridge squeezed up all round
+		c *= 1.0 - b.x * vec3(0.46, 0.45, 0.42);
+		c *= 1.0 + b.y * 0.34;
+		lean = 0.044;
+	} else if (kd == 7) {
+		// snow: packed down, blue in the hole
+		c = mix(c, c * vec3(0.66, 0.77, 0.94), b.x * 0.85);
+		c *= 1.0 + b.y * 0.05;
+		lean = 0.030;
+	} else if (kd == 8) {
+		// concrete, paving, rock: no print, only what was on the soles, thinner with each step
+		int w = int(who.y + 0.5);
+		float st = b.x * step(0.18, gr + b.x * 0.3);
+		if (w == 6) {
+			c *= 1.0 - st * 0.42;
+		} else {
+			vec3 dirt = w == 1 ? vec3(0.80, 0.585, 0.395) : (w == 2 ? vec3(0.66, 0.35, 0.23) : (w == 3 ? vec3(0.93, 0.91, 0.87)
+					: (w == 4 ? vec3(0.30, 0.285, 0.29) : (w == 5 ? vec3(0.33, 0.24, 0.165) : vec3(0.25, 0.19, 0.13)))));
+			c = mix(c, dirt * (0.92 + 0.16 * gr), st * 0.95);
+		}
+		lean = 0.0;
+	} else if (kd == 9) {
+		// red sand, a thin skin over stone: a clean dark sole, hardly any edge
+		c *= 1.0 - b.x * vec3(0.30, 0.36, 0.38);
+		c *= 1.0 + b.y * 0.06;
+		lean = 0.014;
+	} else if (kd == 1) {
+		// trodden earth: a faint clean sole, a little of its dust scuffed off
+		c *= 1.0 - b.x * mix(vec3(0.17, 0.17, 0.15), vec3(0.30), wet);
+		c *= 1.0 + who.z * (1.0 - b.x) * 0.05 * step(0.5, gr);
+		lean = 0.008;
+	} else {
+		// loose sand: a slumped dish, its rim dry and pale
+		c *= 1.0 - b.x * (vec3(0.25, 0.26, 0.23) * dry + vec3(0.32, 0.32, 0.30) * wet);
+		c *= 1.0 + b.y * 0.11 * dry;
+		lean = 0.021;
+	}
+	if (mudk > 0.0 && kd != 6) {
+		c *= 1.0 - b.x * 0.20 * mudk;
+	}
+	n = normalize(n - vec3(b.z, 0.0, b.w) * lean);
+}
+
 // The tall grass hides the ground it stands on (01-01, Grigor's Grassland: 14 pictures a second). Painting that ground in
 // full took a third of the ground's time out there, so it isn't: only where the tufts stand close and high (thick in
 // grass.gdshader over 0.3), nothing has trodden them down, they are not kept clear there, and no lamp shines in.
@@ -915,21 +996,20 @@ void fragment() {
 	// the wet bank keeps a crisp dark print, grass is pressed flat (no rim), rock barely shows one
 	float own = 0.0;
 	vec4 bp = vec4(0.0);
+	vec4 pw = vec4(0.0);             // what the nearest print is pressed into (trail_prints_at: who)
 	float b_grass = green;
 	if (mk > 0.0) {
 		b_grass = max(b_grass, mk);
 	}
 	bool tracked = trail_near(xz);
 	if (sand_v2 > 0.5 && tracked) {
-		float soft = mix(0.4, 0.22, max(max(wear_v.g, s_crust), s_grav));
-		soft = mix(soft, 0.12, wet);
-		soft = mix(soft, 0.35, b_grass);
-		bp = trail_prints_at(xz, soft, own) * (1.0 - rk * 0.8) * (1.0 - in_water);
+		bp = trail_prints_at(xz, max(wet, smoothstep(0.25, 0.7, mud_soak) * 0.8), own, pw) * (1.0 - in_water);
+		pw.z *= 1.0 - in_water;
 	}
 	// Grigor 12-24 ("footprints hard to see zoomed out"): zoomed out, the pressed texel under each print darkens too,
 	// so a walked line still reads when a print is smaller than an art pixel
 	float zf = smoothstep(48.0, 95.0, px_lod.y) * ruts;
-	float trk = !tracked ? 0.0 : trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * 0.75)) * (1.0 - padk);
+	float trk = !tracked ? 0.0 : trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * (pw.x > 7.5 && pw.x < 8.5 ? 0.0 : (pw.x > 4.5 && pw.x < 5.5 ? 0.3 : 0.75)))) * (1.0 - padk);
 	float rut_water = 0.0;
 	vec4 ty;
 	vec3 ld;
@@ -1008,18 +1088,8 @@ void fragment() {
 	if (trk > 0.0) {
 		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30) * (1.0 + mudk * 0.7);
 	}
-	if (bp.x + bp.y > 0.0) {
-		float dry = (1.0 - wet) * (1.0 - b_grass);
-		// the floor of the print: pressed sand a shade darker (a damp bank much darker, pressed blades darker still)
-		base *= 1.0 - bp.x * (vec3(0.20, 0.21, 0.18) * dry + vec3(0.30, 0.30, 0.28) * wet + vec3(0.40, 0.34, 0.36) * b_grass * (1.0 - wet));
-		// the ground it pushed aside: loose dry sand paler, nothing in grass
-		base *= 1.0 + bp.y * 0.05 * dry * (1.0 - b_grass);
-		// and the print is real relief: its walls take the sun (one wall lit, the other in shade)
-		n = normalize(n - vec3(bp.z, 0.0, bp.w) * 0.017 * (1.0 - b_grass * 0.6) * (1.0 + mudk * 1.6));
-		if (mudk > 0.0) {
-			base *= 1.0 - bp.x * 0.22 * mudk;
-			base *= 1.0 + bp.y * 0.24 * mudk;                 // the ridge squeezed up round the boot
-		}
+	if (bp.x + bp.y + pw.z > 0.0) {
+		step_look(base, n, bp, pw, xz, wet, mudk);
 	}
 	// out on the planet a slope shows which way it leans: hills, cones and banks read as shapes, not as flat colour
 	if (plw > 0.5) {

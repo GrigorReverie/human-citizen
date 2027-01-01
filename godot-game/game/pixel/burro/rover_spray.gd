@@ -1,4 +1,4 @@
-extends MultiMeshInstance3D
+extends GroundSpray
 ## What the rover's tyres throw up, by the ground each side rolls on (12-30). Grigor: "The lift off of dust or whatever
 ## behind the tires should also be adaptive like that" (as her tracks are); 12-29: "more and finer sand", the heavy
 ## clods only for "actual mud"; 12-25: "speckles of pixels" that lift and drift with the wind.
@@ -8,59 +8,20 @@ extends MultiMeshInstance3D
 ##   mud        heavy clods      rain-soaked ground  no dust: small dark flecks and a little water
 ##   water      spray off all six wheels, and drips for a while after
 ##   pad, rock  nothing off clean tyres; what they carry (sand, mud, water) flies off and runs out; a hard stop smokes
-## One MultiMesh, one draw, hidden when nothing flies. A grain is written once and flown by rover_spray.gdshader.
+## The pool of grains and their colours: pixel/fx/ground_spray.gd.
 
 const CAP := 760
-const GRAIN := 0
-const CLOD := 1
-const BLADE := 2
-const DROP := 3
-const SMOKE := 4
-# (dust in the air is a shade paler than the ground it left, or it reads as grit lying there)
-const SAND := Color(1.0, 0.76, 0.50)
-const EARTH := Color(0.96, 0.78, 0.58)
-const SALT := Color(1.06, 1.12, 1.22)       # over 1: the warm sun takes the blue back out, and it reads white
-const RED := Color(0.98, 0.58, 0.40)
-const SOIL := Color(0.30, 0.24, 0.17)
-const MUD := Color(0.45, 0.315, 0.215)
-const STONE := Color(0.52, 0.47, 0.42)
-const GRASS := [Color(0.52, 0.70, 0.26), Color(0.70, 0.82, 0.36), Color(0.27, 0.42, 0.16), Color(0.86, 0.84, 0.48)]
-const LITTER := [Color(0.50, 0.33, 0.17), Color(0.74, 0.50, 0.24), Color(0.26, 0.19, 0.13), Color(0.84, 0.64, 0.34)]
-const WATER := [Color(0.82, 1.00, 1.16), Color(0.62, 0.84, 1.02), Color(0.98, 1.10, 1.22)]
 
 var main
 var rv
-var flying := 0                 # grains in the air or lying where they fell (tests)
-var thrown := {}                # how many of each kind since the start (tests)
 var last := [{}, {}]            # the ground under the left and right rear wheels
-var _t := 0.0
-var _until := 0.0               # when the last of them is gone
-var _head := 0
 var _seen := Vector2(INF, INF)
-var _mat := ShaderMaterial.new()
-var _rng := RandomNumberGenerator.new()
 
 
 func setup(m, rover) -> void:
 	main = m
 	rv = rover
-	top_level = true
-	global_transform = Transform3D.IDENTITY
-	_rng.seed = 1230
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.use_custom_data = true
-	multimesh.mesh = q
-	multimesh.instance_count = CAP
-	multimesh.visible_instance_count = 0
-	_mat.shader = load("res://pixel/burro/rover_spray.gdshader")
-	material_override = _mat
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-1e5, -1e3, -1e5), Vector3(2e5, 3e3, 2e5))      # the grains are where the shader puts them
-	visible = false
+	start(CAP)
 
 
 ## the ground a wheel rolls on, in shares 0..1
@@ -85,16 +46,7 @@ func ground_at(p: Vector3, wet: bool, bog: float) -> Dictionary:
 
 ## one frame of driving. load = what each side's tyres carry (x sand, y mud, z water), skid 0..1
 func step(delta: float, spd: float, wet: bool, bog: float, load: Array, skid: float, drip: float) -> void:
-	if flying > 0:
-		_t += delta
-		_mat.set_shader_parameter("now", _t)
-		if _t > _until:
-			flying = 0
-			_t = 0.0
-			_until = 0.0
-			_head = 0
-			multimesh.visible_instance_count = 0
-			visible = false
+	tick(delta)
 	if delta <= 0.0:
 		return
 	var a := absf(spd)
@@ -205,39 +157,3 @@ func _bit(kind: int, at: Vector3, bt: Basis, back: float, sz: float, a: float, h
 	var yaw := _rng.randf_range(-0.5, 0.5)
 	_throw(kind, at + bt * Vector3(0, 0.12, _rng.randf_range(-0.2, 0.2)), bt * Vector3(back * cos(an) * cos(yaw), sin(an), cos(an) * sin(yaw)) * s,
 		life * _rng.randf_range(0.75, 1.0), pull, drag, px, c, at.y)
-
-
-## n this frame for a rate a second (the fraction by chance, so slow rates still come)
-func _count(rate: float, d: float) -> int:
-	return int(rate * minf(d, 0.1) + _rng.randf()) if rate > 0.01 else 0
-
-
-func _of(a: Array) -> Color:
-	return a[_rng.randi() % a.size()]
-
-
-func _throw(kind: int, p: Vector3, v: Vector3, life: float, pull: float, drag: float, px: float, c: Color, floor_y: float) -> void:
-	# seconds until it lands (Newton, from the arc without air)
-	var h := maxf(p.y - floor_y, 0.0)
-	var land := life
-	if pull > 0.0:
-		var t := (v.y + sqrt(v.y * v.y + 2.0 * pull * h)) / pull
-		for i in 4:
-			var e := exp(-drag * t)
-			var y := h + (v.y + pull / drag) * (1.0 - e) / drag - pull * t / drag
-			var vy := (v.y + pull / drag) * e - pull / drag
-			if vy > -0.05:
-				break
-			t = maxf(t - y / vy, 0.0)
-		land = minf(t, life)
-	if kind == DROP or kind == GRAIN:
-		life = land                      # water is gone when it lands, and dust is ground again
-	multimesh.set_instance_transform(_head, Transform3D(Basis(v, Vector3(_t, life, land), Vector3(pull, drag, px)), p))
-	multimesh.set_instance_color(_head, c)
-	multimesh.set_instance_custom_data(_head, Color(kind, _rng.randf(), 0, 0))
-	_head = (_head + 1) % CAP
-	flying = mini(flying + 1, CAP)
-	multimesh.visible_instance_count = flying
-	_until = maxf(_until, _t + life)
-	thrown[kind] = int(thrown.get(kind, 0)) + 1
-	visible = true

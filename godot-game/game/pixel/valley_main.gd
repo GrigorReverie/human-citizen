@@ -112,6 +112,8 @@ var plants: PlantField = null  # who pushes which plants aside (pixel/plants/pla
 var grass: LongGrass = null    # the long grass round the view (pixel/plants/grass.gd)
 var trail: TrailMap = null     # tracks + run-over plants (pixel/trail_map.gd)
 var _foot_d := 0.0
+var _foot_t := 0.0             # when his last print was laid (trail.now)
+var footfall: V3Steps = null     # what each step presses into and throws up (pixel/play/v3_steps.gd)
 var _foot_side := 1.0
 var _foot_last := Vector3.INF
 var in_cave_dark := false        # round 7: inside the walk-in cave (MovingLights turns the torch on)
@@ -231,6 +233,11 @@ func _ready() -> void:
 	plants.on = opts.get("bend", "1") != "0"
 	add_child(plants)
 	trail.plants = plants
+	footfall = V3Steps.new()                 # what each step leaves and throws up, by the ground (01-01)
+	footfall.name = "Steps"
+	add_child(footfall)
+	footfall.setup(self)
+	trail.steps = footfall
 	if opts.get("grass", "1") != "0" and pieces.lib["atlases"].has("blender"):
 		grass = LongGrass.new()
 		add_child(grass)
@@ -3302,13 +3309,13 @@ func _trail_step() -> void:
 	if d.length() > 3.0:                        # a jump (respawn, set down): no prints across the gap
 		return
 	_foot_d += d.length()
-	if _foot_d < 0.75 or d.length() < 0.001:
+	var fv := _foot_d / maxf(trail.now - _foot_t, 0.05)
+	if _foot_d < TrailMap.stride(fv) or d.length() < 0.001:
 		return
+	_foot_t = trail.now
 	_foot_d = 0.0
 	_foot_side = -_foot_side
-	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
-		var bog: float = play.surface.mud_at(p.x, p.z) if play != null else 0.0
-		trail.boot(Vector2(p.x, p.z), d, _foot_side, lerpf(0.55, 1.0, bog))         # deep in mud
+	trail.boot(Vector2(p.x, p.z), d, _foot_side, 0.55, "him", TrailMap.running(fv))
 	trail.trample(Vector2(p.x, p.z), 1.1, 0.35)
 
 

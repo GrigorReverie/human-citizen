@@ -130,12 +130,20 @@ vec3 boot_ell(vec2 l, vec2 c, vec2 r) {
 // print (TrailMap.boot): a sole 0.30 m by 0.11 m (heel and forefoot, a waist between), pressed in, with the ground it
 // pushed aside raised round it and, in loose ground, kicked out past the toe. Any surface can call this and say how
 // its material takes a print:
-//   soft  0.1 crisp (mud, wet bank, snow later) .. 0.5 soft (dry sand slumps in)
+//   damp  0 dry .. 1 wet: wet ground of any kind keeps a crisp edge
 // returns x = how far pressed in (0..1, the walls and floor of the print), y = pushed-up and kicked-out ground (0..1),
 //         zw = the slope of the print's surface (pressed in = down, rim = up) in world x, z per metre of depth 1.
 // own = 1 when this texel holds a print (so the old dark texel is not drawn under it).
-vec4 trail_prints_at(vec2 xz, float soft, out float own) {
+// who = the print that counts most here (01-01): x what it was pressed into (GroundKind: 0 sand 1 trodden earth 2 salt 3 ash
+//   4 leaves 5 grass 6 mud 7 snow 8 hard 9 red sand on stone), y its load 0..7 (how much of a run; on hard ground what the
+//   boots brought along, V3Steps.C_...), z how much of the ground round the boot is stirred (0..1), w seconds old
+// Each kind has its own size, softness and stirred patch: ash a big soft hole, salt a broken plate, grass laid flat ...
+const float PRINT_SOFT[10] = float[10](0.44, 0.18, 0.13, 0.62, 0.40, 0.45, 0.11, 0.20, 0.08, 0.20);
+const float PRINT_SIZE[10] = float[10](1.14, 1.0, 1.05, 1.34, 1.05, 1.10, 1.16, 1.10, 1.0, 1.0);
+vec4 trail_prints_at(vec2 xz, float damp, out float own, out vec4 who) {
 	own = 0.0;
+	who = vec4(0.0);
+	float top_k = 0.0;
 	vec4 o = vec4(0.0);
 	if (trail_rect.z <= 0.0) {
 		return o;
@@ -156,7 +164,15 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 				continue;
 			}
 			vec4 T = texelFetch(trail_map, c, 0);
-			float st = min(T.g * 1.8, 1.0) * (1.0 - smoothstep(110.0, 230.0, trail_age(T.r))) * fade;
+			int code = int(P.a * 255.0 + 0.5);
+			bool hoof = code < 96;
+			int kd = hoof ? (code - 53) / 4 : ((code - 96) % 80) / 8;
+			kd = clamp(kd, 0, 9);
+			float age = trail_age(T.r);
+			float ld = hoof ? 0.0 : float((code - 96) % 8);
+			// (water a boot brought in dries within a minute, laid grass stands up again)
+			float gone = kd == 8 && ld > 5.5 && ld < 6.5 ? 1.0 - smoothstep(8.0, 40.0, age) : (kd == 5 ? 1.0 - smoothstep(25.0, 110.0, age) : 1.0 - smoothstep(110.0, 230.0, age));
+			float st = min(T.g * 1.8, 1.0) * gone * fade;
 			if (st <= 0.0) {
 				continue;
 			}
@@ -165,15 +181,26 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 			}
 			float a = P.b * 6.2831853;
 			vec2 fw = vec2(cos(a), sin(a));
-			float side = P.a > 0.75 ? 1.0 : -1.0;
+			float side = code >= 176 ? 1.0 : -1.0;
 			vec2 rt = vec2(-fw.y, fw.x) * side;      // the sole's outer side (a left and a right boot are mirrored)
 			vec2 d = xz - (trail_rect.xy + (vec2(c) + P.rg) * tx);
 			vec2 l = vec2(dot(d, fw), dot(d, rt));
 			if (dot(l, l) > 0.16) {
 				continue;
 			}
+			float soft = mix(PRINT_SOFT[kd], 0.12, damp);
+			// the ground stirred round the boot, its edge frayed in grains
+			vec2 hq = floor(xz / 0.055);
+			float gr = fract(sin(dot(hq - floor(hq / 512.0) * 512.0, vec2(41.31, 17.77))) * 24634.63);
+			float hr = length((l - vec2(0.02, 0.0)) / (kd == 5 ? vec2(0.27, 0.13) : (kd == 2 ? vec2(0.21, 0.17) : vec2(0.25, 0.21)))) * (hoof ? 2.2 : 1.0);
+			float halo = (1.0 - smoothstep(0.45, 1.0, hr + (gr - 0.5) * 0.55)) * st;
+			if (halo > top_k || top_k <= 0.0) {
+				top_k = max(halo, 1e-4);
+				who = vec4(float(kd), ld, halo, age);
+			}
+			l /= PRINT_SIZE[kd];
 			vec3 m;
-			if (P.a < 0.4) {
+			if (hoof) {
 				// an animal's cloven hoof: two small halves side by side
 				vec3 h = boot_ell(vec2(l.x, abs(l.y)), vec2(0.0, 0.019), vec2(0.040, 0.016));
 				m = h;
@@ -206,7 +233,7 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 			if (l.x > 0.12 && l.x < 0.32 && abs(l.y) < 0.03 + (l.x - 0.12) * 0.45) {
 				vec2 g = floor(xz / 0.06);
 				float hh = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
-				k = step(hh, soft * 0.9 * (1.0 - smoothstep(0.14, 0.32, l.x))) * 0.8;
+				k = step(hh, soft * (kd == 8 ? 0.0 : 0.7 + 0.09 * ld) * (1.0 - smoothstep(0.14, 0.32, l.x))) * 0.8;
 			}
 			o.y = max(o.y, max(rim, k) * st);
 			o.zw += gw * st;
