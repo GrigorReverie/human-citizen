@@ -99,7 +99,7 @@ def look(bv, sheet, x, y):
             hang = h.z
         if not sheet[i]:
             wind += 1 if nrm.z > 0 else -1          # more ways out than in = we began inside something that stands on the ground
-        z = h.z + .0008
+        z = h.z + .00002          # (a lamp head .3 mm over its glass: a longer step jumps a face and the count is off)
     if n == 0:
         return 0.0 if bv.ray_cast(Vector((x, y, -4.0)), UP, 60.0)[0] else None
     return 0.0 if wind > 0 else hang
