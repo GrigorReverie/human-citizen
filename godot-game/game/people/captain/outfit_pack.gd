@@ -11,6 +11,10 @@ static var _state := {}         # look -> "loading", "ok", "fail" (missing = not
 static var _asked_at := {}
 
 
+## tests: pack -> the ms from which it is here (a desktop run has every picture at once, a phone waits for them)
+static var slow := {}
+
+
 static func path_of(o: String) -> String:
 	return "/tmp/hc_outfit_%s.pck" % o
 
@@ -21,6 +25,8 @@ static func available(o: String) -> bool:
 
 ## any small picture pack (a look, or a weapon in someone's hands): true once its pictures (probe = one of them) are here
 static func fetch(o: String, probe: String) -> bool:
+	if not slow.is_empty() and Time.get_ticks_msec() < int(slow.get(o, 0)):
+		return false
 	if _state.get(o, "") == "here":
 		return true
 	if ResourceLoader.exists(probe):

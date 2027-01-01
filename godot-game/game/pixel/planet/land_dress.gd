@@ -12,6 +12,7 @@ const DRIFT := 32.0                    # the small plants of one kind keep compa
 var g: PixelGround
 var p: PixelPieces
 var roads_clear: Callable              # (x, z, room) -> bool: nothing else stands or runs there
+var _gone: Array = []                  # the atlases that are not here while this square is set out: their things wait
 var late := {}                         # squares set out while a land's pictures were still on their way
 
 
@@ -19,7 +20,10 @@ var late := {}                         # squares set out while a land's pictures
 func arrived() -> Array:
 	var out := []
 	for k in late:
-		if (late[k] as Array).all(func(a): return p.art_here(a)):
+		var all := true
+		for a in late[k]:
+			all = p.art_here(a) and all        # (each is asked, so they come in side by side)
+		if all:
 			out.append(k)
 	for k in out:
 		late.erase(k)
@@ -60,6 +64,7 @@ func dress(key: Vector2i, small: bool) -> void:
 			if not p.art_here(a):
 				missing.append(a)
 		kits[l] = LandKits.KITS[id]
+	_gone = missing
 	if missing.is_empty():
 		late.erase(key)
 	else:
@@ -167,13 +172,15 @@ func _big(id: String, x: float, z: float, w: Vector4, rng: RandomNumberGenerator
 	if not roads_clear.call(x, z, 5.0):
 		return
 	stood.append(Vector3(x, z, room))
+	if not _gone.is_empty() and _gone.has(p.piece(id)["atlas"]):
+		return
 	p.add(id, Vector3(x, w.x if whole else g.height_at(x, z), z), k, flip)
 
 
 func _small(id: String, x: float, z: float, w: Vector4, rng: RandomNumberGenerator, whole: bool) -> void:
 	var k := rng.randf_range(0.75, 1.2)
 	var flip := rng.randf() < 0.5
-	if id != "" and p.has(id) and roads_clear.call(x, z, -4.0):
+	if id != "" and p.has(id) and roads_clear.call(x, z, -4.0) and not (not _gone.is_empty() and _gone.has(p.piece(id)["atlas"])):
 		p.add(id, Vector3(x, w.x if whole else g.height_at(x, z), z), k, flip)
 
 

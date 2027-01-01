@@ -125,6 +125,14 @@ static func _woods(pl: Planet, q: Vector2) -> float:
 	return k
 
 
+## are the pictures of what grows here in? (a browser fetches each land's the first time; a slow line is not waited for)
+const WAIT_MS := 6000
+
+func _grown() -> bool:
+	var w = main.get("land")
+	return w == null or w.growth == null or w.growth.late.is_empty()
+
+
 func _go(at: Vector2) -> void:
 	busy = true
 	var tw := create_tween()
@@ -132,9 +140,12 @@ func _go(at: Vector2) -> void:
 	await tw.finished
 	_move(at)
 	# the new ground is dressed behind the dark
-	for i in 90:
+	var t0 := Time.get_ticks_msec()
+	var i0 := 0
+	while i0 < 90 or not _grown() and Time.get_ticks_msec() - t0 < WAIT_MS:
 		await get_tree().process_frame
-		if i > 6 and main.dressed():
+		i0 += 1
+		if i0 > 6 and main.dressed() and _grown():
 			break
 	_settle()
 	main.rig.snap()
