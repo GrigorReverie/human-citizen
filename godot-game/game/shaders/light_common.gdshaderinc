@@ -60,10 +60,10 @@ global uniform vec4 hf_z;             // z0, z1 of the height buffer (metres), m
 // the hull) still marches live. Movers (people) stay analytic capsules on top.
 global uniform sampler2D hf_mask;
 global uniform sampler2D hf_mask_prev;  // the mask before the sun's last step; hf_mask_on.z = its weight (fading out)
-global uniform vec4 hf_mask_on;       // x 1 = mask valid, y receiver tolerance (m)
+global uniform vec4 hf_mask_on;       // x 1 = mask valid, y receiver tolerance (m), z the old mask's weight, w 1 = the sun's is the left half, the lamps' the right
 global uniform sampler2D hf_ground;   // the place's ground height (m), raw float
 global uniform vec4 hf_ground_rect;   // x0, z0, size (m), 1 = present (else ground is y 0)
-global uniform vec4 hf_mask_rect;     // x0, z0, size (m) of the square the still mask was baked for
+global uniform vec4 hf_mask_rect;     // x0, z0, size (m) of the square the still mask was baked for; w above 0 = the walls' shade is in it (gba), its zero height + 1000
 // Ship shadow LOD (round 17): a flying ship casts from its own sun-view map (ship_shadow.gd), blurred more the
 // higher it is. L0 = sharp (heights R+G, coverage B); ss_a / ss_b = the two blur levels in use.
 global uniform vec4 ss_on;            // x strength (0 = off), y blend a -> b, z self-shadow bias (m), w L0 size
@@ -263,6 +263,51 @@ float hf_block(vec3 q, float y0, float y1, float bias) {
 	return y1 > bot - 0.05 ? 1.0 : 0.5;
 }
 
+// does the column at cell c (its top already read, tr) stand in a ray that is y0..y1 high there? What hangs free (an awning, a
+// solar table, a dish) is often only a hand thick: it counts as a quarter of a metre and takes no slack at its top, or the
+// ray slips through it (01-01)
+bool hf_stands(vec2 tr, ivec2 c, int n, float y0, float y1, float bias) {
+	if (tr.r + tr.g <= 0.0) {
+		return false;
+	}
+	float top = hf_dec(tr);
+	if (y0 > top) {
+		return false;
+	}
+	vec2 bt = texelFetch(hf_bot, ivec2(c.x, n - 1 - c.y), 0).rg;
+	return bt.r + bt.g > 0.0 ? y1 > min(hf_dec(bt) - 0.05, top - 0.25) : y0 < top - bias;
+}
+
+// one ray cell by cell for the spots the still picture does not hold (the ground under an awning, a shed's floor)
+float hf_ray_fine(vec3 p) {
+	float lh = max(length(sun_dir.xz), 1.0e-3);
+	vec2 d = sun_dir.xz / lh;
+	float tn = max(sun_dir.y, 0.02) / lh;
+	int n = textureSize(hf_top, 0).x;
+	float tx = hf_rect.z / float(n);
+	float st = tx * 0.9;
+	float s = 0.12 + tx;
+	p.y += 0.05;
+	for (int i = 0; i < 96; i++) {
+		if (s * tn > 26.0 || s > hf_z.z) {
+			break;
+		}
+		ivec2 c = ivec2(floor((p.xz + d * s - hf_rect.xy) / tx));
+		if (c.x < 0 || c.y < 0 || c.x >= n || c.y >= n) {
+			break;
+		}
+		float y0 = p.y + tn * s;
+		if (hf_stands(texelFetch(hf_top, c, 0).rg, c, n, y0, y0 + tn * st, 0.10 + 0.012 * s + hf_z.w)) {
+			return 1.0;
+		}
+		s += st;
+		if (i > 44) {
+			st = min(st * 1.08, 1.0);
+		}
+	}
+	return 0.0;
+}
+
 // 1 = in sun, 0 = in shadow. Solid shadows: a clean yes / no per ray (no per-pixel noise), and the edge is
 // softened by two more rays a little to each side of the sun, so the shadow has one even darkness and a soft rim
 // that is sharp where the shadow touches its caster and softer further away (like a real sun).
@@ -295,7 +340,12 @@ float hf_ray(vec3 p, vec3 L, float steps, out vec2 span) {
 
 
 // smooth read of a coverage map: cubic B-spline from 4 bilinear taps (no stair steps, no diamond blobs)
-float tex_bspline(sampler2D t, vec2 uv, float n, int ch) {
+// where a spot of the still mask's square lies in its picture
+vec2 mask_uv(vec2 muv) {
+	return hf_mask_on.w > 0.5 ? vec2(muv.x * 0.5, muv.y) : muv;
+}
+
+float tex_bspline_x(sampler2D t, vec2 uv, float n, int ch, float kx) {
 	vec2 st = uv * n - 0.5;
 	vec2 i = floor(st);
 	vec2 f = st - i;
@@ -309,12 +359,16 @@ float tex_bspline(sampler2D t, vec2 uv, float n, int ch) {
 	vec2 g1 = w2 + w3;
 	vec2 p0 = (i - 0.5 + w1 / g0) / n;
 	vec2 p1 = (i + 1.5 + w3 / g1) / n;
-	vec4 a = texture(t, vec2(p0.x, p0.y));
-	vec4 b = texture(t, vec2(p1.x, p0.y));
-	vec4 c = texture(t, vec2(p0.x, p1.y));
-	vec4 d = texture(t, vec2(p1.x, p1.y));
+	vec4 a = texture(t, vec2(p0.x * kx, p0.y));
+	vec4 b = texture(t, vec2(p1.x * kx, p0.y));
+	vec4 c = texture(t, vec2(p0.x * kx, p1.y));
+	vec4 d = texture(t, vec2(p1.x * kx, p1.y));
 	vec4 r = g0.y * (g0.x * a + g1.x * b) + g1.y * (g0.x * c + g1.x * d);
 	return ch == 0 ? r.r : r.b;
+}
+
+float tex_bspline(sampler2D t, vec2 uv, float n, int ch) {
+	return tex_bspline_x(t, uv, n, ch, 1.0);
 }
 
 // the flying ship's shadow: 1 = shaded by the ship. Below the ship = the blurred silhouette (softer the higher it
@@ -431,6 +485,21 @@ float pole_sun(vec3 p, vec4 c) {
 	return (1.0 - smoothstep(c.z * 0.6, c.z * 1.25, d)) * (1.0 - smoothstep(c.w - 0.12, c.w + 0.08, y));
 }
 
+// a spot right beside something that stands above it: the still picture's smooth read would mix that roof's or awning's
+// sun into it, a bright line along every eave
+bool hf_beside(vec3 p) {
+	int n = textureSize(hf_top, 0).x;
+	vec2 q = (p.xz - hf_rect.xy) / hf_rect.z * float(n);
+	for (int k = 0; k < 4; k++) {
+		vec2 o = vec2(k < 2 ? 1.1 : -1.1, k % 2 == 0 ? 1.1 : -1.1);
+		vec2 tr = texelFetch(hf_top, clamp(ivec2(q + o), ivec2(0), ivec2(n - 1)), 0).rg;
+		if (tr.r + tr.g > 0.0 && hf_dec(tr) > p.y + 0.4) {
+			return true;
+		}
+	}
+	return false;
+}
+
 float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	float occ = 0.0;
 	if (hf_mode > 0.5) {
@@ -453,15 +522,15 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 				vec3 sq = wp - ss_c.xyz;
 				bool on_ship = ss_on.x > 0.0 && wp.y > ss_z.z - 0.5 && wp.y < ss_z.w + 0.5
 					&& abs(dot(sq, ss_r.xyz)) < ss_c.w * 0.5 && abs(dot(sq, ss_u.xyz)) < ss_c.w * 0.5;
-				if (wp.y > rcv - hf_mask_on.y && (!on_ship || wp.y < rcv + 3.0)) {
+				if (wp.y > rcv - hf_mask_on.y && (!on_ship || wp.y < rcv + 3.0) && !(px_rich.x > 0.5 && hf_beside(wp))) {
 					// smooth read: the still mask's cell stair becomes a clean, slightly soft edge
 #ifdef MASK_ONE_TAP
-					occ = 1.0 - texture(hf_mask, muv).r;     // ground: one smooth tap (speed round 3)
+					occ = 1.0 - texture(hf_mask, mask_uv(muv)).r;     // ground: one smooth tap (speed round 3)
 					if (hf_mask_on.z > 0.001) {
 						occ = mix(occ, 1.0 - texture(hf_mask_prev, muv).r, hf_mask_on.z);
 					}
 #else
-					occ = 1.0 - tex_bspline(hf_mask, muv, float(textureSize(hf_mask, 0).x), 0);
+					occ = 1.0 - tex_bspline_x(hf_mask, muv, float(textureSize(hf_mask, 0).y), 0, hf_mask_on.w > 0.5 ? 0.5 : 1.0);
 					if (hf_mask_on.z > 0.001) {
 						occ = mix(occ, 1.0 - tex_bspline(hf_mask_prev, muv, float(textureSize(hf_mask_prev, 0).x), 0), hf_mask_on.z);
 					}
@@ -473,7 +542,7 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 			}
 		}
 		if (!done) {
-			occ = wall ? hf_march_hard(wp, n) : hf_march(wp, n, frag);
+			occ = wall ? (px_rich.x > 0.5 ? hf_ray_fine(wp + n * 0.1) : hf_march_hard(wp, n)) : hf_march(wp, n, frag);
 		}
 	}
 	// Grigor 12-26: up high her shadow is a soft oval; ss_ship.w 2 = add it after the clean look's crisp step so its

@@ -7,6 +7,7 @@
 uniform vec4 glow_p[16];          // xyz position, w reach (m)
 uniform vec4 glow_c[16];          // rgb colour x power, w flicker amount
 uniform int glow_n = 0;
+uniform float glow_k[16];          // which channel of the still lamps' shadows is this lamp's, 1-4 (0 = none: it moves, or casts nothing)
 uniform int glow_sh = 0;           // bit i: glow lamp i casts traced shadows on the ground (the nearest few)
 uniform vec4 wind = vec4(1.0, 0.0, 0.4, 0.0);     // xz direction, strength 0..1, gust phase
 uniform vec4 cloud = vec4(0.0, 0.0, 0.0, 0.0);    // xz drift offset (m), cover 0..1, darkness
@@ -239,7 +240,20 @@ float cloud_shade(vec2 xz) {
 	return 1.0 - c * cloud.w;
 }
 
-vec3 glow_light(vec3 wp, vec3 n, float t) {
+// which still lamps this spot sees (shadow_lamps.gdshader), all four at once
+vec4 lamp_mask(vec3 p) {
+	vec2 muv = (p.xz - hf_mask_rect.xy) / hf_mask_rect.z;
+	if (hf_mask_on.x < 0.5 || hf_mask_on.w < 0.5 || min(min(muv.x, muv.y), min(1.0 - muv.x, 1.0 - muv.y)) < 0.003) {
+		return vec4(1.0);
+	}
+	return texture(hf_mask, vec2(0.5 + 0.5 * muv.x, muv.y));
+}
+
+float lamp_seen(vec4 m, float k) {
+	return k < 0.5 ? 1.0 : 0.06 + 0.94 * dot(m, vec4(lessThan(abs(vec4(k) - vec4(1.0, 2.0, 3.0, 4.0)), vec4(0.5))));
+}
+
+vec3 glow_light_m(vec3 wp, vec3 n, float t, vec4 see) {
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 16; i++) {
 		if (i >= glow_n) {
@@ -252,10 +266,14 @@ vec3 glow_light(vec3 wp, vec3 n, float t) {
 			float fall = 1.0 / (1.0 + d * d * 9.0 / (r * r)) * (1.0 - smoothstep(r * 0.6, r, d));
 			float ndl = smoothstep(-0.2, 0.6, dot(n, to / max(d, 0.01))) * 0.7 + 0.3;
 			float fl = 1.0 - glow_c[i].w * (0.5 + 0.5 * sin(t * 13.0 + float(i) * 7.1) * sin(t * 7.3 + float(i)));
-			sum += glow_c[i].rgb * fall * ndl * fl;
+			sum += glow_c[i].rgb * fall * ndl * fl * lamp_seen(see, glow_k[i]);
 		}
 	}
 	return sum;
+}
+
+vec3 glow_light(vec3 wp, vec3 n, float t) {
+	return glow_light_m(wp, n, t, lamp_mask(wp));
 }
 
 // sideways sway of a point h metres up a swaying thing at xz (m on the picture plane)

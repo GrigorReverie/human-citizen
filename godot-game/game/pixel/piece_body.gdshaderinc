@@ -15,7 +15,7 @@ float px_wall_sun(vec3 p, float y0, vec2 frag) {
 		return px_sun_np(p, vec3(0.0, 1.0, 0.0), frag);
 	}
 	float h = (p.y - y0) / 24.0;
-	float occ = wall_occ(texture(hf_mask, muv), h);
+	float occ = wall_occ(texture(hf_mask, mask_uv(muv)), h);
 	if (hf_mask_on.z > 0.001) {
 		occ = mix(occ, wall_occ(texture(hf_mask_prev, muv), h), hf_mask_on.z);
 	}
@@ -569,7 +569,11 @@ void fragment() {
 				// point in front of the wall below them, so half a flat roof lay in the shade of something down on the street)
 				float up = smoothstep(0.55, 0.85, min(n.y, nm.y));
 				float v;
-				if (relief > 0.5 && up < 0.5) {
+				if (relief < 0.5 && hf_mask_rect.w > 1.0 && up < 0.5) {
+					// 01-01: every house reads how high the shade stands on its wall from the still picture, like a city street's:
+					// a neighbour's edge climbs the wall in one clean line, and nothing is marched
+					v = px_wall_sun(tlp, hf_mask_rect.w - 1000.0, FRAGCOORD.xy);
+				} else if (relief > 0.5 && up < 0.5) {
 					v = px_wall_sun(tlp, wall_y0, FRAGCOORD.xy);
 				} else {
 					v = px_sun_np(wp_true + vec3(0.0, sbias + 0.35, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
@@ -592,7 +596,12 @@ void fragment() {
 		vis *= 1.0 - under_roof;
 #endif
 		// lamps never burn a picture white (a lamp right by a pixel's true point blew out to a white spot)
-		vec3 lamps = lamp_light(wp, n) + glow_light(wp, n, TIME);
+#ifdef CUT
+		vec3 lamp_at_p = tp;
+#else
+		vec3 lamp_at_p = stand_out && n.y < 0.6 ? wp_true + normalize(vec3(n.x, 0.001, n.z)) * 0.55 : (stand_out ? wp_true : wp);      // (a wall sees the lamps its foot sees)
+#endif
+		vec3 lamps = lamp_light(wp, n) + glow_light_m(wp, n, TIME, lamp_mask(lamp_at_p));
 		lamps = lamps / (1.0 + 0.6 * max(max(lamps.r, lamps.g), lamps.b));
 		o = paint_light(albedo, n, vis) * cave_dim() + albedo * lamps;
 		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground

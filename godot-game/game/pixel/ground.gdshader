@@ -127,6 +127,8 @@ vec3 lin(vec3 c) {
 // bench"). 14 steps: these lamps reach 7-18 m
 vec3 glow_light_sh(vec3 wp, vec3 n, float t) {
 	vec3 sum = vec3(0.0);
+	vec4 see = glow_n > 0 ? lamp_mask(wp) : vec4(1.0);
+	bool still = hf_mask_on.w > 0.5 && hf_mask_on.x > 0.5;
 	for (int i = 0; i < 16; i++) {
 		if (i >= glow_n) {
 			break;
@@ -140,7 +142,9 @@ vec3 glow_light_sh(vec3 wp, vec3 n, float t) {
 			float ndl = smoothstep(-0.2, 0.6, dot(n, L)) * 0.7 + 0.3;
 			float fl = 1.0 - glow_c[i].w * (0.5 + 0.5 * sin(t * 13.0 + float(i) * 7.1) * sin(t * 7.3 + float(i)));
 			vec3 add = glow_c[i].rgb * fall * ndl * fl;
-			if (((glow_sh >> i) & 1) == 1 && dot(add, vec3(1.0)) > 0.01) {
+			if (still && glow_k[i] > 0.5) {
+				add *= lamp_seen(see, glow_k[i]);
+			} else if (((glow_sh >> i) & 1) == 1 && dot(add, vec3(1.0)) > 0.01) {
 				vec3 o = wp + n * 0.25 + L * 0.35;
 				add *= mix(0.12, 1.0, lamp_ray_n(o, glow_p[i].xyz - o, max(d - 0.35, 0.01), 14, 1.5));
 			}
@@ -438,7 +442,7 @@ vec3 tuft_foot(vec2 xz, vec2 wob, vec2 nz, float pxm) {
 	float vis = 1.0;
 	vec2 muv = (xz - hf_mask_rect.xy) / hf_mask_rect.z;
 	if (hf_mask_on.x > 0.5 && muv.x > 0.002 && muv.y > 0.002 && muv.x < 0.998 && muv.y < 0.998) {
-		vis = textureLod(hf_mask, muv, 0.0).r;
+		vis = textureLod(hf_mask, mask_uv(muv), 0.0).r;
 	}
 	vis *= cloud_shade(xz);
 	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, 0.92) * 0.54;

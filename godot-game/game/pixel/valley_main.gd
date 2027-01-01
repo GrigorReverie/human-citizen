@@ -272,6 +272,14 @@ func _ready() -> void:
 		var gr := ground                  # (every land of the planet is such a place, wherever it lies)
 		ZoomDetail.land_at = func(x: float, z: float) -> String: return String(LandKits.at(gr, x, z).get("id", ""))
 	if opts.get("rich", "0") == "1":
+		if opts.get("richsh", "1") != "0":
+			hf.set_exact()
+			var still := []
+			for l in _glow_fixed:
+				still.append([l[0], l[2]])
+			var ch: PackedInt32Array = hf.set_lamps(still)
+			for i in still.size():
+				_still_ch[still[i][0]] = ch[i]
 		rich = RichLight.new()
 		add_child(rich)
 		rich.setup(self, opts)
@@ -508,6 +516,8 @@ func _fit() -> void:
 var _hf_added := false
 var _hf_wait := 0.0
 var _hf_ext := 0.0
+var _sun_at := Vector3.ZERO
+var _still_ch := {}              # a lamp that stands still -> its channel in the baked lamp shadows (HeightField.set_lamps)
 
 
 ## pixel/play/ship_aloft.gd: he walks about inside her while Ines flies. _parked then stays true (her inside stands still)
@@ -667,8 +677,21 @@ func _stream() -> void:
 		_hf_wait = 0.5
 	# the square only grows in 64 m steps and shrinks once it is well too big (speed changes the zoom all the time)
 	var want_ext := clampf(view * 2.6, 130.0, 600.0)      # the 3/4 view sees about 2.5 x its height of ground
+	var grid := 64.0
+	var sq_at := fc
+	if hf.exact and ship == null:
+		# 01-01: as small as the view allows, so a cell is ~10 cm close up instead of 20; what is to spare lies towards the sun,
+		# where the shadows come from
+		var vs := get_viewport().get_visible_rect().size
+		var seen := (view * vs.x / maxf(vs.y, 1.0) + view * 1.5) * 0.707
+		want_ext = clampf(seen + 30.0, 90.0, 600.0)
+		grid = 32.0
+		var sl := Vector2(_sun_at.x, _sun_at.z)
+		if sl.length() > 0.02:
+			sq_at += sl.normalized() * clampf((_hf_ext - seen) * 0.5 - 8.0, 0.0, 24.0)
+		hf.wall_y0 = _flat_y0(fc)
 	if want_ext > _hf_ext or want_ext < _hf_ext * 0.7:
-		_hf_ext = minf(ceilf(want_ext / 64.0) * 64.0, 640.0)
+		_hf_ext = minf(ceilf(want_ext / grid) * grid, 640.0)
 	var ext := _hf_ext
 	var top: float = land.shadow_top(fc, ext)         # 140 over the valley; the flying ship is not in the buffer (its own shadow map)
 	# the square moves in 8 m steps, not every texel: each move redraws the buffer and drops the still-shadow bake
@@ -685,7 +708,19 @@ func _stream() -> void:
 			_hf_off = false
 	hf.slack = land.slack(fc, ext)
 	if not aloft.on:                     # (at NOWHERE there is no sun shadow: the square of heights stays out in the world, or her own hull went dull)
-		hf.frame((fc / step).round() * step, ext + step, top, 90.0)
+		hf.frame((sq_at / step).round() * step, ext + step, top, 90.0)
+
+
+## the walls' shade (HeightField.walls) is kept as heights over 24 m, so it is for flat places; in the hills the walls march
+func _flat_y0(at: Vector2) -> float:
+	var lo := 1.0e9
+	var hi := -1.0e9
+	for i in 5:
+		for j in 5:
+			var y := ground.height_at(at.x + (i - 2) * 24.0, at.y + (j - 2) * 24.0)
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+	return floorf(lo) - 1.0 if hi - lo < 7.0 else -1000.0
 
 
 # ------------------------------------------------------------------ time of day (style guide strips)
@@ -760,6 +795,7 @@ func _day(delta: float) -> void:
 	# out into a shadowless twilight before the swap and fades back in after it (dawn/dusk: the sky carries the light).
 	var w := smoothstep(-0.02, 0.28, e) if e >= -0.02 else smoothstep(-0.02, -0.15, e)
 	_sun = d
+	_sun_at = d
 	RenderingServer.global_shader_parameter_set("sun_dir", d)
 	CaptainSprite.sun = d
 	CaptainSprite.sun_k = (0.3 if e < -0.02 else 0.85 * clampf(e * 6.0 + 0.2, 0.0, 1.0)) * w     # faint moon shadows at night
@@ -825,6 +861,10 @@ func _halos(gp: Array, gc: Array) -> void:
 
 
 # ------------------------------------------------------------------ lamps, wind, clouds, people bending the grass
+func _lamp_channel(l: Array) -> float:
+	return float(_still_ch.get(l[0], 0))
+
+
 func _shared(delta: float) -> void:
 	var at: Vector3 = rig.target.global_position
 	var lamps := []
@@ -858,9 +898,14 @@ func _shared(delta: float) -> void:
 	var dark := clampf(lit * 1.2 + 0.08, 0.08, 1.0)
 	var shm := 0           # the nearest 3 lamps marked as shadow casters (entry [5]) trace their light on the ground
 	var shn := 0
+	var gk := PackedFloat32Array()
+	gk.resize(16)
+	hf.lamps_lit = lit > 0.12
 	for i in mini(16, lamps.size()):
 		var l: Array = lamps[i][1]
-		if shn < 3 and night > 0.25 and l.size() > 5 and l[5]:
+		if hf.lamps_ok and i < 16:
+			gk[i] = _lamp_channel(l)
+		if gk[i] < 0.5 and shn < 3 and night > 0.25 and l.size() > 5 and l[5]:
 			shm |= 1 << i
 			shn += 1
 		gp.append(Vector4(l[0].x, l[0].y, l[0].z, l[2]))
@@ -892,6 +937,8 @@ func _shared(delta: float) -> void:
 		m.set_shader_parameter("glow_p", gp)
 		m.set_shader_parameter("glow_c", gc)
 		m.set_shader_parameter("glow_n", mini(16, lamps.size()))
+		if hf.exact:
+			m.set_shader_parameter("glow_k", gk)
 		m.set_shader_parameter("glow_sh", shm if opts.get("glowsh", "1") != "0" else 0)
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.0 if aloft.on else 0.28 * (1.0 - night)))      # (no cloud goes over the empty spot her rooms stand at)
