@@ -116,6 +116,9 @@ func slack(c: Vector2, ext: float) -> float:
 
 func region(at: Vector2) -> String:
 	if main.ground.planet_w(at.x, at.y) > 0.5:
+		var nm: String = main.ground.planet.sights.name_at(at.x, at.y)
+		if nm != "":
+			return nm
 		var g: Vector4 = main.ground.planet.ground(at.x, at.y)
 		var sea: bool = g.w > 0.0 and g.x <= PlanetRecipe.SEA_Y
 		var l: Dictionary = main.ground.planet.land_at(at.x, at.y)

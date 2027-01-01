@@ -579,6 +579,7 @@ func _stream() -> void:
 		(pieces.mats["town"] as ShaderMaterial).set_shader_parameter("true_depth", 0.0 if opts.get("tdepth", "1") == "0" else 1.0)
 	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
 	ground.follow(fc, view)
+	_sights_step(fc)
 	if grass != null:
 		var gs: Vector2 = pixel.low_size() if pixel != null else Vector2(9, 16)
 		grass.follow(fc, view, float(gs.x) / maxf(gs.y, 1.0), walk_in != null and walk_in.cave_fade() > 0.6 or aloft.out_k > 0.9)
@@ -1495,6 +1496,12 @@ func _planet_step() -> void:
 		numbers_shift(d)
 
 
+var _sights_air: SightsAir = null
+var sights_turn := 0            # counts up when the land changed shape under somebody (V3Walk looks again)
+func here_xz() -> Vector2:
+	return core.pos if core != null else Vector2(rig.target.global_position.x, rig.target.global_position.z)
+
+
 ## everything steps along by d
 func numbers_shift(d: Vector2) -> void:
 	var d3 := Vector3(d.x, 0.0, d.y)
@@ -1533,11 +1540,35 @@ func numbers_shift(d: Vector2) -> void:
 	if hud != null and hud.device != null:
 		hud.device.shift(d)
 	ground.planet_moved()
+	_sights_step(here_xz(), true)
 	hf.mark_dirty()
 	jumps += 1
 
 
 var jumps := 0                  # for tests
+
+
+## the sights of the land round the view (PlanetSights). Where one appears that was not there when its squares were set
+## out (its pictures come late), they are set out again
+func _sights_step(fc: Vector2, hurry := false) -> void:
+	if ground.planet == null:
+		return
+	var si: PlanetSights = ground.planet.sights
+	if _sights_air == null and _fire != null:
+		_sights_air = SightsAir.new()
+		_sights_air.setup(self)
+		add_child(_sights_air)
+	si.step(fc, hurry)
+	rig.high_m = 0.0 if si.wonder.is_empty() else 420.0
+	if si.changed.is_empty():
+		return
+	for e in si.changed:
+		for k in pieces.chunks.keys():
+			if k is Vector2i and ((Vector2(k) + Vector2(0.5, 0.5)) * ValleyScatter.CH).distance_to(e[0]) < float(e[1]) + 100.0 and ground.planet_w(k.x * ValleyScatter.CH, k.y * ValleyScatter.CH) > 0.0:
+				pieces.drop_chunk(k)
+	si.changed.clear()
+	sights_turn += 1
+	hf.mark_dirty()
 
 
 # ------------------------------------------------------------------ the testing menu's jump (pixel/planet/planet_jump.gd)
@@ -2373,6 +2404,8 @@ func _solid_still(p: Vector3) -> bool:
 			return true
 	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
+	if ground.planet != null and ground.planet.sights.barred(p.x, p.z):
+		return true                       # lava, boiling mud
 	return _solid_shapes(p)
 
 

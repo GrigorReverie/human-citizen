@@ -69,6 +69,8 @@ func _exit_tree() -> void:
 ## metres of water at a world point: the creek and the seep pool; 0 on the footbridge (the cave: cave_at)
 func water_at(p: Vector3) -> float:
 	var d: float = main.ground.kinds_at(p.x, p.z).g * 2.0
+	if d > 0.0 and main.ground.planet != null and main.ground.planet.sights.barred(p.x, p.z):
+		return 0.0                          # (lava and boiling mud are no water)
 	var up := _storm_n("creek_up")           # the river after rain: deeper, and out over its banks (rain_common.gdshaderinc
 	if up > 0.004 and ValleyMap.creek_on(p.x):      # draws the same shape: change both)
 		var w := (1.0 - smoothstep(2.0, 7.5 + 2.0 * sin(p.x * 0.03) + up * 9.0, absf(p.z - ValleyMap.creek_z(p.x)))) * (0.9 + up)
@@ -101,6 +103,8 @@ func mud_at(x: float, z: float) -> float:
 
 ## the current at a point (m/s, world x z): down the creek along its line, strongest in the middle, slack in the pool
 func flow_at(x: float, z: float) -> Vector2:
+	if main.ground.planet != null and main.ground.planet_w(x, z) >= 1.0:
+		return main.ground.planet.sights.current(x, z)
 	if not ValleyMap.creek_on(x) or Vector2(x, z).distance_to(ValleyMap.POOL) < 44.0:
 		return Vector2.ZERO
 	var off := absf(z - ValleyMap.creek_z(x))
@@ -112,6 +116,10 @@ func flow_at(x: float, z: float) -> Vector2:
 
 ## the creek is cold out of the forest and warms on its way down; the pool stands in the sun; cave water is cold
 func water_temp(p: Vector3) -> float:
+	var pl = main.ground.planet
+	if pl != null and main.ground.planet_w(p.x, p.z) >= 1.0:       # rivers follow their land's air, a hot spring doesn't
+		var c: float = pl.sights.water_c(p.x, p.z)
+		return c if not is_nan(c) else clampf(13.0 + float(pl.land_at(p.x, p.z).get("temp", 0.0)) * 0.6 + 2.0 * clampf((_air() - 12.0) / 19.0, 0.0, 1.0), 2.0, 26.0)
 	var day: float = clampf((_air() - 12.0) / 19.0, 0.0, 1.0)
 	if Vector2(p.x, p.z).distance_to(ValleyMap.POOL) < 60.0:
 		return 16.0 + 5.0 * day
@@ -390,8 +398,9 @@ func _chill(s: Dictionary, dt: float, p: Vector3, room: bool, tight: bool, cs: C
 	if tight:
 		rate = -1.0 / 60.0
 	elif float(s["depth"]) > 0.04 and float(s["dip"]) > 0.03:
-		var gap := clampf((19.0 - water_temp(p)) / 11.0, 0.0, 1.0)
-		rate = gap * clampf(float(s["dip"]) / 1.2, 0.0, 1.0) / 75.0                   # chest deep in the forest creek: shivering in ~40 s
+		var tc := water_temp(p)
+		var gap := clampf((19.0 - tc) / 11.0, 0.0, 1.0)
+		rate = -1.0 / 20.0 if tc > 30.0 else gap * clampf(float(s["dip"]) / 1.2, 0.0, 1.0) / 75.0                   # chest deep in the forest creek: shivering in ~40 s
 	elif room or warm_spot(p):
 		rate = -1.0 / 35.0
 	else:
@@ -413,6 +422,8 @@ func _chill(s: Dictionary, dt: float, p: Vector3, room: bool, tight: bool, cs: C
 func warm_spot(p: Vector3) -> bool:
 	if play == null:
 		return false
+	if main.ground.planet != null and main.ground.planet.sights.heat(p.x, p.z) > 0.15:
+		return true                         # beside lava
 	if Vector2(p.x, p.z).distance_to(ValleyScatter.camp_fire()) < 5.0:
 		return true
 	var c = play.get("camp")
@@ -521,6 +532,7 @@ func _process(delta: float) -> void:
 	if main.cs == null or not main.captain.visible:
 		return
 	var s := of(main.cs)
+	_wild(s, delta)
 	swam_t = 0.0 if bool(s["swim"]) else swam_t + delta
 	var cold: float = s["cold"]
 	if cold > SHIVER and not _cold_said:
@@ -536,6 +548,47 @@ func _process(delta: float) -> void:
 			b.rest = maxf(0.0, b.rest - delta * 0.0012 * cold)
 		if cold > FREEZE and play.on("body"):
 			b.damage(delta / 240.0, "the cold")
+
+
+## what the land's own dangers do to him: lava's heat, a scalding spring, going over a waterfall
+var _over := 0.0                # metres the water has just carried him down
+var _was_y := NAN
+func _wild(s: Dictionary, delta: float) -> void:
+	var c: Vector3 = main.captain.global_position
+	if main.ground.planet == null or main.ground.planet_w(c.x, c.z) < 1.0 or not main.time_run:
+		_was_y = NAN
+		return
+	var b = play.body
+	var live: bool = b != null and not b.dead and play.on("body")
+	var si: PlanetSights = main.ground.planet.sights
+	var tight := sealed(main.cs)
+	var hot := si.heat(c.x, c.z)
+	if hot > 0.7:
+		_warn("The heat coming off the lava burns. Step back.")
+		if live:
+			b.damage(delta * (hot - 0.7) * (0.03 if tight else 0.12), "the lava")
+	elif float(s["depth"]) > 0.3 and water_temp(c) > 48.0:
+		_warn("The water is scalding out here. Get back to the edge.")
+		if live and not tight:
+			b.damage(delta * 0.05, "scalding water")
+	# a fall: the water has him and the bed drops away under it
+	if not is_nan(_was_y) and float(s["depth"]) > 0.3 and c.y < _was_y and _was_y - c.y < 30.0:
+		_over += _was_y - c.y
+	_over = maxf(0.0, _over - delta * 2.5)
+	_was_y = c.y
+	if _over > 5.0:
+		if live:
+			b.damage(clampf(_over * 0.03, 0.15, 0.5), "a waterfall")
+		_over = 0.0
+		play.note("The water takes you over the edge.")
+
+
+var _warn_t := 0.0
+func _warn(t: String) -> void:
+	if Time.get_ticks_msec() * 0.001 < _warn_t:
+		return
+	_warn_t = Time.get_ticks_msec() * 0.001 + 8.0
+	play.note(t)
 
 
 func _send_rings() -> void:
@@ -557,6 +610,12 @@ func _water_close() -> bool:
 	var c: Vector3 = main.captain.global_position
 	if Vector2(c.x, c.z).distance_to(ValleyMap.POOL) < 46.0 + NEAR or _in_cave():
 		return true
+	if main.ground.planet != null and main.ground.planet_w(c.x, c.z) >= 1.0:
+		for i in 8:
+			var q := Vector2(c.x, c.z) + Vector2(18.0 + 30.0 * (i % 2), 0.0).rotated(i * TAU / 8.0)
+			if main.ground.planet.ground(q.x, q.y).w > 0.1:
+				return true
+		return false
 	return ValleyMap.creek_on(c.x) and absf(c.z - ValleyMap.creek_z(c.x)) < 10.0 + NEAR
 
 

@@ -43,7 +43,7 @@ var PLACES := {
 	"hoodoos": {"name": "The Chimneys", "kind": "view", "at": Vector2(140, -300), "see": 140.0},
 	"scour": {"name": "Scour camp", "kind": "hostile", "at": V3Combat.HOME, "see": 70.0},
 }
-const KIND_NAMES := {"pad": "Landing pad", "town": "Town", "water": "Water", "cave": "Cave", "view": "Landmark", "wreck": "Wreck", "camp": "Camp", "hostile": "Raider camp", "city": "Large city"}
+const KIND_NAMES := {"pad": "Landing pad", "town": "Town", "water": "Water", "cave": "Cave", "view": "Landmark", "wreck": "Wreck", "camp": "Camp", "hostile": "Raider camp", "city": "Large city", "wonder": "Natural wonder", "sight": "Natural sight"}
 ## field guide entries (Wren): id -> [title, group, text]
 const GUIDE := {
 	"shalebuck": ["Shalebuck", "creature", "Oryx-sized grazers that keep to the creek flats in small herds. They let you come to about fifteen paces, then the whole herd goes at once."],
@@ -61,6 +61,10 @@ var known := {}                       # place id -> game hour found
 ## the planet's large cities (PlanetRecipe), known from the start: {id, name, kind, at (kept to today's numbers), ll, what, built}
 var cities: Array = []
 var _in_city := ""
+## natural sights he has come across (PlanetSights): {id, name, kind ("wonder" the great ones, "sight"), ll, at}. None is
+## known before he sees it (Grigor 12-31: "The rest could be discoverable")
+var sights: Array = []
+const SIGHTS_KEPT := 80               # the newest small ones; the great ones stay for good
 var guide := {}                       # guide id -> game hour first met
 var seen := PackedByteArray()
 var seen_wide := PackedByteArray()
@@ -108,13 +112,15 @@ func setup(m: Node3D, p: Node) -> void:
 func _place_cities() -> void:
 	for e in cities:
 		e["at"] = main.ground.planet.here_of(e["ll"], _here())
+	for e in sights:
+		e["at"] = main.ground.planet.here_of(e["ll"], _here())
 
 
 ## the game's x, z were moved by d (Planet's jumps, far from home): what is written down in them goes along
 func shift(d: Vector2) -> void:
 	for id in PLACES:
 		PLACES[id]["at"] = (PLACES[id]["at"] as Vector2) + d
-	for e in cities:
+	for e in cities + sights:
 		e["at"] = (e["at"] as Vector2) + d
 	for l in [pings, scans, rough.values()]:
 		for e in l:
@@ -172,6 +178,10 @@ func places() -> Array:
 		var d: Vector2 = e["at"] - here
 		out.append({"id": e["id"], "name": e["name"], "kind": "city", "at": e["at"], "known": true,
 			"line": "%s · %s · %s %s" % [e["name"], KIND_NAMES["city"], dist_word(d.length()), dir_word(d)]})
+	for e in sights:
+		var d: Vector2 = e["at"] - here
+		out.append({"id": e["id"], "name": e["name"], "kind": e["kind"], "at": e["at"], "known": true,
+			"line": "%s · %s · %s %s" % [e["name"], KIND_NAMES[e["kind"]], dist_word(d.length()), dir_word(d)]})
 	return out
 
 
@@ -394,6 +404,11 @@ func guide_me(id: String) -> String:
 		waypoint = ct["at"]
 		waypoint_name = ct["name"]
 		return "Heading for %s, the %s: %s." % [waypoint_name, ct["what"], describe(id).get_slice(" · ", 2)]
+	for e in sights:
+		if e["id"] == id:
+			waypoint = e["at"]
+			waypoint_name = e["name"]
+			return "Heading for %s: %s %s." % [waypoint_name, dist_word((waypoint as Vector2).distance_to(_here())), dir_word(waypoint - _here())]
 	if not PLACES.has(id) or not known.has(id):
 		return "You do not know that place yet."
 	waypoint = PLACES[id]["at"]
@@ -450,6 +465,7 @@ func _process(delta: float) -> void:
 			if main.aloft == null or main.aloft.out_k < 0.5:      # (he sees nothing of it from inside, or in the dark)
 				find(id)
 	_near_city(here)
+	_near_sight(here, alt)
 	if waypoint != null and here.distance_to(waypoint) < ARRIVE:
 		if _in_city == "":                   # (a city has said so already)
 			play.note("You are at %s." % waypoint_name)
@@ -522,9 +538,25 @@ func save_state() -> Dictionary:
 	var rs := {}
 	for k in rough:
 		rs[k] = [rough[k]["pos"].x, rough[k]["pos"].y, rough[k]["r"], rough[k]["name"]]
-	return {"rough": rs, "known": known.duplicate(), "guide": guide.duplicate(), "seen": Marshalls.raw_to_base64(packed), "seen_n": seen.size(),
+	return {"sights": sights.map(func(e): return [e["id"], e["name"], e["kind"], e["ll"].x, e["ll"].y]), "rough": rs, "known": known.duplicate(), "guide": guide.duplicate(), "seen": Marshalls.raw_to_base64(packed), "seen_n": seen.size(),
 		"seen_wide": Marshalls.raw_to_base64(seen_wide.compress(FileAccess.COMPRESSION_DEFLATE)),
 		"wp": [waypoint.x, waypoint.y, waypoint_name] if waypoint != null else []}
+
+
+## a waterfall, a canyon, a volcano comes into view: it goes on his map, and is named once
+func _near_sight(here: Vector2, alt: float) -> void:
+	if main.ground.planet == null or main.ground.planet_w(here.x, here.y) < 1.0 or main.aloft != null and main.aloft.out_k > 0.5:
+		return
+	for s in main.ground.planet.sights.in_view(here, 90.0 + alt * 0.6):
+		if sights.any(func(e): return e["id"] == s["id"]):
+			continue
+		var at: Vector2 = s["at"]
+		sights.append({"id": s["id"], "name": s["name"], "kind": "wonder" if s["big"] else "sight", "at": at, "ll": main.ground.planet.lat_lon(at.x, at.y)})
+		if s["big"] or alt < 60.0:                   # (flying over, only the great ones are worth a word)
+			play.note("Found: %s" % s["name"])
+		var small := sights.filter(func(e): return e["kind"] == "sight")
+		if small.size() > SIGHTS_KEPT:
+			sights.erase(small[0])
 
 
 ## what he finds where a city stands: until it is built that is plain ground, and the game says so
@@ -546,6 +578,11 @@ func load_state(d) -> void:
 	if not (d is Dictionary):
 		return
 	known = (d.get("known", known) as Dictionary).duplicate()
+	sights = []
+	for e in d.get("sights", []):
+		if e is Array and e.size() == 5 and main.ground.planet != null:
+			var ll := Vector2(float(e[3]), float(e[4]))
+			sights.append({"id": String(e[0]), "name": String(e[1]), "kind": String(e[2]), "ll": ll, "at": main.ground.planet.here_of(ll, _here())})
 	rough = {}
 	var rg = d.get("rough", {})
 	if rg is Dictionary:

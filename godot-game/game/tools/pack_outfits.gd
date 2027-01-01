@@ -124,6 +124,23 @@ func _init() -> void:
 	var nn := _add(npk, "res://pixel/snow/", func(f: String): return f.ends_with(".png.import")) + _add(npk, "res://pixel/snow/top/", func(_f: String): return true)
 	npk.flush()
 	print("OUTFITS PACKED snow_kit ", nn)
+	# the land's natural sights (01-01, blender/pixel_sights): the small ones together, each great wonder by itself (PlanetSights)
+	var gspk := PCKPacker.new()
+	gspk.pck_start(out.path_join("outfit_sights.pck"))
+	var gsn := 0
+	for f in DirAccess.get_files_at("res://pixel/sights/"):
+		if f.ends_with(".bin") or f == "here.tres":
+			gspk.add_file("res://pixel/sights/" + f, ProjectSettings.globalize_path("res://pixel/sights/" + f)); gsn += 1
+	gspk.flush()
+	print("OUTFITS PACKED sights ", gsn)
+	for f in DirAccess.get_files_at("res://pixel/sights/big/"):
+		if f.ends_with(".bin"):
+			var gwpk := PCKPacker.new()
+			gwpk.pck_start(out.path_join("outfit_wonder_%s.pck" % f.get_basename()))
+			for g in [f, f.get_basename() + ".tres"]:
+				gwpk.add_file("res://pixel/sights/big/" + g, ProjectSettings.globalize_path("res://pixel/sights/big/" + g))
+			gwpk.flush()
+			print("OUTFITS PACKED wonder_", f.get_basename(), " 2")
 	# a capital's street (12-31): its buildings, paving and the opened house (CityStreet)
 	var ypk := PCKPacker.new()
 	ypk.pck_start(out.path_join("outfit_city.pck"))

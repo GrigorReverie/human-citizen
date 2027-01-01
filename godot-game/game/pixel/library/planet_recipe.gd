@@ -25,6 +25,15 @@ const WORLDS := {
 			{"id": "highdam", "name": "Highdam", "at": Vector2(53.4019, -133.1491), "what": "city in the snow valley"},
 			{"id": "ringwold", "name": "Ringwold", "at": Vector2(-40.5752, -171.6770), "what": "city on the plain"},
 		],
+		# the great natural sights (01-01, Grigor: "unique geological places ... like the Niagara Falls", "I want there to be
+		# a volcano"). at: latitude, longitude of the middle; what each looks like: blender/pixel_sights/wonders.py and
+		# pixel/sights/sights.json. They wait to be found. stand: where the testing menu sets
+		# him down, in shares of its size. Small sights need no list: PlanetSights deals them out
+		"wonders": [
+			{"id": "old_ember", "at": Vector2(13.8, 24.4), "stand": Vector2(-0.16, 0.16)},
+			{"id": "thunder", "at": Vector2(13.1, -0.4), "stand": Vector2(-0.032, -0.163)},
+			{"id": "serpent", "at": Vector2(28.0, -3.2)},
+		],
 		# a good spot to see a land from (latitude, longitude), where its widest stretch isn't it: the testing menu's jump
 		"looks": {"coast": Vector2(10.39544, -19.17206)}},
 }

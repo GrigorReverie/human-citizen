@@ -9,6 +9,7 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 #include "res://pixel/pixel_common.gdshaderinc"
 #include "res://pixel/land.gdshaderinc"
 #include "res://pixel/snow_ground.gdshaderinc"
+#include "res://pixel/planet/sights_paint.gdshaderinc"
 
 uniform sampler2D grove_map : filter_linear, repeat_disable;   // 12-25: 1 grove, 0 glade (valley_scatter.grove_map)
 uniform float grove_thin = 0.0;       // 0 = no glades in the far canopy (link fthin=0)
@@ -43,6 +44,7 @@ uniform vec2 heat_at = vec2(0.0);    // him: the ground at his feet keeps still
 uniform float corner = 0.0;          // 1 = the pixels take the far land's shape from the grid's corners (land_corner; link corner=0)
 varying vec4 v_shape;
 varying vec2 v_wob;
+varying vec4 v_riv;                   // the river here (land_corner): how far its middle, half its width, which way its far side lies
 
 varying vec3 wpos;
 varying float far;
@@ -56,7 +58,9 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec4 shape;
 	vec2 wob;
-	w.y = land_corner(w.xz, shape, wob) - sink;      // the valley, or the wide land round it (land.gdshaderinc)
+	vec4 riv;
+	w.y = land_corner(w.xz, shape, wob, riv) - sink;
+	v_riv = riv;      // the valley, or the wide land round it (land.gdshaderinc)
 	v_shape = shape;
 	v_wob = wob;
 	wpos = w;
@@ -333,7 +337,13 @@ void fragment() {
 	float over;                          // out on the planet: metres of water here, under 0 how far above it
 	vec2 gro;                            // and its groves and patches
 	vec2 wob = v_wob;                    // how far the lands' borders wander here (pl_wob)
-	land_kn(xz, corner, v_shape, wob, k, n, over, gro);
+	vec4 shp = v_shape;
+	vec4 riv = v_riv;
+	vec4 ink;                            // the sight that stands here (sights.gdshaderinc), its colours, where on it
+	vec4 ink1;
+	vec4 ink2;
+	vec2 inkt;
+	land_kn(xz, corner, shp, wob, riv, k, n, over, gro, ink, ink1, ink2, inkt);
 	// out on the planet the ground's patterns repeat with the game's jumps (Planet.STEP), so a jump cannot be seen
 	float away = planet_on > 0.0 ? step(12288.0, max(abs(xz.x), abs(xz.y))) : 0.0;
 	vec2 nz = away > 0.5 ? mod(xz, 65536.0) : xz;
@@ -351,6 +361,12 @@ void fragment() {
 			k.r *= 1.0 - beach;
 			feel *= 1.0 - beach;
 		}
+	}
+	// what fills the hollows here: 1 lava, 2 a hot spring (PlanetSights.LIQUIDS); rivers in the lava land run with lava
+	float liq = ink.w > 0.5 ? ink.z : (plw >= 1.0 && feel.z > 0.45 && over > 0.0 && wpos.y + sink > PL_SEA + 0.6 ? 1.0 : 0.0);
+	float flood = plw >= 1.0 ? over : 0.0;
+	if (liq > 0.5 && over > 0.0) {
+		k.g = 0.0;                       // (none of the water's looks)
 	}
 	// world-pinned stipple at 0.25 m and 1 m (pixel art speckle), soft blotches at 9 m and 40 m
 	vec2 q = floor(nz * 4.0);
@@ -481,7 +497,40 @@ void fragment() {
 		vec3 pr = vec3(dot(rockc, vec3(0.36))) * mix(vec3(0.98, 0.97, 0.96), paint.rgb * 1.5, 0.45);
 		rockc = mix(rockc, pr, paint.a);
 	}
+	if (plw > 0.5 && max(length(shp.xy), 0.0) > 0.35) {
+		// out on the planet what is steep is real rock, bed on bed
+		float up = length(shp.xy);
+		float sandy = ink.w * step(13.5, ink1.a * 255.0);      // (a dune is sand to its steepest side)
+		float st = smoothstep(0.62, 1.15, up + (b1 - 0.5) * 0.25 + (s2 - 0.5) * 0.12) * (1.0 - sandy);
+		rk = max(k.b, st);
+		vec3 rc = mix(vec3(0.70, 0.49, 0.345), vec3(0.72, 0.40, 0.27), max(-tint, 0.0));
+		rc = mix(rc, vec3(dot(rc, vec3(0.36))) * mix(vec3(0.98, 0.97, 0.96), paint.rgb * 1.5, 0.45), paint.a * (1.0 - max(-tint, 0.0) * 0.8));
+		vec2 rx = normalize(INV_VIEW_MATRIX[0].xz);
+		float ru = dot(nz - floor(nz / 512.0) * 512.0, rx);
+		float ikd = floor(ink1.a * 255.0 + 0.5);
+		if (ink.w > 0.5 && ikd > 1.5 && ikd < 2.5) {
+			// cinder: loose black and rust, in the layers it fell in; only the crater's own walls stand as rock
+			st = smoothstep(1.0, 1.4, up);
+			float lay = px_noise(vec2((wpos.y + sink) / 1.9 + px_noise(nz / 17.0) * 1.6, 4.0));
+			vec3 cc = mix(ink1.rgb * 1.25, ink2.rgb * 1.35, smoothstep(0.42, 0.60, lay));
+			cc = mix(cc, vec3(0.50, 0.34, 0.24), smoothstep(0.70, 0.78, lay) * 0.6);
+			rockc = mix(rockc, cc * mix(0.80, 1.16, gr_hash(floor(vec2(ru, (wpos.y + sink) * 1.2) / 0.30))), st);
+			rk = max(k.b * 0.3, st);
+		} else if (ink.w > 0.5 && ikd > 7.5 && ikd < 13.5) {
+			rockc = mix(rockc, sp_own_rock(ikd, rc, ink1.rgb, ink2.rgb, nz, ru, wpos.y + sink, max(length(dFdx(xz)), 0.01)), smoothstep(0.45, 0.75, up));
+			rk = max(rk, smoothstep(0.45, 0.75, up));
+		} else {
+			rockc = mix(rockc, sp_cliff(rc, nz, ru, wpos.y + sink, smoothstep(0.7, 1.6, up), max(length(dFdx(xz)), 0.01), 1.0), st);
+		}
+		// loose stones on what is too steep for soil and not steep enough for rock
+		float scree = smoothstep(0.38, 0.62, up) * (1.0 - st) * (1.0 - sandy);
+		float ch = gr_hash(floor(vec2(dot(nz - floor(nz / 512.0) * 512.0, rx), (wpos.y + sink) * 1.4) / 0.55));
+		c = mix(c, rc * mix(0.74, 1.12, ch), scree * 0.55 * step(0.45, ch + scree * 0.3));
+	}
 	c = mix(c, rockc, rk);
+	if (plw > 0.5) {
+		green *= 1.0 - rk;               // (no moss over a bare wall)
+	}
 	// forest floor: moss, needles, dark loam
 	vec3 moss = mix(vec3(0.30, 0.40, 0.21), vec3(0.40, 0.50, 0.26), b1);
 	moss = mix(moss, vec3(0.36, 0.31, 0.21), smoothstep(0.6, 0.85, b2) * 0.6);
@@ -692,10 +741,26 @@ void fragment() {
 		lens = step(box, 0.2);
 		c = mix(c, vec3(0.95, 0.72, 0.40), lens * 0.6);
 	}
+	float pool_sky = liq > 1.5 && liq < 2.5 && ink.x > 0.4 ? 0.35 : 0.0;
+	// a sight's own ground: cinder, sinter, dust thrown out (ink1: its colour)
+	if (ink.w > 0.01) {
+		float sm_ = ink.y * (1.0 - rk * 0.6);
+		if (liq > 1.5 && liq < 2.5) {
+			c = sp_spring(ink.x, ink.y, ink1.rgb, ink2.rgb, nz, c);
+		} else if (liq > 2.5 && liq < 6.5 && ink.x > 0.0) {
+			c = sp_pool(liq, ink.x, ink.y, nz - floor(nz / 512.0) * 512.0, ink1.rgb, TIME * time_k, max(length(dFdx(xz)), 0.01), pool_sky);
+		} else if (sm_ > 0.02) {
+			float gr = gr_hash(floor(vec2(dot(nz - floor(nz / 512.0) * 512.0, normalize(INV_VIEW_MATRIX[0].xz)), dot(nz - floor(nz / 512.0) * 512.0, -normalize(INV_VIEW_MATRIX[2].xz))) / vec2(0.16, 0.20)));
+			float two = px_noise(nz / 13.0 + 3.0) * 0.6 + b1 * 0.4;
+			vec3 mc = mix(ink1.rgb, ink2.rgb, abs(ink1.a * 255.0 - 2.0) < 0.5 ? smoothstep(0.70, 0.95, ink.y + (two - 0.5) * 0.35) : smoothstep(0.50, 0.78, two));
+			mc *= mix(0.86, 1.14, gr) * (0.92 + 0.16 * b2);
+			c = mix(c, mc, smoothstep(0.15, 0.65, sm_ + (s2 - 0.5) * 0.3));
+		}
+	}
 	// wet ground darkens near water
 	float wet = smoothstep(0.0, 0.08, k.g);
 	if (over < 0.0 && over > -1.0) {      // sand and soil stay dark where the water has just been
-		wet = max(wet, (1.0 - smoothstep(0.12, 0.42, -over + (b1 - 0.5) * 0.3)) * 0.8);
+		wet = max(wet, (1.0 - smoothstep(0.12, 0.42, -over + (b1 - 0.5) * 0.3)) * 0.8 * (1.0 - ink.w * step(2.5, liq)));
 	}
 	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
 	// mud (Grigor 12-29: "near bodies of water there should be muddy sections"): dark silt in stepped tones, wet and shiny
@@ -744,9 +809,12 @@ void fragment() {
 	float pit = 1.0;
 	float glint = 0.0;
 	float sn = paint.a > 0.0 ? land_snow_w(xz, wob) : 0.0;
+	if (ink.w > 0.5 && liq > 1.5) {          // warm ground and open pools keep no snow
+		sn *= 1.0 - max(step(0.0, ink.x), liq > 2.5 && liq < 3.5 ? 0.0 : smoothstep(0.10, 0.35, ink.y));
+	}
 	if (sn > 0.01) {
 		vec2 rise = -n.xz / max(n.y, 0.05);
-		snk = snow_ground(xz, nz, sn, vec3(wpos.y + sink, rise), rk, normalize(INV_VIEW_MATRIX[2].xyz), detail, max(length(dFdx(xz)), 0.01), base, n, pit, glint);
+		snk = snow_ground(xz, nz, sn, vec3(plw >= 1.0 && over > 0.0 ? PL_SEA : wpos.y + sink, rise), rk, normalize(INV_VIEW_MATRIX[2].xyz), detail, max(length(dFdx(xz)), 0.01), base, n, pit, glint);
 	}
 	// tracks (tyres, boots): pressed sand reads darker and a little cooler; faint on rock, gone in water
 	float in_water = smoothstep(0.02, 0.2, k.g);
@@ -860,6 +928,10 @@ void fragment() {
 			base *= 1.0 + bp.y * 0.24 * mudk;                 // the ridge squeezed up round the boot
 		}
 	}
+	// out on the planet a slope shows which way it leans: hills, cones and banks read as shapes, not as flat colour
+	if (plw > 0.5) {
+		base *= 1.0 + clamp((dot(n, sun_dir) - sun_dir.y) * 0.95, -0.34, 0.24);
+	}
 	// V3 drama: the wind ripples are real relief, so a low sun rakes them into light and shadow lines (sand only)
 	float sandk = (1.0 - rk) * (1.0 - green) * smoothstep(31.0, 35.0, sq) * (1.0 - wet) * detail;
 	if (mk > 0.0) {
@@ -873,7 +945,16 @@ void fragment() {
 		n = normalize(n - vec3(rdir.x, 0.0, rdir.y) * cos(rph) * 0.20 * sandk);
 	}
 	vec3 lp = wpos + vec3(0.0, sink, 0.0);      // the far ring is drawn a little low: light it at the land's real height
-	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz) * pit;
+	// a cliff on the planet is steeper than the height picture is fine: its shade comes from which way it faces, and the
+	// shadows that fall on it are looked up a little way out from the wall (else it shades itself in stripes)
+	float stp = plw > 0.5 ? smoothstep(0.28, 0.75, length(shp.xy)) : 0.0;
+	float vis = px_sun(lp + normalize(vec3(-shp.x, 1.0, -shp.y)) * max(5.0, view_m * 0.045) * stp + vec3(0.0, 1.6 * stp, 0.0), n, FRAGCOORD.xy) * cloud_shade(xz) * pit;
+	vis = mix(vis, 1.0, stp * smoothstep(260.0, 420.0, view_m));      // (from high up the height picture is far too coarse for walls)
+	vis *= mix(1.0, smoothstep(-0.02, 0.22, dot(n, sun_dir)), stp);
+	if (ink.w > 0.5 && ink1.a * 255.0 > 11.5) {      // white sinter lets light through; a dune's own back is all one soft shade
+		float soft = ink1.a * 255.0 > 13.5 ? 0.35 : (ink1.a * 255.0 < 12.5 ? 0.9 : 0.0);
+		vis = mix(vis, smoothstep(-0.15, 0.45, dot(n, sun_dir)), soft * max(stp, 0.6));
+	}
 	// Grigor 12-23 NOTE (dunes at dawn "way too harsh and has too much contrast"): a low sun comes through a thick,
 	// bright sky, so long shadows on the land are filled in more than midday ones
 	float low_fill = 0.5 * (1.0 - smoothstep(0.12, 0.5, sun_dir.y));
@@ -882,10 +963,16 @@ void fragment() {
 	vec3 o = vec3(0.0);
 	if (k.g * 2.0 < 0.16) {
 	float cao = px_contact_ao(lp);
+	if (plw > 0.5) {
+		cao = mix(cao, 1.0, max(stp, ink.w * 0.75));
+	}
 	o = paint_light_dir(base, n, vis, sun_dir) * cao   // the land takes the true low sun: ripples and slopes rake
 		 + base * (lamp_light(lp + n * 0.05, n) + glow_light_sh(lp, n, TIME)) * mix(1.0, cao, 0.4);
 	// (and the slopes turned from a low sun are filled in the same way: dune backs no longer go near black)
 	if (low_fill > 0.0) o = mix(o, paint_light_dir(base, normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.7)), vis, normalize(sun_dir + vec3(0.0, 0.35, 0.0))) * cao, low_fill);
+	}
+	if (plw > 0.5) {      // the sky and the sunlit side across light a wall in the shade: it is never a black hole
+		o += base * (sky_color.rgb * 0.46 + sun_color.rgb * 0.34 * max(sun_dir.y, 0.0)) * (1.0 - vis) * max(stp, ink.w * 0.45);
 	}
 	o += sun_color.rgb * glint * vis * 0.55;
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
@@ -907,6 +994,26 @@ void fragment() {
 	//                 rocks, trees, people and the ship show upside down in it, wobbling with the ripples
 	//  flow         - light streaks drift downstream along the creek, the shoreline laps, sun glitter sparkles,
 	//                 caustic light nets the sunny shallows, lamps and the sun glint in it
+	if (liq > 0.5 && liq < 1.5) {
+		// lava: its own light, on itself and on the ground beside it
+		float far_off = ink.w > 0.5 ? max(-ink.x, 0.0) : max(-flood, 0.0) * 3.0;
+		if (flood > 0.0) {
+			float dn = length(shp.xy);      // (it runs the way its own surface leans)
+			vec2 v = ink.w > 0.5 ? -shp.xy / max(dn, 0.02) * min(dn * 7.0, 2.0) : vec2(riv.w, -riv.z) * 0.9 * (1.0 - smoothstep(0.3, 1.0, abs(riv.x) / max(riv.y, 0.1)));
+			vec4 lv = sp_lava(nz, v, smoothstep(0.1, 1.1, flood), TIME * time_k, max(length(dFdx(xz)), 0.01));
+			o = mix(o, lv.rgb, smoothstep(0.0, 0.10, flood));
+		} else {
+			o += (base * 0.9 + 0.05) * vec3(1.0, 0.34, 0.08) * (exp(-far_off / 2.6) * (1.25 - 0.55 * max(sun_dir.y, 0.0))
+					+ (exp(-far_off / 9.0) - 0.07) * 0.55 * (1.0 - smoothstep(0.0, 0.35, sun_dir.y)) * step(far_off, 23.9));
+		}
+	}
+	if (pool_sky > 0.0) {
+		// still water in a pool: the sky lies in it, broken by small ripples
+		vec2 sq = nz - floor(nz / 512.0) * 512.0;
+		float rp = sp_drift(sq / 1.6, vec2(0.35, 0.2), TIME * time_k, 5.0) * 0.6 + sp_drift(sq / 0.6, vec2(-0.3, 0.4), TIME * time_k, 3.0) * 0.4;
+		vec3 sk = (sky_color.rgb * 0.7 + sun_color.rgb * 0.45 * vis) * vec3(0.92, 0.98, 1.0);
+		o = mix(o, sk, (step(0.56, rp) * 0.20 + step(0.68, rp) * 0.35) * pool_sky * 2.0);
+	}
 	float wd = k.g * 2.0;
 	if (wd > 0.04) {
 		float t = TIME * time_k;
@@ -921,14 +1028,46 @@ void fragment() {
 		vec2 fs = vec2(-xz.x * length(vec2(1.0, dzx)), (xz.y - cz) * inversesqrt(1.0 + dzx * dzx));
 		fs = mod(fs, vec2(256.0 / 0.22, 256.0 / 2.2));      // (keeps the noise's hash small)
 		vec2 rp = mod(fs * vec2(0.9, 1.6) - vec2(t * 0.8, 0.0), vec2(256.0));
+		float fall_k = 0.0;
 		float rip = px_noise(rp) * 0.6 + px_noise(rp * 2.3 - vec2(t * 1.1, t * 0.2)) * 0.4;
 		vec2 slope2 = vec2(px_noise(rp + 7.0) - 0.5, rip - 0.5) * 0.5;
+		float white = 0.0;
+		if (plw > 0.5) {
+			// out on the planet a river runs along its own line (land_corner), a pool stands still
+			float mid = 1.0 - smoothstep(0.2, 1.05, abs(riv.x) / max(riv.y, 0.1));
+			float dn = length(shp.xy);
+			vec2 pf = ink.w > 0.5 ? -shp.xy / max(dn, 0.03) * min(dn * 14.0, 2.4) : vec2(riv.w, -riv.z) * mix(0.25, 1.5, mid) * step(0.5, riv.y);
+			fl = length(pf) > 0.1 ? normalize(pf) : vec2(0.0, 1.0);
+			vec2 sq = nz - floor(nz / 512.0) * 512.0;
+			rip = sp_drift(sq / 1.1, pf / 1.1 + 0.25, t, 4.0) * 0.6 + sp_drift(sq / 0.45, pf / 0.45 + 0.3, t, 3.0) * 0.4;
+			slope2 = vec2(px_noise(sq / 1.3 + t * 0.3) - 0.5, rip - 0.5) * 0.5;
+			fs = vec2(rip * 9.0, riv.x);
+			// falling: white water where the surface itself is steep, and where it lands
+			float fall = ink.w > 0.5 ? smoothstep(0.30, 0.75, length(shp.xy)) : 0.0;
+			float foam = ink.w > 0.5 ? ink.y * step(0.05, ink.y) : 0.0;
+			if (fall > 0.0 || foam > 0.05) {
+				vec2 rx = normalize(INV_VIEW_MATRIX[0].xz);
+				float su = dot(sq, rx);
+				float sy = wpos.y + sink;
+				float far_k = pow(2.0, max(ceil(log2(max(length(dFdx(xz)), 0.01) / 0.26)), 0.0));      // (coarser from high up, never a grey noise)
+				float strand = px_noise(vec2(su * 2.6 / far_k, (sy + t * 7.5) * 0.22 / sqrt(far_k))) * 0.55 + px_noise(vec2(su * 6.5 / far_k, (sy + t * 9.0) * 0.5 / sqrt(far_k))) * 0.45;
+				float boil = sp_drift(sq / (1.1 * far_k), vec2(0.9, -1.2) / far_k, t, 1.6) * 0.7 + 0.3 * px_noise(sq / (5.0 * far_k) + t * 0.15);
+				white = max(fall * smoothstep(0.40, 0.66, strand), max(step(0.62 - foam * 0.55, boil), 0.62 * smoothstep(0.35, 0.7, foam)) * min(foam * 1.6, 1.0));
+				white = floor(white * 3.0 + 0.5) / 3.0;
+				fall_k = fall * (0.55 + 0.45 * strand);
+			}
+			float line = px_noise(vec2(riv.x * 1.5 + px_noise(sq / 7.0) * 1.2, 3.0));
+			white = max(white, step(0.80, line) * step(0.60, sp_drift(sq / 4.5, pf / 4.5, t, 5.0)) * mid * 0.34 * step(0.5, riv.y) * (1.0 - ink.w));
+		}
 		vec3 wn = normalize(vec3(fl.x * slope2.x - fl.y * slope2.y, 1.0, fl.y * slope2.x + fl.x * slope2.y));
 		// depth: stepped bands with an ordered dither between them
 		float depth = clamp((wd - 0.04) / 0.9, 0.0, 1.0);
 		float by = px_bayer(FRAGCOORD.xy);
 		float band = floor(depth * 4.0 + by * 0.85) / 4.0;
 		vec3 bed = base * vec3(0.78, 0.92, 0.94);
+		if (plw > 0.5) {
+			bed = mix(bed, vec3(0.34, 0.32, 0.25) * (0.85 + 0.3 * b1), smoothstep(0.02, 0.22, wd) * 0.85);      // silt and stones, no meadow under water
+		}
 		// caustics: a moving light net on the sunny bed, strongest in the shallows
 		float cn = abs(px_noise(xz * 1.4 + vec2(t * 0.35, t * 0.2)) - px_noise(xz * 1.9 - vec2(t * 0.25, -t * 0.3)));
 		bed *= 1.0 + (1.0 - smoothstep(0.0, 0.07, cn)) * 0.55 * vis * (1.0 - band) * detail;
@@ -944,7 +1083,11 @@ void fragment() {
 		float hit_obj = 0.0;
 		float hit_d = 0.0;
 		float tt = 0.6;
+		bool wild = plw > 0.5;           // (the quick land there knows nothing of rivers and sights: only the buffer counts, and only close by)
 		for (int i = 0; i < 14; i++) {
+			if (wild && view_m > 170.0) {
+				break;
+			}
 			vec3 q = o0 + R * tt;
 			float top = -1000.0;          // (the buffer holds the land too: the height picture is only read where it is empty)
 			if (hf_mode > 0.5) {
@@ -959,13 +1102,12 @@ void fragment() {
 					}
 				}
 			}
-			if (top < -999.0) {
+			if (top < -999.0 && !wild) {
 				top = land_h_quick(q.xz);
 			}
-			if (top > q.y) {
-				hit = 1.0;
-				float land = land_h_quick(q.xz);
-				hit_obj = step(land + 0.5, top);
+			if (top > q.y + (wild ? 0.6 : 0.0)) {
+				hit = wild ? 1.0 - smoothstep(110.0, 170.0, view_m) : 1.0;
+				hit_obj = wild ? 0.5 : step(land_h_quick(q.xz) + 0.5, top);
 				hit_d = tt;
 				break;
 			}
@@ -980,7 +1122,13 @@ void fragment() {
 		vec3 wc = mix(lit_body, refl, fres);
 		// streaks drifting downstream (sky-bright), broken up so they read as moving water, not stripes
 		float st = px_noise(mod(vec2(fs.x * 0.22 - t * 0.9, fs.y * 2.2), vec2(256.0)));
-		wc = mix(wc, skyr * 1.15 + vec3(0.04), step(0.885, st) * step(0.3, depth) * 0.42 * detail);
+		if (plw < 0.5) {
+			wc = mix(wc, skyr * 1.15 + vec3(0.04), step(0.885, st) * step(0.3, depth) * 0.42 * detail);
+		} else {
+			vec3 wh = (sun_color.rgb * mix(0.25, 0.62, mix(vis, 0.72, ink.w)) * max(sun_dir.y + 0.35, 0.3) + sky_color.rgb * 0.62) * vec3(0.93, 0.98, 1.0);
+			wc = mix(wc, wh * vec3(0.56, 0.74, 0.80), fall_k * 0.85);
+			wc = mix(wc, wh * 1.06, white);
+		}
 		// sun glitter: single pixels that flash where the rippled surface mirrors the sun
 		vec3 v = -fwd;
 		vec3 r = reflect(-v, wn);
@@ -1017,7 +1165,7 @@ void fragment() {
 		o = mix(o, wc, a);
 		// the shoreline laps: a broken pale line that creeps up the bank and back
 		float lap = 0.075 + 0.025 * sin(t * 1.3 + fs.x * 0.45);
-		float foam = (1.0 - smoothstep(0.0, 0.018, abs(wd - lap))) * step(0.35, px_hash(floor(xz * 4.0)));
+		float foam = (plw > 0.5 && liq > 1.5 ? 0.0 : 1.0) * (1.0 - smoothstep(0.0, 0.018, abs(wd - lap))) * step(0.35, px_hash(floor(xz * 4.0)));
 		o = mix(o, mix(skyr, vec3(0.92, 0.90, 0.84), 0.6) * max(mix(0.45, 1.0, vis) * max(sun_dir.y + 0.3, 0.2), 0.25), foam * 0.7 * detail);
 	}
 	// Grigor 12-24 (flight over the forest: lag, "hard to tell apart ... the pixels just mix up together"; then "levels

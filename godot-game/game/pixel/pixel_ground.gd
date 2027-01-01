@@ -278,10 +278,11 @@ static func _grid(n: int) -> ArrayMesh:
 	for j in n:
 		for i in n:
 			var a := j * (n + 1) + i
+			# (cut along the picture's own left to right, so a cliff that faces the camera has a straight rim, no teeth)
 			ix[k] = a
 			ix[k + 1] = a + 1
-			ix[k + 2] = a + n + 1
-			ix[k + 3] = a + 1
+			ix[k + 2] = a + n + 2
+			ix[k + 3] = a
 			ix[k + 4] = a + n + 2
 			ix[k + 5] = a + n + 1
 			k += 6

@@ -51,7 +51,7 @@ var _skey := ""
 var _fields := {}                    # "kit_top" / "kit_bot" -> Rect2 (scroll areas, from the last draw)
 var _drag_key := {}                  # finger -> which field it scrolls
 var _list_drag := {}                 # finger -> last y while scrolling a list
-const PLACE_ICON := {"pad": "pad", "town": "town", "water": "water", "cave": "cave", "view": "eye", "wreck": "wreck", "camp": "camp", "hostile": "danger", "city": "city"}
+const PLACE_ICON := {"pad": "pad", "town": "town", "water": "water", "cave": "cave", "view": "eye", "wreck": "wreck", "camp": "camp", "hostile": "danger", "city": "city", "wonder": "peak", "sight": "peak"}
 
 
 func setup() -> void:
@@ -102,7 +102,7 @@ func _places() -> Array:
 
 ## what comes first on the map when there isn't room for all of it: large cities and towns with people
 static func _big(pl: Dictionary) -> bool:
-	return pl["icon"] in ["city", "town"] or String(pl["id"]).begins_with("w_") and pl["icon"] == "camp"
+	return pl["icon"] in ["city", "town"] or String(pl["id"]).begins_with("wonder_") or String(pl["id"]).begins_with("w_") and pl["icon"] == "camp"
 
 
 func _cities() -> Array:
@@ -1158,6 +1158,10 @@ func _draw_globe(c: Control, mr: Rect2) -> void:
 	for q in pins:
 		_names.erase(q[1]["id"] + "_pin")
 		_pin(c, q[0], "city", q[1]["name"], V3Style.TEXT, q[1]["id"])
+	for e in (_world().sights if _world() != null else []):        # the great wonders he has found
+		var wp = globe.on_sheet(e["ll"]) if e["kind"] == "wonder" else null
+		if wp != null:
+			_pin(c, wp, "peak", e["name"], V3Style.TEXT, e["id"])
 	if main.landed():
 		var sp = globe.on_sheet(pl.lat_lon(main._ship_at.x, main._ship_at.z))
 		if sp != null and (hp == null or (sp as Vector2).distance_to(hp) > V3Style.pt(16)):
@@ -1484,10 +1488,14 @@ func _draw_jobs(c: Control) -> void:
 	if not places_known.is_empty():
 		y = _section(c, y, "Places · tap to be guided")
 		var said_city := false
+		var said_sight := false
 		for pkn in places_known:
 			if pkn["kind"] == "city" and not said_city:
 				said_city = true
 				y = _section(c, y, "Large cities · tap to be guided")
+			if pkn["kind"] in ["wonder", "sight"] and not said_sight:
+				said_sight = true
+				y = _section(c, y, "Natural sights · tap to be guided")
 			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), PLACE_ICON.get(pkn["kind"], "more"), String(pkn["name"]), "", "p:guide:" + String(pkn["id"]), V3Style.TEXT, String(pkn["line"]).get_slice(" · ", 2))
 			y += V3Style.pt(45)
 	var fg: Array = j.get("field_guide", [])

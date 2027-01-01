@@ -41,6 +41,14 @@ gl_compatibility/item_buffer_size=4096
 
 [shader_globals]
 
+smap={
+"type": "sampler2DArray",
+"value": ""
+}
+wonder_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 planet_on={
 "type": "float",
 "value": 0.0

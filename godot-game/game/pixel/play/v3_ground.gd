@@ -71,7 +71,7 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 		return to
 	var s := slope_at(from, mv)
 	# out of the water he can always scramble up a steep creek bank (world thread 12-20: never trapped in the creek)
-	if main.ground.kinds_at(from.x, from.z).g > 0.06 and s <= DOWN_MAX:
+	if main.ground.kinds_at(from.x, from.z).g > 0.06 and s <= DOWN_MAX and not _wall(from, mv):
 		return to
 	if s > UP_MAX:
 		_say("Too steep to climb. A rope would do it.")
@@ -80,6 +80,12 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 		_say("A long drop. Not without a rope.")
 		return from
 	return to
+
+
+## a real cliff over the water, not a bank: he can't climb a waterfall out of its pool
+func _wall(p: Vector3, mv: Vector2) -> bool:
+	var d := mv.normalized() * 4.0
+	return main.ground.planet_w(p.x, p.z) >= 1.0 and _h(p.x + d.x, p.z + d.y) - _h(p.x, p.z) > 3.2
 
 
 func _say(t: String) -> void:

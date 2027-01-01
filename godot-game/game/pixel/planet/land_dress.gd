@@ -64,6 +64,12 @@ func dress(key: Vector2i, small: bool) -> void:
 			if not p.art_here(a):
 				missing.append(a)
 		kits[l] = LandKits.KITS[id]
+	var si := pl.sights
+	var own := si.pieces_in(x0, z0, ch)          # what belongs to a sight that stands here (PlanetSights)
+	var seen := si.in_square(x0, z0, ch)
+	for e in own:
+		if p.has(e[0]) and not missing.has(p.piece(e[0])["atlas"]) and not p.art_here(p.piece(e[0])["atlas"]):
+			missing.append(p.piece(e[0])["atlas"])
 	_gone = missing
 	if missing.is_empty():
 		late.erase(key)
@@ -71,6 +77,10 @@ func dress(key: Vector2i, small: bool) -> void:
 		late[key] = missing
 	var coast: Dictionary = LandKits.KITS["coast"]
 	var stood: Array[Vector3] = []             # x, z, room of the big things
+	for e in own:
+		if p.has(e[0]) and not _gone.has(p.piece(e[0])["atlas"]):
+			stood.append(Vector3(e[1], e[2], float(p.piece(e[0])["footprint_r"]) * e[3] * 1.3 + 0.5))
+			p.add(e[0], Vector3(e[1], ground.at(e[1], e[2]).x if whole else g.height_at(e[1], e[2]), e[2]), e[3], e[4])
 	# single things to steer by: a stack, a great tree, a wreck of ribs in the sand
 	for i in 3:
 		var x := x0 + rng.randf() * ch
@@ -78,6 +88,8 @@ func dress(key: Vector2i, small: bool) -> void:
 		var kit: Dictionary = kits.get(only if only >= 0 else pl.land_for(x, z, rng.randf()), {})
 		var roll := rng.randf()
 		var w := ground.at(x, z)
+		if seen and si.room_at(x, z).w > 0.0:
+			continue
 		if kit.is_empty() or roll > float(kit["lone_n"]) / 3.0 or w.w > -0.3 or absf(w.y) + absf(w.z) > 0.30 or here.has(snow) and pl.snow_at(x, z) > 0.3:
 			continue
 		_big(_pick(rng, kit["lone"]), x, z, w, rng, stood, 5.0, whole)
@@ -91,6 +103,10 @@ func dress(key: Vector2i, small: bool) -> void:
 		var w := ground.at(x, z)
 		if w.w > float(kit.get("wade", -0.25)):
 			continue
+		if seen:
+			var rm := si.room_at(x, z)
+			if rm.x > 0.5 or rm.y > 0.2 or rm.z > -2.0:
+				continue
 		if sea and _beach(w) and kit["shore"] != "":
 			if w.w > -1.0:
 				continue
@@ -128,12 +144,16 @@ func dress(key: Vector2i, small: bool) -> void:
 		var w := ground.at(x, z)
 		if sea and _beach(w) and kit["shore"] != "":
 			kit = coast
-		if w.w > -1.1 and kit.has("wet"):
+		if w.w > -1.1 and kit.has("wet") and not (seen and si.liquid(x, z)[0] not in ["", "water"]):
 			if roll < float(kit["wet_n"]):
 				var fits: Array = (kit["wet"] as Array).filter(func(e): return w.w > e[2] and w.w < e[3])
 				if not fits.is_empty():
 					_small(_pick(rng, fits), x, z, w, rng, whole)
 					continue
+		if seen:
+			var rm := si.room_at(x, z)
+			if rm.y > 0.2 or rm.z > -0.4:
+				continue
 		if w.w > -0.12 or w.y * w.y + w.z * w.z > 0.36:
 			continue
 		var gv := pl.grove(x, z)

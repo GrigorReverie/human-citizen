@@ -15,6 +15,14 @@ uniform float px = 2.0;                                      // map pixel in gam
 uniform float m_per_px = 2.0;
 uniform float round_r = 0.0;                                 // > 0: a round map (the dial), radius in game px
 
+// metres from the bank of the nearest river (under 0: in it), for a sheet too coarse to show it by its depth
+float river_at(vec2 w) {
+	vec4 f = pl_feel(pl_cell(w).xy);
+	vec4 p = pl_river(0.0, pl_shape(pl_cell(w).xy), f);
+	vec4 r = rv_line(w, 1.0, 64.0, 160.0);
+	return p.y * p.z < 0.3 || r.y < 0.14 ? 999.0 : abs(r.x) - RV_W * r.y;
+}
+
 float h_at(vec2 w) {
 	return m_per_px * px > 24.0 ? land_h_quick(w) : land_h(w);
 }
@@ -39,7 +47,9 @@ void fragment() {
 		float hz;
 		float over = -1.0;
 		vec4 k = land_k(w);
-		if (pl >= 1.0 && e < 24.0) {
+		float liq = 0.0;                 // what fills a sight: 1 lava, 2 hot spring, 4 brine, 5 mud, 6 milk
+		bool big = wonder_at.z > 0.0 && length(w - wonder_at.xy) < wonder_at.z * 0.5;      // a great wonder is drawn true from further up
+		if (pl >= 1.0 && (e < 24.0 || big && e < 200.0)) {
 			// out on the planet the height, its rise and the water's edge come from the same reads, exact
 			vec4 g = pl_ground(w);
 			h = g.x;
@@ -47,11 +57,20 @@ void fragment() {
 			hz = h + g.z * e;
 			over = g.w;
 			k.g = clamp(over * 0.5, 0.0, 1.0);
+			vec4 c1;
+			vec4 c2;
+			vec2 st;
+			vec4 ink = sg_ink(w, c1, c2, st);
+			liq = ink.w > 0.3 && ink.x > 0.0 ? ink.z : 0.0;
 		} else {
 			h = h_at(w);
 			hx = h_at(w + vec2(e, 0.0));
 			hz = h_at(w + vec2(0.0, e));
 			over = k.g > 0.0 ? k.g * 2.0 : -1.0;
+			if (pl >= 1.0 && e < 160.0 && river_at(w) < 0.35 * e) {
+				k.g = 1.0;
+				over = 2.0;
+			}
 		}
 		vec3 n = normalize(vec3(h - hx, e * mix(1.0, 0.45, smoothstep(12.0, 50.0, e)), h - hz));
 		float shade = clamp(dot(n, normalize(vec3(-0.6, 0.9, -0.5))), 0.0, 1.0);
@@ -59,6 +78,9 @@ void fragment() {
 		vec4 feel;
 		vec3 lc = map_paint(w, pl, k, tint, feel);
 		vec3 base = mix(vec3(dot(lc, vec3(0.33))), lc, 0.75) * 0.42;
+		if (pl >= 1.0 && liq < 0.5 && feel.z > 0.45 && k.g > 0.0 && h > PL_SEA + 0.6) {
+			liq = 1.0;                   // (the lava land's rivers run with lava)
+		}
 		vec3 col = base * (0.45 + 0.85 * shade);
 		col = map_dress(w, axes.xy, axes.zw, m_per_px * px, col, k, lc, feel, over, shade);
 		// contours: thin every 10 m, brighter every 50 m; gated by slope so flat floors at a round height stay clean
@@ -93,7 +115,12 @@ void fragment() {
 				* smoothstep(0.03, 0.12, land_k(w - vec2(e * 1.5, 0.0)).g)
 				* smoothstep(0.03, 0.12, land_k(w + vec2(0.0, e * 1.5)).g)
 				* smoothstep(0.03, 0.12, land_k(w - vec2(0.0, e * 1.5)).g);
+			if (pl >= 1.0) {
+				wn = k.g >= 0.5 ? 1.0 : 0.0;
+			}
 			vec3 wcol = mix(vec3(0.431, 0.675, 0.871), vec3(0.204, 0.408, 0.588), step(0.5, wn));
+			wcol = liq == 1.0 ? mix(vec3(0.91, 0.36, 0.10), vec3(1.0, 0.68, 0.26), wn) : liq == 2.0 ? mix(vec3(0.84, 0.52, 0.22), vec3(0.22, 0.62, 0.66), wn)
+					: liq == 4.0 ? vec3(0.80, 0.84, 0.66) : liq == 5.0 ? vec3(0.50, 0.44, 0.38) : liq == 6.0 ? vec3(0.50, 0.78, 0.74) : wcol;
 			col = mix(col, wcol, wet);
 		}
 		COLOR = vec4(col, 1.0);

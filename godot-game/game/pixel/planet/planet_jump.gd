@@ -41,6 +41,14 @@ func spots() -> Array:
 		var ll: Vector2 = looks[l["id"]] if looks.has(l["id"]) else pl.heart(l["id"])
 		if ll.x != INF:
 			out.append({"id": l["id"], "name": l["name"] if l["id"] != "coast" else "Seashore", "group": "Lands", "ll": ll})
+	for w in pl.sights.wonders:
+		var at: Vector2 = pl.here_of(w["at"], here()) + w.get("stand", Vector2.ZERO) * float(w["size"])
+		out.append({"id": "wonder_" + w["id"], "name": w["name"], "group": "Great natural wonders", "ll": pl.lat_lon(at.x, at.y)})
+	var c := here()
+	var close: Array = pl.sights.near(c)
+	close.sort_custom(func(a, b): return a["at"].distance_squared_to(c) < b["at"].distance_squared_to(c))
+	for e in close.slice(0, 12):
+		out.append({"id": "sight_" + e["id"], "name": e["name"], "group": "Natural sights near you", "ll": pl.lat_lon(e["at"].x, e["at"].y)})
 	if main.play != null and main.play.world != null:
 		var ps: Dictionary = main.play.world.PLACES
 		for k in ps:

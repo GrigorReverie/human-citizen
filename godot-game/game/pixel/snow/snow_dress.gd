@@ -37,6 +37,7 @@ static func dress(s: ValleyScatter, key: Vector2i, small: bool, clear: Callable)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([posmod(key.x, int(Planet.STEP / ch)), posmod(key.y, int(Planet.STEP / ch)), 1231])        # (the same after a jump of the game's numbers)
 	var big: Array = []
+	var seen := pl.sights.in_square(x0, z0, ch)
 	for i in 230:
 		var x := x0 + rng.randf() * ch
 		var z := z0 + rng.randf() * ch
@@ -47,6 +48,12 @@ static func dress(s: ValleyScatter, key: Vector2i, small: bool, clear: Callable)
 		if pl.snow_at(x, z) < 0.6:
 			continue
 		var v := pl.ground(x, z)
+		if v.w > 0.0 and v.x > PlanetRecipe.SEA_Y:
+			continue                                   # (a frozen river)
+		if seen:
+			var rm := pl.sights.room_at(x, z)
+			if rm.x > 0.5 or rm.z > -2.5:
+				continue
 		var rise := sqrt(v.y * v.y + v.z * v.z)
 		var id := ""
 		var gap := 5.0
@@ -95,7 +102,7 @@ static func dress(s: ValleyScatter, key: Vector2i, small: bool, clear: Callable)
 		if pl.snow_depth(x, z) > 0.34 or pl.snow_at(x, z) < 0.6:
 			continue
 		var v := pl.ground(x, z)
-		if v.x <= PlanetRecipe.SEA_Y or not clear.call(x, z, -4.0):
+		if v.x <= PlanetRecipe.SEA_Y or v.w > 0.0 or not clear.call(x, z, -4.0):
 			continue
 		p.add(_of(pick, SMALL), Vector3(x, v.x, z), k, flip)
 

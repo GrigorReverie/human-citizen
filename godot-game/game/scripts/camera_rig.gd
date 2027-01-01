@@ -124,6 +124,9 @@ func tier_size() -> float:
 	return lerpf(size * tier_k * minf(_tier_boost, _boost), view_size, view_mix)
 
 
+var high_m := 0.0                 # land this much higher than the focus stands near (a mountain): the camera keeps clear of it
+
+
 func snap() -> void:
 	size = _goal
 	_wide = 1.0
@@ -163,7 +166,7 @@ func _process(delta: float) -> void:
 	# a wide view reaches ground that is nearer the camera than the focus: at 35 deg the bottom of the screen is 0.72 x size closer
 	# along the view line, so the camera has to sit further back or the near plane cuts the ground there (a beige band, "super
 	# low quality and missing" around the ship, Grigor 12-16)
-	var back_m := 400.0 + maxf(0.0, camera.size * 0.72 - 300.0)
+	var back_m := 400.0 + maxf(0.0, camera.size * 0.72 - 300.0) + high_m
 	camera.global_position = _focus + back * back_m
 	camera.far = back_m + 500.0 + maxf(_focus.y, 0.0) * 1.9 + _boost * size * 2.4      # high up the land is far below the focus, and a wide view looks far along the ground
 	camera.look_at(_focus, Vector3.UP)

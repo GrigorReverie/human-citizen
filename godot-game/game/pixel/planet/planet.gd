@@ -39,6 +39,7 @@ var _sh := []                                  # per land: Vector4 of its shape,
 var _feel := []                                # per land: Vector4 grass, mud, cinder, leaf litter
 var _t3 := PackedByteArray()                   # groves and patches: 256 x 256 at G_TEX metres
 var _raw: Image
+var sights: PlanetSights                       # its rivers, and what there is to see on the way
 
 const W := PlanetRecipe.N + 2
 
@@ -66,6 +67,7 @@ func _init(planet := "tessaly") -> void:
 		var e: Array = (l["feel"] as Array).map(func(v): return _byte(v) / 255.0)
 		_feel.append(Vector4(e[0], e[1], e[2], e[3]))
 	_tiles()
+	sights = PlanetSights.new(self)
 
 
 ## a share of one as the ground's picture keeps it
@@ -261,9 +263,42 @@ static func _depth(d: float, lv: float) -> float:
 	return d if lv <= PlanetRecipe.SEA_Y else 1.5 * d / (d + 1.5)
 
 
-var _o := Vector4.ZERO                          # what _bare found: height, rise along x, along z, and across both
+var _o := Vector4.ZERO                          # what _bare found: height, rise along x, along z (and across both: _relief)
 var _lv := 0.0                                  # and the water level there
+var _rp := Vector4.ZERO                         # what the land makes of a river (river_of)
 func _bare(x: float, z: float) -> void:
+	plain(x, z)
+	var o := sights.lay(x, z, Vector4(_o.x, _o.y, _o.z, _lv))
+	_o = Vector4(o.x, o.y, o.z, 0.0)
+	_lv = o.w
+
+
+## the land with its rivers, without the sights that stand on it
+func plain(x: float, z: float) -> void:
+	_relief(x, z)
+	var o := rivers(x, z, Vector4(_o.x, _o.y, _o.z, _lv), _rp)
+	_o = Vector4(o.x, o.y, o.z, 0.0)
+	_lv = o.w
+
+
+func rivers(x: float, z: float, o: Vector4, p: Vector4) -> Vector4:
+	if p.y <= 0.0:
+		return o
+	o = PlanetSights.cut(o, sights.line(x, z, true), PlanetSights.CK_W, p, 2.2, minf(p.w, 42.0))
+	return PlanetSights.cut(o, sights.line(x, z, false), PlanetSights.RV_W, p, 9.0, p.w)
+
+
+## what the land makes of a river: its level, how deep it may cut, how full it is, how far its banks reach
+## (mid: the land's middle height, s: its shape, f: its feel. pl_river in land.gdshaderinc: change both)
+static func river_of(mid: float, s: Vector4, f: Vector4) -> Vector4:
+	var steps := s.w / 90.0
+	return Vector4(maxf(PlanetRecipe.SEA_Y, mid - minf(lerpf(30.0, POOL, f.y), 0.55 * s.x + 1.0 + 3.0 * steps)),
+			clampf((s.x - 1.5) / 3.0, 0.0, 1.0) * (1.0 - clampf(s.z / 10.0, 0.0, 1.0)),
+			clampf(smoothstep(0.12, 0.30, f.x) + f.z + steps + s.y / 30.0, 0.0, 1.0),
+			lerpf(95.0, 42.0, clampf(steps, 0.0, 1.0)))
+
+
+func _relief(x: float, z: float) -> void:
 	var c := _cell(x, z)
 	var cx: float = fposmod(c[0], PlanetRecipe.N)
 	var cy: float = fposmod(c[1], PlanetRecipe.M * 2)
@@ -301,9 +336,11 @@ func _bare(x: float, z: float) -> void:
 	tx -= a
 	ty -= bb
 	var k := bb * W + a
-	var mud: float = lerpf(lerpf(_feel[ix[k]].y, _feel[ix[k + 1]].y, tx), lerpf(_feel[ix[k + W]].y, _feel[ix[k + W + 1]].y, tx), ty)
+	var fl: Vector4 = (_feel[ix[k]] as Vector4).lerp(_feel[ix[k + 1]], tx).lerp((_feel[ix[k + W]] as Vector4).lerp(_feel[ix[k + W + 1]], tx), ty)
+	var mud := fl.y
 	_lv = maxf(PlanetRecipe.SEA_Y, y - lerpf(30.0, POOL, mud))      # a swamp's pools: the hollows under this line
 	var s: Vector4 = (_sh[ix[k]] as Vector4).lerp(_sh[ix[k + 1]], tx).lerp((_sh[ix[k + W]] as Vector4).lerp(_sh[ix[k + W + 1]], tx), ty)
+	_rp = river_of(y, s, fl)
 	var ux := x / T_TEX - 0.5
 	var uz := z / T_TEX - 0.5
 	var ti := floori(ux)
@@ -346,6 +383,8 @@ class Sheet:
 	var n := 0
 	var v := []                                 # Vector4 height, rise x, rise z, across
 	var lv := PackedFloat32Array()
+	var rp := []                                # Vector4 what the land makes of a river (Planet.river_of)
+	var pl: Planet
 
 	## height, rise x, rise z, water over it (under 0: how far below the water level is), as Planet.ground
 	func at(x: float, z: float) -> Vector4:
@@ -381,21 +420,26 @@ class Sheet:
 		var y := t0 * (1.0 - w1) + t1 * w1 + z_0 * wa + z_1 * wb
 		var k := j * n + i
 		var l := lerpf(lerpf(lv[k], lv[k + 1], u), lerpf(lv[k + n], lv[k + n + 1], u), w)
-		if y < l:
-			return Vector4(l, 0.0, 0.0, Planet._depth(l - y, l))
-		return Vector4(y, dx0 * (1.0 - w1) + dx1 * w1 + dz0 * wa + dz1 * wb,
-				(t1 - t0) * 6.0 * w * (1.0 - w) / T_TEX + z_0 * (1.0 - w) * (1.0 - 3.0 * w) + z_1 * w * (3.0 * w - 2.0), l - y)
+		var o := Vector4(y, dx0 * (1.0 - w1) + dx1 * w1 + dz0 * wa + dz1 * wb,
+				(t1 - t0) * 6.0 * w * (1.0 - w) / T_TEX + z_0 * (1.0 - w) * (1.0 - 3.0 * w) + z_1 * w * (3.0 * w - 2.0), l)
+		o = pl.rivers(x, z, o, (rp[k] as Vector4).lerp(rp[k + 1], u).lerp((rp[k + n] as Vector4).lerp(rp[k + n + 1], u), w))
+		o = pl.sights.lay(x, z, o)
+		if o.x < o.w:
+			return Vector4(o.w, 0.0, 0.0, Planet._depth(o.w - o.x, o.w))
+		return Vector4(o.x, o.y, o.z, o.w - o.x)
 
 
 func sheet(x0: float, z0: float, size: float) -> Sheet:
 	var s := Sheet.new()
+	s.pl = self
 	s.x0 = (floorf(x0 / T_TEX - 0.5) + 0.5) * T_TEX
 	s.z0 = (floorf(z0 / T_TEX - 0.5) + 0.5) * T_TEX
 	s.n = int(ceilf((x0 + size - s.x0) / T_TEX)) + 1
 	for j in s.n:
 		for i in s.n:
-			_bare(s.x0 + i * T_TEX, s.z0 + j * T_TEX)
+			_relief(s.x0 + i * T_TEX, s.z0 + j * T_TEX)
 			s.v.append(_o)
+			s.rp.append(_rp)
 			s.lv.append(_lv)
 	return s
 
@@ -538,7 +582,8 @@ func snow_at(x: float, z: float) -> float:
 	var fx := cx - i
 	var fy := cy - j
 	var on := lerpf(lerpf(float(ix[k] == _snow_ix), float(ix[k + 1] == _snow_ix), fx), lerpf(float(ix[k + W] == _snow_ix), float(ix[k + W + 1] == _snow_ix), fx), fy)
-	return smoothstep(0.30, 0.75, on) * w
+	on = smoothstep(0.30, 0.75, on) * w
+	return on * sights.cold(x, z) if on > 0.0 else 0.0
 
 var _snow_ix := -1
 

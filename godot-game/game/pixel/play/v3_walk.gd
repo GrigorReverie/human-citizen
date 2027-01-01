@@ -168,7 +168,7 @@ func _fresh() -> void:
 	if _rv:
 		_rp = Vector2(r.position.x, r.position.z)
 	var props = main.play.props if main.play != null else null
-	var ls := [main._parked, main._ship_at, main.ramp_open, main.sk.id, "" if main.sk.decks == null else main.sk.decks.level, main.scatter.cave.get("falls", false), CaveSite.id, main.fleet.standing().map(func(e): return e[0])]
+	var ls := [main._parked, main._ship_at, main.ramp_open, main.sk.id, "" if main.sk.decks == null else main.sk.decks.level, main.scatter.cave.get("falls", false), CaveSite.id, main.sights_turn, main.fleet.standing().map(func(e): return e[0])]
 	if ls != _land_sig or _tiles.size() > 400:
 		_land_sig = ls
 		cave_tiles()
@@ -219,7 +219,7 @@ func _ask(t: Tile, i: int, x: float, z: float) -> int:
 			v |= DEEP | WET if w - main.scatter.cave_floor_dy(x, z) > 1.2 else WET
 	if t.ask and main.in_ship(Vector3(x, h, z)) != "":
 		v |= SHIP
-	if main.land.past_edge(Vector3(x, h, z)):
+	if main.land.past_edge(Vector3(x, h, z)) or g > 0.0 and main.ground.planet != null and main.ground.planet.sights.barred(x, z):
 		v |= SOLID
 	t.f[i] = v
 	t.h[i] = h

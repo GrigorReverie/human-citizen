@@ -52,6 +52,7 @@ float wide_px(ivec2 p) {
 
 
 // ---- the planet (12-31): the same sums as Planet.ground (pixel/planet/planet.gd: change both)
+#include "res://pixel/planet/sights.gdshaderinc"
 const ivec2 PL_AT = ivec2(1024, 768);
 const vec2 PL_N = vec2(510.0, 254.0);
 const vec2 PL_CELL = vec2(1999.0214, 2006.8915);              // metres a cell, east and north
@@ -99,17 +100,33 @@ vec2 pl_grove(vec2 xz) {
 			mix(texelFetch(hmap, o + ((p + ivec2(0, 1)) & ivec2(255)), 0).rg, texelFetch(hmap, o + ((p + 1) & ivec2(255)), 0).rg, t.x), t.y);
 }
 
-// the water level over a swamp's hollows: this far under the land's own middle height (Planet.POOL)
-float pl_pool(vec2 c) {
+// how the ground is close up here, straight from the globe's cells (land_feel wanders with the lands' borders)
+vec4 pl_feel(vec2 c) {
 	vec2 t = c + 0.5;
 	ivec2 i = PL_AT + ivec2(floor(t)) + ivec2(0, 768);
 	t = fract(t);
-	return mix(30.0, 1.3, mix(mix(texelFetch(kmap, i, 0).g, texelFetch(kmap, i + ivec2(1, 0), 0).g, t.x),
-			mix(texelFetch(kmap, i + ivec2(0, 1), 0).g, texelFetch(kmap, i + ivec2(1, 1), 0).g, t.x), t.y));
+	return mix(mix(texelFetch(kmap, i, 0), texelFetch(kmap, i + ivec2(1, 0), 0), t.x),
+			mix(texelFetch(kmap, i + ivec2(0, 1), 0), texelFetch(kmap, i + ivec2(1, 1), 0), t.x), t.y);
+}
+
+// the water level over a swamp's hollows: this far under the land's own middle height (Planet.POOL)
+float pl_pool(vec4 feel) {
+	return mix(30.0, 1.3, feel.g);
+}
+
+// what the land makes of a river: x its level, y how deep it may cut, z how full it is, w how far its banks reach
+// (mid: the land's middle height, s: pl_shape. Planet.river_of: change both)
+vec4 pl_river(float mid, vec4 s, vec4 feel) {
+	float steps = s.w / 90.0;
+	return vec4(max(PL_SEA, mid - min(pl_pool(feel), 0.55 * s.x + 1.0 + 3.0 * steps)),
+			clamp((s.x - 1.5) / 3.0, 0.0, 1.0) * (1.0 - clamp(s.z / 10.0, 0.0, 1.0)),
+			clamp(smoothstep(0.12, 0.30, feel.x) + feel.z + steps + s.y / 30.0, 0.0, 1.0),
+			mix(95.0, 42.0, clamp(steps, 0.0, 1.0)));
 }
 
 // height, rise along x and z, and the water level there, before the water is laid over it
-vec4 pl_bare(vec2 xz) {
+// riv: the river nearest to here: how far its middle (signed), half its width (0 = none), which way its far side lies
+vec4 pl_bare(vec2 xz, out vec4 riv) {
 	vec3 c = pl_cell(xz);
 	ivec2 i = ivec2(floor(c.xy));
 	vec2 f = c.xy - vec2(i) - 0.5;
@@ -125,7 +142,9 @@ vec4 pl_bare(vec2 xz) {
 	}
 	o.yz = vec2(o.y / PL_CELL.x - c.z * o.z / PL_CELL.y, o.y / PL_CELL.x + c.z * o.z / PL_CELL.y) * 0.70710678;
 	vec4 s = pl_shape(c.xy);
-	float lv = max(PL_SEA, o.x - pl_pool(c.xy));
+	vec4 feel = pl_feel(c.xy);
+	float lv = max(PL_SEA, o.x - pl_pool(feel));
+	vec4 rp = pl_river(o.x, s, feel);
 	vec2 t = xz / 32.0 - 0.5;
 	ivec2 q = ivec2(floor(t));
 	f = t - floor(t);
@@ -144,7 +163,19 @@ vec4 pl_bare(vec2 xz) {
 			o += v * vec3(w4[a].x * w4[b].y, d4[a].x * w4[b].y / 32.0, w4[a].x * d4[b].y / 32.0);
 		}
 	}
-	return vec4(o, lv);
+	vec4 bare = vec4(o, lv);
+	riv = vec4(0.0);
+	if (rp.y > 0.0) {
+		vec4 ck = rv_line(xz, 2.0, 32.0, 80.0);
+		vec4 mn = rv_line(xz, 1.0, 64.0, 160.0);
+		rv_cut(bare, ck, CK_W, rp, 2.2, min(rp.w, 42.0));
+		rv_cut(bare, mn, RV_W, rp, 9.0, rp.w);
+		ck.y *= CK_W;
+		mn.y *= RV_W;
+		riv = mn.y > 1.0 && abs(mn.x) - mn.y < abs(ck.x) - ck.y + 6.0 ? mn : ck;
+	}
+	sg_land(xz, bare);
+	return bare;
 }
 
 // metres of water where the ground lies `over` under the level lv (under 0: dry, how far above it)
@@ -154,7 +185,8 @@ float pl_wet(float over, float lv) {
 
 // height, rise along x and z, depth of the water over it (under 0 on dry land: how far below the water level lies)
 vec4 pl_ground(vec2 xz) {
-	vec4 b = pl_bare(xz);
+	vec4 riv;
+	vec4 b = pl_bare(xz, riv);
 	float over = b.w - b.x;
 	return over > 0.0 ? vec4(b.w, 0.0, 0.0, pl_wet(over, b.w)) : vec4(b.xyz, over);
 }
@@ -169,7 +201,7 @@ vec2 pl_quick(vec2 xz) {
 	vec4 s = pl_shape(c.xy);
 	ivec2 p = ivec2(floor(xz / 32.0));
 	vec4 r = vec4(texelFetch(hmap, PL_AT + ivec2(0, 256) + (p & ivec2(511)), 0).rg, texelFetch(hmap, PL_AT + ivec2(0, 768) + (p & ivec2(255)), 0).rg);
-	return vec2(y + dot(r * vec4(2.0, 1.0, 1.0, 1.0) - vec4(1.0, 0.0, 0.0, 0.0), s), max(PL_SEA, y - pl_pool(c.xy)));
+	return vec2(y + dot(r * vec4(2.0, 1.0, 1.0, 1.0) - vec4(1.0, 0.0, 0.0, 0.0), s), max(PL_SEA, y - pl_pool(pl_feel(c.xy))));
 }
 
 // the lands do not meet in soft smears 2 km wide: their borders wander with the hills
@@ -400,8 +432,9 @@ vec2 land_grove_uv(vec2 xz) {
 // 2 m a cell close by, works it out in every corner anyway: the pixels now take it from the corners.
 // x, y: rise along x and z; z: the planet's water level less its ground, w: that level (both only past the wide land)
 // returns the height (land_h, the same number)
-float land_corner(vec2 xz, out vec4 shape, out vec2 wob) {
+float land_corner(vec2 xz, out vec4 shape, out vec2 wob, out vec4 riv) {
 	shape = vec4(0.0);
+	riv = vec4(0.0);
 	wob = vec2(0.0);
 	float w = land_wide(xz);
 	if (w <= 0.0) {
@@ -410,7 +443,7 @@ float land_corner(vec2 xz, out vec4 shape, out vec2 wob) {
 	float pl = land_planet(xz);
 	float o = 0.0;
 	if (pl > 0.0) {
-		vec4 b = pl_bare(xz);
+		vec4 b = pl_bare(xz, riv);
 		shape = vec4(b.yz, b.w - b.x, b.w);
 		wob = pl_wob(xz);
 		o = max(b.x, b.w);
@@ -430,7 +463,12 @@ float land_corner(vec2 xz, out vec4 shape, out vec2 wob) {
 // and the water's edge is exact
 // (over: metres of water, under 0 how far above it; grove: pl_grove; both only out there)
 // corner: 1 = take the shape from the grid's corners (shape, wob: land_corner), 0 = work it out here (big cells)
-void land_kn(vec2 xz, float corner, vec4 shape, inout vec2 wob, out vec4 k, out vec3 n, out float over, out vec2 grove) {
+// ink, c1, c2, st: the sight that stands here (sg_ink); riv: the river (pl_bare)
+void land_kn(vec2 xz, float corner, inout vec4 shape, inout vec2 wob, inout vec4 riv, out vec4 k, out vec3 n, out float over, out vec2 grove, out vec4 ink, out vec4 c1, out vec4 c2, out vec2 st) {
+	ink = vec4(0.0);
+	c1 = vec4(0.0);
+	c2 = vec4(0.0);
+	st = vec2(0.0);
 	over = -99.0;
 	grove = vec2(0.0);
 	float pl = land_planet(xz);
@@ -439,8 +477,16 @@ void land_kn(vec2 xz, float corner, vec4 shape, inout vec2 wob, out vec4 k, out 
 	}
 	if (pl >= 1.0) {
 		if (corner < 0.5) {
-			vec4 b = pl_bare(xz);
+			vec4 b = pl_bare(xz, riv);
 			shape = vec4(b.yz, b.w - b.x, b.w);
+		}
+		ink = sg_ink(xz, c1, c2, st);
+		if (ink.w > 0.5) {
+			float kd = c1.a * 255.0;
+			if (ink.x > 0.0 && (kd < 0.5 || kd > 2.5) && !(kd > 8.5 && kd < 9.5) && length(shape.xy) > 0.5) {
+				ink.x = -0.4;          // (the foot of a wall, not water standing on end)
+			}
+			shape.z = ink.x > 0.0 ? ink.x : ink.x * 0.15;      // (its shore comes from its own picture, finer than the grid)
 		}
 		float deep = pl_wet(shape.z, shape.w);
 		n = shape.z > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(-shape.x, 1.0, -shape.y));
