@@ -274,6 +274,7 @@ func _ready() -> void:
 	if opts.get("rich", "0") == "1":
 		if opts.get("richsh", "1") != "0":
 			hf.set_exact()
+			CaptainSprite.lamp_k = 2.2
 			var still := []
 			for l in _glow_fixed:
 				still.append([l[0], l[2]])

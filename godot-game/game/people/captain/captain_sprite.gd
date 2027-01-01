@@ -99,6 +99,7 @@ var _kick := 0.0                # extra camera lurch while a dizzy stumble plays
 ## sets the light each frame: the sun (towards it) and how strong its shadows are, and the lamps for the night
 static var sun := Vector3(0.5, 0.6, 0.3)
 static var sun_k := 0.85
+static var lamp_k := 0.9               # how dark a person's shadow under a lamp is
 static var lamps: Array = []          # [position, reach m, power] (the glow lamps near the view)
 static var ground_at: Callable         # (x, z) -> ground height, for shadows across slopes
 var shadow_on := true
@@ -1331,9 +1332,11 @@ func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot
 	var L := sun
 	var k := sun_k
 	var sunlit := 1.0
-	if k < 0.05 or L.y < 0.06 or indoor:
+	var unlit := k < 0.05 or L.y < 0.06 or indoor
+	if unlit or (lamp_k > 1.0 and k < 0.35):
 		# no sun on them: the brightest lamp near their feet casts it (fading out towards the lamp's reach)
 		var best := 0.0
+		var to := L
 		for l in lamps:
 			var lp: Vector3 = l[0]
 			var dd := Vector2(lp.x - foot.x, lp.z - foot.z).length()
@@ -1343,9 +1346,12 @@ func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot
 			var st: float = float(l[2]) * pow(1.0 - dd / reach, 2.0)
 			if st > best:
 				best = st
-				L = (lp - foot).normalized()
-		k = clampf(best * 0.9, 0.0, 0.7)
-		sunlit = 0.0
+				to = (lp - foot).normalized()
+		var lk := clampf(best * lamp_k, 0.0, 0.7)
+		if unlit or lk > k:                 # (by moonlight too, where the lamp is the stronger of the two)
+			k = lk
+			L = to
+			sunlit = 0.0
 	if not shown or not shadow_on or k < 0.03:
 		_shadow.visible = false
 		return

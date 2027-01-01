@@ -11,7 +11,7 @@ uniform float all4 = 0.0;        // 1 = the lamps' picture: four of them, soften
 
 void fragment() {
 	if (all4 > 0.5) {
-		vec2 q = 0.7 / vec2(textureSize(src, 0));
+		vec2 q = 0.5 / vec2(textureSize(src, 0));
 		COLOR = texture(src, UV) * 0.36 + (texture(src, UV + q) + texture(src, UV - q) + texture(src, UV + vec2(q.x, -q.y)) + texture(src, UV + vec2(-q.x, q.y))) * 0.16;
 	} else {
 	vec2 px = radius * 0.75 / vec2(textureSize(src, 0));

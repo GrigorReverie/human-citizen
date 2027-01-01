@@ -19,10 +19,10 @@ float dec(vec2 rg) {
 	return hf_z.x + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (hf_z.y - hf_z.x);
 }
 
-float sees(vec3 p, vec3 l, int ti, float tx) {
+float sees(vec3 p, vec3 l, float own, int ti, float tx) {
 	vec2 v = l.xz - p.xz;
 	float len = length(v);
-	float far = len - 0.7;                 // (its own arm, pole head or wall is not in its way)
+	float far = len - own;                 // (its own arm, pole head or wall is not in its way)
 	if (far <= 0.0) {
 		return 1.0;
 	}
@@ -75,9 +75,10 @@ void fragment() {
 			continue;                    // out of its reach, or a stronger lamp already has this channel here
 		}
 		best = mix(best, vec4(w), ch);
-		// a lamp head is a hand wide: three spots of it, so a shadow is crisp at its foot and soft far out
-		vec2 a = normalize(vec2(-(l.z - p.z), l.x - p.x) + vec2(1.0e-4)) * 0.17;
-		float v = (sees(p, l.xyz, ti, tx) + sees(p, l.xyz + vec3(a.x, 0.0, a.y), ti, tx) + sees(p, l.xyz - vec3(a.x, 0.0, a.y), ti, tx)) / 3.0;
+		// three spots of a small lamp head, so a shadow is crisp at its foot and a little softer far out
+		vec2 a = normalize(vec2(-(l.z - p.z), l.x - p.x) + vec2(1.0e-4)) * 0.08;
+		float own = l.w > 10.0 ? 1.6 : 0.7;      // (a street lamp hangs off its post: the post would throw a wedge over the whole pool)
+		float v = (sees(p, l.xyz, own, ti, tx) + sees(p, l.xyz + vec3(a.x, 0.0, a.y), own, ti, tx) + sees(p, l.xyz - vec3(a.x, 0.0, a.y), own, ti, tx)) / 3.0;
 		see = mix(see, vec4(v), ch);
 	}
 	COLOR = see;

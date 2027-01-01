@@ -250,7 +250,7 @@ vec4 lamp_mask(vec3 p) {
 }
 
 float lamp_seen(vec4 m, float k) {
-	return k < 0.5 ? 1.0 : 0.06 + 0.94 * dot(m, vec4(lessThan(abs(vec4(k) - vec4(1.0, 2.0, 3.0, 4.0)), vec4(0.5))));
+	return k < 0.5 ? 1.0 : 0.03 + 0.97 * smoothstep(0.12, 0.88, dot(m, vec4(lessThan(abs(vec4(k) - vec4(1.0, 2.0, 3.0, 4.0)), vec4(0.5)))));
 }
 
 vec3 glow_light_m(vec3 wp, vec3 n, float t, vec4 see) {

@@ -637,7 +637,48 @@ float lamp_ray_n(vec3 p, vec3 to, float d, int steps, float skip_r) {
 // the lamp is skipped, so a lamp fixed under a hull is not blocked by its own ship).
 // Grigor 12-21 NOTE: long torch shadows "break in pieces". 16 steps spread wider and wider skipped thin blockers
 // on long rays: 24 steadier steps
+// the same for a light that moves (torch, headlights) as sharp as the sun's: cell by cell near the spot, longer steps further out
+float lamp_ray_fine(vec3 p, vec3 to, float d) {
+	float t_end = max(d - 1.2, 0.0);
+	for (int i = 0; i < 4; i++) {
+		vec4 o = pick4(i, pole0, pole1, pole2, pole3);
+		if (o.z > 0.0 && pole_hit(p, to / d, t_end, o) > 0.5) {
+			return 0.0;
+		}
+	}
+	float len = max(length(to.xz), 0.01);
+	vec2 v = to.xz / len;
+	float tn = to.y / len;
+	int n = textureSize(hf_top, 0).x;
+	float tx = hf_rect.z / float(n);
+	float st = tx * 0.95;
+	float s = tx * 0.5;
+	float end = len * t_end / d;
+	for (int i = 0; i < 64; i++) {
+		if (s > end) {
+			break;
+		}
+		ivec2 c = ivec2(floor((p.xz + v * s - hf_rect.xy) / tx));
+		if (c.x < 0 || c.y < 0 || c.x >= n || c.y >= n) {
+			break;
+		}
+		float y0 = p.y + tn * s;
+		float y1 = y0 + tn * st;
+		if (hf_stands(texelFetch(hf_top, c, 0).rg, c, n, min(y0, y1), max(y0, y1), 0.12)) {
+			return 0.0;
+		}
+		s += st;
+		if (i > 24) {
+			st = min(st * 1.07, 0.9);
+		}
+	}
+	return 1.0;
+}
+
 float lamp_ray(vec3 p, vec3 to, float d) {
+	if (hf_mode > 0.5 && hf_mask_on.w > 0.5) {
+		return lamp_ray_fine(p, to, d);
+	}
 	return lamp_ray_n(p, to, d, 24, 0.0);
 }
 
