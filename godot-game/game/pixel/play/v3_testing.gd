@@ -409,7 +409,6 @@ func reveal() -> String:
 	var w: V3World = play.world
 	w.seen.fill(255)
 	w.seen_wide.fill(255)
-	w.seen_dirty = true
 	for id in w.PLACES:
 		if not w.known.has(id):
 			w.known[id] = w.hours()

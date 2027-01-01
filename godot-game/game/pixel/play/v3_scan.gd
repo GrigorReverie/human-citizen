@@ -197,7 +197,6 @@ func _clear(e: Dictionary) -> void:
 				e["name"] = play.world.PLACES[e["place"]]["name"]
 			if e.has("place") and not play.world.known.has(e["place"]):
 				play.world.known[e["place"]] = play.world.hours()
-				play.world.seen_dirty = true
 				e["news"] = true
 		"ore":
 			if e.has("ore") and not e.get("known", false):

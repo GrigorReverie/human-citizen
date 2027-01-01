@@ -2,9 +2,9 @@ class_name V3World
 extends Node
 ## G6 of the gameplay port: what he knows of the valley (Version 2's WorldInfo rules): places found by sight (each by
 ## its own size: the Anvil from far off, a cave only when he has seen its mouth), by the device's scan or the rover's
-## ping; the land he has seen (fog of the map, 16 m cells); the hand scanner's life and focused scans; the radar;
+## ping; the land he has seen (roads show on the map there, 16 m cells); the hand scanner's life and focused scans; the radar;
 ## Guide me (a waypoint); and the field guide: creatures, plants and places written up the first time he meets them.
-## Clues stay words (V3People); nothing here draws in the live view. The device map reads places() and seen_image().
+## Clues stay words (V3People); nothing here draws in the live view. The device map reads places() and seen_at().
 
 const CELL := 16.0
 const GW := int(ValleyMap.W / CELL)
@@ -63,7 +63,6 @@ var cities: Array = []
 var _in_city := ""
 var guide := {}                       # guide id -> game hour first met
 var seen := PackedByteArray()
-var seen_dirty := false
 var seen_wide := PackedByteArray()
 var pings: Array = []                 # {pos: Vector2, t, name}
 var waypoint = null                   # Vector2 or null
@@ -211,7 +210,6 @@ func _mark_seen(c: Vector2, r: float) -> void:
 			var dj := float(j) + 0.5 - cj
 			if di * di + dj * dj <= r2 and seen[j * GW + i] == 0:
 				seen[j * GW + i] = 255
-				seen_dirty = true
 	# the wide land, a row at a time (always a cell or two, or a walk on foot would leave no mark in it)
 	var wr := maxf(r / WCELL, 1.1)
 	var wi := (c.x - WideMap.X0) / WCELL
@@ -222,7 +220,6 @@ func _mark_seen(c: Vector2, r: float) -> void:
 		for i in range(maxi(ceili(wi - half - 0.5), 0), mini(floori(wi + half - 0.5), WN - 1) + 1):
 			if seen_wide[j * WN + i] == 0:
 				seen_wide[j * WN + i] = 255
-				seen_dirty = true
 
 
 func seen_at(p: Vector2) -> bool:
@@ -233,15 +230,6 @@ func seen_at(p: Vector2) -> bool:
 		var b := int(floor((p.y - WideMap.Z0) / WCELL))
 		return a >= 0 and b >= 0 and a < WN and b < WN and seen_wide[b * WN + a] > 0
 	return seen[j * GW + i] > 0
-
-
-## the fog picture for the device map: L8, one pixel per 16 m cell, 255 = seen (x east, y south, from X0, Z0)
-func seen_image() -> Image:
-	return Image.create_from_data(GW, GD, false, Image.FORMAT_L8, seen)
-
-
-func seen_wide_image() -> Image:
-	return Image.create_from_data(WN, WN, false, Image.FORMAT_L8, seen_wide)
 
 
 func seen_share() -> float:
@@ -571,13 +559,11 @@ func load_state(d) -> void:
 		var raw := Marshalls.base64_to_raw(s).decompress(int(d.get("seen_n", GW * GD)), FileAccess.COMPRESSION_DEFLATE)
 		if raw.size() == GW * GD:
 			seen = raw
-			seen_dirty = true
 	var sw: String = d.get("seen_wide", "")
 	if sw != "":
 		var rw := Marshalls.base64_to_raw(sw).decompress(WN * WN, FileAccess.COMPRESSION_DEFLATE)
 		if rw.size() == WN * WN:
 			seen_wide = rw
-			seen_dirty = true
 	# places known from the start that came with a newer map than his save
 	for id in PLACES:
 		if PLACES[id].get("start", false) and not known.has(id):
