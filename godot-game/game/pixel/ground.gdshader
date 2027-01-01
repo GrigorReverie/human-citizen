@@ -175,7 +175,8 @@ float stripe(float f, float a, float b, float w) {
 vec3 sand_detail(vec3 sand, vec2 xz, float b1, float b2, float detail, vec2 sr, vec2 su, float pxm, float g, out float grav, out float crust) {
 	vec2 wq = xz - floor(xz / 512.0) * 512.0;       // small numbers: the hashes hold on phone GPUs
 	vec2 sv = vec2(dot(wq, sr), dot(wq, su));
-	grav = smoothstep(0.60, 0.80, px_noise(xz / 6.5 + 37.0 + b2 * 1.3));
+	// (three sizes of noise at once: patches of any size with torn edges; one size alone gives a row of like ovals)
+	grav = smoothstep(0.60, 0.74, px_noise(mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * xz / 8.5 + 37.0 + b2 * 1.3) * 0.58 + px_noise(xz / 1.9 + 11.0) * 0.20 + b1 * 0.30);
 	float drift = smoothstep(0.42, 0.68, px_noise(xz / 8.0 + 53.0)) * (1.0 - grav);
 	crust = smoothstep(0.68, 0.84, px_noise(xz / 11.0 + 97.0 - b1)) * (1.0 - grav) * (1.0 - drift);
 	sand = mix(sand, sand * vec3(1.04, 1.03, 1.01) + vec3(0.02, 0.018, 0.012), drift * 0.7 * detail);

@@ -1129,10 +1129,10 @@
    ],
    "sway": 0.0,
    "size_m": [
-    58.0,
-    60.45
+    57.76,
+    48.64
    ],
-   "height_m": 55.39,
+   "height_m": 39.48,
    "footprint_r": 26.0,
    "tint_slots": [
     "biome"
@@ -1140,25 +1140,31 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    375.6,
-    580.2
+    368.0,
+    448.0
    ],
-   "source": "gemini:sprites-landmarks-6.png#0",
+   "source": "blender:pixel_lands/landmarks.py",
    "atlas": "desert",
    "rect": [
     4,
     4,
-    725,
-    619
+    722,
+    608
    ],
    "top": {
     "img": "res://pixel/atlas/top/mesa_butte_hb.png",
-    "range": 58.16,
+    "range": 39.48,
     "size": [
-     61.120000000000005,
-     61.120000000000005
+     85.2,
+     85.2
     ]
-   }
+   },
+   "place": [
+    4,
+    4,
+    725,
+    619
+   ]
   },
   "rock_arch": {
    "kind": "landmark",
@@ -1174,10 +1180,10 @@
    ],
    "sway": 0.0,
    "size_m": [
-    42.0,
-    32.81
+    41.36,
+    19.04
    ],
-   "height_m": 29.29,
+   "height_m": 18.59,
    "footprint_r": 0.0,
    "tint_slots": [
     "biome"
@@ -1185,26 +1191,31 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    284.3,
-    309.9
+    253.0,
+    196.0
    ],
-   "source": "gemini:sprites-landmarks-6.png#1",
+   "source": "blender:pixel_lands/landmarks.py",
    "atlas": "desert",
    "rect": [
     4,
     631,
-    525,
-    336
+    517,
+    238
    ],
    "top": {
     "img": "res://pixel/atlas/top/rock_arch_hb.png",
-    "range": 30.75,
+    "range": 18.59,
     "size": [
-     44.160000000000004,
-     44.160000000000004
+     60.96,
+     60.96
     ]
    },
-   "hybrid": "blender proxy (blender/pixel_town/hybrid.py)"
+   "place": [
+    4,
+    631,
+    525,
+    336
+   ]
   },
   "overhang_cave": {
    "kind": "landmark",
@@ -1263,10 +1274,10 @@
    ],
    "sway": 0.0,
    "size_m": [
-    18.96,
-    19.73
+    17.6,
+    16.08
    ],
-   "height_m": 18.12,
+   "height_m": 12.35,
    "footprint_r": 7.0,
    "tint_slots": [
     "biome"
@@ -1274,25 +1285,31 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    108.4,
-    189.6
+    123.0,
+    150.0
    ],
-   "source": "gemini:sprites-landmarks-6.png#3",
+   "source": "blender:pixel_lands/landmarks.py",
    "atlas": "desert",
    "rect": [
     895,
     631,
-    237,
-    202
+    220,
+    201
    ],
    "top": {
     "img": "res://pixel/atlas/top/balanced_rock_hb.png",
-    "range": 19.03,
+    "range": 12.35,
     "size": [
-     22.080000000000002,
-     22.080000000000002
+     28.32,
+     28.32
     ]
-   }
+   },
+   "place": [
+    895,
+    631,
+    237,
+    202
+   ]
   },
   "cliff_chunk": {
    "kind": "landmark",
@@ -1308,10 +1325,10 @@
    ],
    "sway": 0.0,
    "size_m": [
-    28.0,
-    28.91
+    27.68,
+    23.36
    ],
-   "height_m": 26.03,
+   "height_m": 18.74,
    "footprint_r": 11.0,
    "tint_slots": [
     "biome"
@@ -1319,25 +1336,31 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    214.4,
-    273.5
+    176.0,
+    236.0
    ],
-   "source": "gemini:sprites-landmarks-6.png#4",
+   "source": "blender:pixel_lands/landmarks.py",
    "atlas": "desert",
    "rect": [
     537,
     631,
-    350,
-    296
+    346,
+    292
    ],
    "top": {
     "img": "res://pixel/atlas/top/cliff_chunk_hb.png",
-    "range": 27.33,
+    "range": 18.74,
     "size": [
-     35.84,
-     35.84
+     40.559999999999995,
+     40.559999999999995
     ]
-   }
+   },
+   "place": [
+    537,
+    631,
+    350,
+    296
+   ]
   },
   "crater": {
    "kind": "ground",

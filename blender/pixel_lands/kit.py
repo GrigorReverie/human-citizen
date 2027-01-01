@@ -112,7 +112,7 @@ def paint(name, rgb, belly=None, back=None, grad=None, mottle=0.16, scale=2.2, a
     sep = N("ShaderNodeSeparateXYZ")
     L(geo.outputs["Normal"], sep.inputs[0])
     if beds:
-        per, cols, wob = beds
+        per, cols, wob = beds[:3]
         z = N("ShaderNodeSeparateXYZ")
         L(geo.outputs["Position"], z.inputs[0])
         h = op("ADD", op("DIVIDE", z.outputs["Z"], float(per)), op("MULTIPLY", nz(0.5, off=9.0), float(wob)))
@@ -123,6 +123,8 @@ def paint(name, rgb, belly=None, back=None, grad=None, mottle=0.16, scale=2.2, a
             el.new(0.5)
         r2 = random.Random(int(seed * 100))
         cuts = sorted([0.0] + [(i + r2.uniform(-0.25, 0.25)) / len(cols) for i in range(1, len(cols))])
+        if len(beds) > 3:                             # (a fourth entry says where each bed begins, as shares of the period)
+            cuts = beds[3]
         for i, c in enumerate(cols):
             el[i].position = cuts[i]
             el[i].color = list(C.srgb_to_lin(c)) + [1.0]
