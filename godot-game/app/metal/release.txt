@@ -1,0 +1,2 @@
+Change the line below and push: the trial app is built from that commit and, once its entry at Apple exists, sent to TestFlight.
+1: first build
