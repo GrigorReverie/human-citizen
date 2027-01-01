@@ -113,7 +113,7 @@ func follow(focus: Vector2, view: float, aspect: float, wind: Vector4, t: float,
 	var wide := clampf(view / 40.0, 0.5, 1.8)                     # (more land in the picture, more of it)
 	var dir := Vector2(wind.x, wind.y)
 	_due_tree = minf(_due_tree + delta * thin * lerpf(22.0, 95.0, k) * minf(_near.size() / 5.0, 1.0) * wide, 6.0)
-	_due_land = minf(_due_land + delta * thin * lerpf(10.0, 36.0, k) * wide, 4.0)
+	_due_land = minf(_due_land + delta * thin * lerpf(15.0, 40.0, k) * wide, 4.0)
 	while _due_tree >= 1.0:
 		_due_tree -= 1.0
 		for go in 5:                            # a gust is asked for: between gusts few come down
