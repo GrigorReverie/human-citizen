@@ -6,7 +6,8 @@ extends CanvasLayer
 const CFG := "user://graphics.cfg"
 const BOOK := "user://graphics_trial.json"
 const START := {"save": "0", "at": "-12,38", "t": "16"}
-const VIEWS := [["Landing pad", Vector2(-12, 38), 50.0], ["Halden", Vector2(100, -20), 50.0], ["Market, close", Vector2(100, -20), 26.0]]
+const VIEWS := [["Landing pad", Vector2(-12, 38), 50.0], ["Halden", Vector2(100, -20), 50.0], ["Market, close", Vector2(100, -20), 26.0], ["Open grass", Vector2(66, -190), 50.0]]
+const MEM := "Memory for pictures, MB"
 const SETTLE := 5.0
 const TAKE := 4.0
 const NAMES := {"gl": "TODAY'S GRAPHICS", "metal": "METAL"}
@@ -146,6 +147,8 @@ func _process(_d: float) -> void:
 			if not book["res"].has(way):
 				book["res"][way] = {}
 			book["res"][way][VIEWS[at][0]] = [snappedf(1000.0 * _n / _sum, 0.1), snappedf(_slow, 0.1)]
+			var mb := roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+			book["res"][way][MEM] = [maxi(mb, int(book["res"][way].get(MEM, [0])[0]) if at > 0 else 0)]      # (the most of the four views)
 			_next()
 	_tick += ms
 	if _tick > 400.0:
@@ -177,7 +180,7 @@ func _draw_page() -> void:
 	if not open:
 		return
 	var w := minf(s.x - 24.0, 360.0)
-	var c := Rect2(tab.position + Vector2(0, 42), Vector2(w, 306))
+	var c := Rect2(tab.position + Vector2(0, 42), Vector2(w, 364))
 	c.position.y = minf(c.position.y, s.y - c.size.y - 12.0)
 	_box(c, INK, SOFT)
 	_hits["card"] = c
@@ -189,12 +192,13 @@ func _draw_page() -> void:
 	_say(Vector2(x, y), "Pictures a second", 15, SOFT, -1.0, HORIZONTAL_ALIGNMENT_LEFT, _fm)
 	_say(Vector2(c1, y), "TODAY'S", 15, SOFT, 76.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	_say(Vector2(c1 + 84.0, y), "METAL", 15, SOFT, 76.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	for i in VIEWS.size():
+	for i in VIEWS.size() + 1:
 		y += 29.0
-		_say(Vector2(x, y), VIEWS[i][0], 18, AMBER if at == i else CREAM, -1.0, HORIZONTAL_ALIGNMENT_LEFT, _fm)
+		var row: String = VIEWS[i][0] if i < VIEWS.size() else MEM
+		_say(Vector2(x, y), row, 18, AMBER if at == i else CREAM, -1.0, HORIZONTAL_ALIGNMENT_LEFT, _fm)
 		for k in 2:
 			var r: Dictionary = book["res"].get(["gl", "metal"][k], {})
-			_say(Vector2(c1 + 84.0 * k, y), str(r[VIEWS[i][0]][0]) if r.has(VIEWS[i][0]) else "...", 21, CREAM, 76.0, HORIZONTAL_ALIGNMENT_RIGHT)
+			_say(Vector2(c1 + 84.0 * k, y), (str(int(r[row][0])) if row == MEM else str(r[row][0])) if r.has(row) else "...", 21, CREAM, 76.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	y += 14.0
 	page.draw_multiline_string(_fm, Vector2(x, y + 14.0) * u, ("Measuring %d of %d. Please don't touch the screen." % [at + 1, VIEWS.size()]) if at >= 0 else note,
 			HORIZONTAL_ALIGNMENT_LEFT, (w - 28.0) * u, roundi(16 * u), 3, AMBER)
