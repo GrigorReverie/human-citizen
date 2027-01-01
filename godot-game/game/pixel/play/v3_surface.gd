@@ -550,7 +550,7 @@ func _process(delta: float) -> void:
 			b.damage(delta / 240.0, "the cold")
 
 
-## what the land's own dangers do to him: lava's heat, a scalding spring, going over a waterfall
+## what the land's own dangers do to him (lava: V3Lava): a scalding spring, going over a waterfall
 var _over := 0.0                # metres the water has just carried him down
 var _was_y := NAN
 func _wild(s: Dictionary, delta: float) -> void:
@@ -560,14 +560,8 @@ func _wild(s: Dictionary, delta: float) -> void:
 		return
 	var b = play.body
 	var live: bool = b != null and not b.dead and play.on("body")
-	var si: PlanetSights = main.ground.planet.sights
 	var tight := sealed(main.cs)
-	var hot := si.heat(c.x, c.z)
-	if hot > 0.7:
-		_warn("The heat coming off the lava burns. Step back.")
-		if live:
-			b.damage(delta * (hot - 0.7) * (0.03 if tight else 0.12), "the lava")
-	elif float(s["depth"]) > 0.3 and water_temp(c) > 48.0:
+	if float(s["depth"]) > 0.3 and water_temp(c) > 48.0:
 		_warn("The water is scalding out here. Get back to the edge.")
 		if live and not tight:
 			b.damage(delta * 0.05, "scalding water")

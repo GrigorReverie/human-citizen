@@ -533,8 +533,16 @@ func airs(c: Vector2, reach: float) -> Array:
 	return out
 
 
+## (between four dots, as the shader reads it: a shore is where it is drawn, not up to a dot, 1.5 m, beside it)
 static func _wet(b: PackedByteArray, n: int, t: Vector2, size: float) -> float:
-	var w := (b[(clampi(int((t.y / size + 0.5) * n), 0, n - 1) * n + clampi(int((t.x / size + 0.5) * n), 0, n - 1)) * 4 + 2] - 128.0) / 127.0
+	var u := clampf((t.x / size + 0.5) * n - 0.5, 0.0, n - 1.001)
+	var v := clampf((t.y / size + 0.5) * n - 0.5, 0.0, n - 1.001)
+	var i := int(u)
+	var j := int(v)
+	u -= i
+	v -= j
+	var k := (j * n + i) * 4 + 2
+	var w := (lerpf(lerpf(b[k], b[k + 4], u), lerpf(b[k + n * 4], b[k + n * 4 + 4], u), v) - 128.0) / 127.0
 	return w * DEEP if w > 0.0 else w * DRY
 
 
@@ -757,20 +765,127 @@ func in_view(c: Vector2, reach: float) -> Array:
 
 
 # ------------------------------------------------------------------ what it does to people (V3Surface, valley_main._solid)
-const HOT := ["lava", "mud"]                     # nobody walks or drives into these
 const BATH := 38.0                               # C at a hot spring's rim, and in its blue middle
 const SCALD := 74.0
+const CINDER := 0.45                             # from here on (Planet.feel z) a river runs with lava, not water
+const THIN := 1.6                                # half the width of a stream one can still get across
+const CRUST := 3.2                               # half the width of a bridge of cold crust
+const LAVA_END := 7.0                            # a sight's stream runs dry in a narrowing tongue, not in a straight cut
+const RIM := 2.0                                 # metres beside lava that still count as lava for hands and flasks
 
-## lava or boiling mud lies here
+## Lava (01-01, Grigor: "yellow would be ... glowing basically hot lava ... I should not be able to walk over it. Red should
+## be like a little stream that I could have to find a way either to jump over or walk around"). One answer for everybody:
+## x metres in from its edge (under 0: how far off it lies, -99 none near), y half its width. At most THIN wide: a red
+## stream, that can be crossed by whoever is quick; wider: the yellow kind, that nobody crosses. The rivers and creeks of the
+## lava land run with it, sights and great wonders hold it, and thin streams wind between them along a line of the grove
+## picture (lv_at in lava.gdshaderinc: change both). Where such a line is cold it lies across the rivers as a bridge of crust.
+func lava(x: float, z: float) -> Vector2:
+	var none := Vector2(-99.0, 0.0)
+	var share := 0.0
+	var l: Array
+	if not wonder.is_empty():
+		var t := Vector2(x - wonder["x"], z - wonder["z"])
+		var w: float = wonder["size"]
+		if t.length_squared() < w * w * 0.25:
+			share = 1.0 - smoothstep(0.78, 0.98, t.length() / (w * 0.5))
+			l = [wonder["liquid"], _wet(_wt, 1024, t, w)]
+	if share == 0.0:
+		var a := at(x, z)
+		if not a.is_empty():
+			share = 1.0 - smoothstep(0.78, 0.98, (a[2] as Vector2).length() / (float(a[0]["size"]) * 0.5))
+			l = [book[a[0]["id"]].get("liquid", "water"), _wet(_tile(a[0]["id"]), N, a[1], a[0]["size"])]
+	if share > 0.5:
+		return Vector2(l[1] - LAVA_END * (1.0 - smoothstep(0.5, 0.95, share)), 9.0) if l[0] == "lava" else none
+	var w0 := Planet.weight(x, z)
+	if w0 < 1.0:
+		return none
+	var cinder := pl.feel(x, z).z
+	if cinder <= CINDER:
+		return none
+	# the thin streams
+	var u := x / 32.0 - 0.5
+	var v := z / 32.0 - 0.5
+	var i := floori(u)
+	var j := floori(v)
+	u -= i
+	v -= j
+	var c := pl.grove_px(i, j)
+	var cx := pl.grove_px(i + 1, j)
+	var cz := pl.grove_px(i, j + 1)
+	var cc := pl.grove_px(i + 1, j + 1)
+	var g := c.lerp(cx, u).lerp(cz.lerp(cc, u), v)
+	var rise := Vector2(lerpf(cx.y - c.y, cc.y - cz.y, v), lerpf(cz.y - c.y, cc.y - cx.y, u)) / 32.0
+	var wig := pl.grove(x, z)
+	var off := (g.y - 0.5) / maxf(rise.length(), 0.004) + (wig.y - 0.5) * 5.0
+	var hw := 1.5 * smoothstep(0.52, 0.72, g.x) * smoothstep(0.5, 0.8, cinder) * (1.0 - share) * lerpf(0.55, 1.05, wig.x)
+	var o := Vector2(hw - absf(off), hw) if hw > 0.15 else none
+	# the rivers
+	var ck := line(x, z, true)
+	var mn := line(x, z, false)
+	ck.y *= CK_W
+	mn.y *= RV_W
+	var r := mn if mn.y > 1.0 and absf(mn.x) - mn.y < absf(ck.x) - ck.y + 6.0 else ck
+	if r.y > 0.3:
+		var d := r.y - absf(r.x)
+		if d > 0.0:
+			var q := pl.ground(x, z)
+			d = maxf(d, 0.05) if q.w > 0.0 and q.x > PlanetRecipe.SEA_Y + 0.6 else -0.5
+		if g.x < 0.48:
+			d = minf(d, absf(off) - CRUST)
+		if d > o.x:
+			o = Vector2(d, r.y)
+	return o
+
+
+## may nobody walk or drive here: deep lava, boiling mud
 func barred(x: float, z: float) -> bool:
+	var v := lava(x, z)
+	if v.x > 0.04 and v.y > THIN:
+		return true
+	if v.y > 0.0:
+		return false
 	var l := liquid(x, z)
-	return l[0] in HOT and l[1] > 0.04
+	return l[0] == "mud" and l[1] > 0.04
 
 
-## how hot it is beside lava, 0..1 (1 at its edge, 0 from 7 m on)
+## a red stream lies here: it burns whoever stops on it
+func scorch(x: float, z: float) -> bool:
+	var v := lava(x, z)
+	return v.x > 0.0 and v.y <= THIN
+
+
+## how hot it is beside lava, 0..1 (1 at the edge of a wide one, 0 from 7 m on; a red stream warms the nearest steps)
 func heat(x: float, z: float) -> float:
+	var v := lava(x, z)
+	if v.y <= 0.0 or v.x < -8.0:
+		return 0.0
+	return 1.0 - smoothstep(0.5, 7.0, -v.x) if v.y > THIN else (1.0 - smoothstep(0.0, 2.5, -v.x)) * 0.65
+
+
+## what is in the pool or the river at this spot: one of LIQUIDS, "" = dry. Lava counts for RIM metres round it too
+func liquid_at(x: float, z: float) -> String:
+	var v := lava(x, z)
+	if v.x > -CRUST - 0.5:
+		return "lava" if v.x > -RIM else ""
 	var l := liquid(x, z)
-	return 1.0 - smoothstep(0.5, 7.0, -l[1]) if l[0] == "lava" else 0.0
+	if l[1] > 0.0:
+		return "" if l[0] == "dry" else l[0]
+	return "water" if pl.ground(x, z).w > 0.02 else ""
+
+
+## how thick ash lies here, 0..1 (1: about ASH_DEEP metres of it; land_floor in ground.gdshader paints the same)
+const ASH_DEEP := 0.06
+func ash(x: float, z: float) -> float:
+	if Planet.weight(x, z) < 1.0:
+		return 0.0
+	var f := pl.feel(x, z).z
+	if f < 0.1:
+		return 0.0
+	return ash_of(f, pl.grove(x, z).y) if lava(x, z).x < 0.0 else 0.0
+
+
+static func ash_of(cinder: float, patch_k: float) -> float:
+	return smoothstep(0.1, 0.8, cinder) * lerpf(0.25, 1.0, smoothstep(0.28, 0.55, patch_k))
 
 
 ## the water of a sight, C: NAN = like any other there
