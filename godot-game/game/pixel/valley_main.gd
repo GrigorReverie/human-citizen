@@ -603,6 +603,8 @@ func _stream() -> void:
 	pieces.close_keep = aboard_parked
 	if not _roomy and walk_in != null and walk_in.fade < 0.99:
 		pieces.own_back()
+	# how far past that a set of pictures is fetched before it is seen: much on the way down from a flight, little on foot
+	pieces.lead = 160.0 if flight.phase == "air" or view > 60.0 else 70.0
 	pieces.stream(fc, reach, get_process_delta_time())
 	land.stream(fc, reach)
 	# (12-24 flight video: the zoom follows the speed, so the view kept crossing 150 m and every chunk was rebuilt with
@@ -625,6 +627,7 @@ func _stream() -> void:
 	if aloft.on:
 		want = {}
 	_want_now = want
+	_want_mid = fc
 	# drop what left the view (or lost / gained its small clutter)
 	for k in pieces.chunks.keys():
 		if k is Vector2i and (not want.has(k) or _wanted.get(k, false) != want[k]):
@@ -642,7 +645,7 @@ func _stream() -> void:
 		scatter.dress(k, want[k])
 		_wanted[k] = want[k]
 		built += 1
-		if Time.get_ticks_usec() - t0 > 6000:
+		if Time.get_ticks_usec() - t0 > (14000 if aloft.out_k >= 1.0 else 6000):      # (in the dark nothing else is drawn)
 			break
 	# new scenery only appears at the view's edge: keep the still shadows meanwhile and redraw at most twice a second
 	# (round 3 fix: every built chunk dropped them = a live march over the whole screen, ~20 times a second in flight)
@@ -672,7 +675,8 @@ func _stream() -> void:
 			hf.set_mode("live")
 			_hf_off = false
 	hf.slack = land.slack(fc, ext)
-	hf.frame((fc / step).round() * step, ext + step, top, 90.0)
+	if not aloft.on:                     # (at NOWHERE there is no sun shadow: the square of heights stays out in the world, or her own hull went dull)
+		hf.frame((fc / step).round() * step, ext + step, top, 90.0)
 
 
 # ------------------------------------------------------------------ time of day (style guide strips)
@@ -878,7 +882,7 @@ func _shared(delta: float) -> void:
 		m.set_shader_parameter("glow_n", mini(16, lamps.size()))
 		m.set_shader_parameter("glow_sh", shm if opts.get("glowsh", "1") != "0" else 0)
 		m.set_shader_parameter("wind", wind)
-		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.28 * (1.0 - night)))
+		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.0 if aloft.on else 0.28 * (1.0 - night)))      # (no cloud goes over the empty spot her rooms stand at)
 		m.set_shader_parameter("pushers", push)
 		m.set_shader_parameter("night", lit)
 	# people's shadows are their own pictures now (CaptainSprite._place_shadow, Grigor 12-22 NOTE); the captain's old
@@ -1257,7 +1261,7 @@ func _gear_and_pods(dt: float) -> void:
 	hl.gear = move_toward(hl.gear, goal, dt / GEAR_TIME)
 	# Grigor NOTE 12-30 r1798609847216: in HOVER, legs down she stays careful, legs up she can go much faster
 	core.hover_scale = lerpf(HOVER_GEAR_DOWN, HOVER_GEAR_UP, hl.gear)
-	hl.set_tilt_goal(core.pods())
+	hl.set_tilt_goal(0.0 if aloft.levelling() else core.pods())
 
 
 ## the HOVER / FLIGHT button between the sticks, CPL / DEC and DIR / REL above it in hover (Version 2)
@@ -1448,6 +1452,9 @@ func _fly_view() -> void:
 		hi_k += smoothstep(1200.0, PLANET_CEIL, flight.alt) * maxf(1050.0 / sk.view, 3.0)
 	rig.boost = fly_view * (1.0 + sk.speed_view * minf(spd, 140.0) / 120.0 + hi_k) * fly_zoom
 	rig.tier_boost = 1.0 + hi_k
+	if aloft.levelling():                       # getting up: the view comes in on her while she turns
+		rig.boost = 1.0
+		rig.tier_boost = 1.0
 
 
 func _ceiling() -> float:
@@ -1553,14 +1560,16 @@ func jump_spots() -> Array:
 
 
 ## is all the ground in view dressed?
-func dressed() -> bool:
+## (within: only what lies as near as that to the middle of the view)
+func dressed(within := INF) -> bool:
 	for k in _want_now:
-		if not pieces.chunks.has(k):
+		if not pieces.chunks.has(k) and (within == INF or ((Vector2(k) + Vector2(0.5, 0.5)) * ValleyScatter.CH).distance_to(_want_mid) < within):
 			return false
 	return true
 
 
 var _want_now := {}
+var _want_mid := Vector2.ZERO
 var _hf_off := false
 
 
@@ -1754,8 +1763,7 @@ func _touch_down(gy: float) -> void:
 		_hand_t = 0.0
 		ship.set_process(false)
 		_mule_gain()
-		if pieces.mats.has(sk.pic_atlas):
-			(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0 if sk.pics_line_up else 0.001)
+		_pic_set("fade_k", 1.0 if sk.pics_line_up else 0.001)
 	else:
 		ship.queue_free()
 	ship = null
@@ -1820,8 +1828,7 @@ func _handover(delta: float) -> void:
 	var k := clampf(_hand_t / HAND_S, 0.0, 1.0)
 	if is_instance_valid(_hand) and _hand.get("_mat") is ShaderMaterial:
 		(_hand.get("_mat") as ShaderMaterial).set_shader_parameter("fade_k", 1.0 - k)
-	if pieces.mats.has(sk.pic_atlas):
-		(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0 if sk.pics_line_up else maxf(k, 0.001))      # (the Mule's two pictures line up: hers stands whole under the one that goes)
+	_pic_set("fade_k", 1.0 if sk.pics_line_up else maxf(k, 0.001))      # (the Mule's two pictures line up: hers stands whole under the one that goes)
 	if k >= 1.0:
 		_hand_done()
 
@@ -1830,8 +1837,16 @@ func _hand_done() -> void:
 	if _hand != null and is_instance_valid(_hand):
 		_hand.queue_free()
 	_hand = null
-	if pieces != null and pieces.mats.has(sk.pic_atlas):
-		(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0)
+	_pic_set("fade_k", 1.0)
+
+
+## to the pictures she is parked in
+func _pic_set(what: String, v: float) -> void:
+	if pieces == null:
+		return
+	for a in sk.pic_atlases():
+		if pieces.mats.has(a):
+			(pieces.mats[a] as ShaderMaterial).set_shader_parameter(what, v)
 
 
 ## her parked picture stands in its own chunk wherever she is (it was built into the pad's fixed chunk before, and every
@@ -1870,7 +1885,7 @@ func _pose_tick(delta: float) -> void:
 	var want_open: bool = _ramp_want if _ramp_move > 0.0 else ramp_open
 	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / _ramp_s)
 	if _shut_k >= 1.0:
-		_pods_k = move_toward(_pods_k, _pods_goal, delta / PODS_S)
+		_pods_k = move_toward(_pods_k, _pods_goal, delta / (ShipAloft.PODS_S if aloft.on else PODS_S))
 	var p := sk.pose(_shut_k, _pods_k)
 	if p == _pose:
 		return
@@ -1912,7 +1927,7 @@ func ship_room_on(cp: Vector2) -> bool:
 	if aloft.roof_on():
 		return false
 	if aboard_parked:
-		return _ramp_move <= 0.0 and _pods_k <= 0.0 and _pods_goal <= 0.0
+		return _ramp_move <= 0.0 and _pods_k <= (0.7 if aloft.on else 0.0) and _pods_goal <= 0.0
 	if sk.decks != null:
 		return (sk.decks.level != "" or rover_in_view()) and _pods_k <= 0.0
 	return (_room["enter"] as Rect2).has_point(cp) and _pods_k <= 0.0
@@ -1938,6 +1953,24 @@ func _in_rooms() -> bool:
 		or not walk_in.is_inside("ship") or walk_in.fade < 0.99 or sk.decks.riding() and sk.decks.car_to < 1.0 \
 		else sk.decks.level == "up" or captain.position.x - _ship_at.x > sk.ramp_x.y + (6.0 if _roomy else 8.0)
 	return _roomy
+
+
+## 01-01 (257 MB of the phone's 256 by the Brask's ramp, zoomed in): on his feet beside a parked ship with the view this close,
+## nothing but her and the pad is in the picture. The land's and the town's pictures wait outside it (PixelPieces.close_r)
+## and come back one at a time as he zooms out or walks off
+var _ship_close := false
+func _close_by_ship() -> void:
+	var was := _ship_close
+	_ship_close = opts.get("close", "1") != "0" and _parked and not aloft.on and captain.visible and pieces.close_cam == null and zoom_detail.on == "" \
+		and maxf(rig.camera.size, float(rig._goal)) < (24.0 if was else 20.0) and captain.position.distance_to(_ship_at) < (50.0 if was else 45.0)
+	if _ship_close:
+		if not was:
+			for s in ["mule", "brask"]:
+				for a in ShipKind.by_id(s).pic_atlases():
+					pieces.close_more[a] = 30.0
+		pieces.close_r = maxf(pieces.close_r, rig.camera.size * 1.5 + 14.0)
+	elif was and zoom_detail.places.is_empty():
+		pieces.close_r = 0.0
 
 
 ## 0 outdoors, 1 on the ramp .. 2 under the ship's roof (how the rover is lit when the roof is off)
@@ -2447,6 +2480,7 @@ func _process(delta: float) -> void:
 		city.tick(delta)
 	elif zoom_detail != null:
 		zoom_detail.tick(delta)
+		_close_by_ship()
 	aloft.tick(delta)
 	_ramp_tick(delta)
 	_pose_tick(delta)

@@ -131,11 +131,15 @@ func _repaired() -> void:
 	if part == "":
 		return
 	var spare: String = parts_t[part][1]
-	if play.kit.pack.take(spare, 1) <= 0:
-		state.supplies.take(spare, 1)
+	_use_spare(part, spare)
 	state.parts[part] = maxf(float(state.parts[part]), FIX_TO)
 	dirt[part] = 0.0
 	play.note("%s replaced: now %s." % [parts_t[part][0], word(eff(part))])
+
+
+func _use_spare(_part: String, spare: String) -> void:
+	if play.kit.pack.take(spare, 1) <= 0:
+		state.supplies.take(spare, 1)
 
 
 func clean() -> String:

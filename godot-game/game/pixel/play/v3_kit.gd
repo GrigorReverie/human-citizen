@@ -901,7 +901,7 @@ func save_state() -> Dictionary:
 		var p: Vector2 = m["pos"]
 		var d: Vector2 = m.get("dir", Vector2(0, -1))
 		ms.append({"kind": m["kind"], "x": p.x, "z": p.y, "t": m["t"], "seen": m["seen_t"], "dx": d.x, "dz": d.y})
-	return {"pack_kind": pack.kind, "pack": pack.store.items.duplicate(), "supplies": brask.supplies.items.duplicate(),
+	return {"pack_kind": pack.kind, "pack": pack.store.items.duplicate(), "supplies": brask.supplies.items.duplicate(), "fine": brask.fine.duplicate(true),
 		"hold": brask.hold.items.duplicate(), "locker": brask.locker.items.duplicate(), "rover": rover_box.items.duplicate(),
 		"worn": gear.worn.duplicate(), "lockers": gear.lockers.duplicate(true), "suit_air": gear.suit_air,
 		"equip": equip.duplicate(), "taken": taken.duplicate(), "remain": remain.duplicate(true), "opened": opened.duplicate(), "fixed": fixed_at.duplicate(), "chalk_left": chalk_left, "marks": ms,
@@ -921,6 +921,10 @@ func load_state(d) -> void:
 				s.items[id] = int(src[id])
 	fill.call(pack.store, d.get("pack"))
 	fill.call(brask.supplies, d.get("supplies"))
+	brask.fine = {}
+	if d.get("fine") is Dictionary:
+		for id in d["fine"]:
+			brask.fine[id] = [int(d["fine"][id][0]), int(d["fine"][id][1])]
 	fill.call(brask.hold, d.get("hold"))
 	fill.call(brask.locker, d.get("locker"))
 	fill.call(rover_box, d.get("rover"))
