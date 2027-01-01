@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dkavllh5g01rl"
+path="res://.godot/imported/ladder_side_8_c.png-e16d0c47d849073cebf01579adb5cb16.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/hazmat_top/ladder_side_8_c.png"
+dest_files=["res://.godot/imported/ladder_side_8_c.png-e16d0c47d849073cebf01579adb5cb16.ctex"]
 
 [params]
 

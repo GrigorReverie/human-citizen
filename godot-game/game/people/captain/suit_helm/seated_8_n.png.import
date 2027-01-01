@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b51ha18kpvcnv"
+path="res://.godot/imported/seated_8_n.png-e2393d66b5238d8e1beae7105362a9db.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/suit_helm/seated_8_n.png"
+dest_files=["res://.godot/imported/seated_8_n.png-e2393d66b5238d8e1beae7105362a9db.ctex"]
 
 [params]
 

@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cjxubey04tmm"
+path="res://.godot/imported/sit_down_8_c.png-7d0e6cc7b1017e856d79289857322d11.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/hazmat_top/sit_down_8_c.png"
+dest_files=["res://.godot/imported/sit_down_8_c.png-7d0e6cc7b1017e856d79289857322d11.ctex"]
 
 [params]
 

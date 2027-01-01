@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c7vcxf6184d1k"
+path="res://.godot/imported/ladder_on_8_n.png-794f2039c8a83aef377452960766cfa1.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/armour_helm/ladder_on_8_n.png"
+dest_files=["res://.godot/imported/ladder_on_8_n.png-794f2039c8a83aef377452960766cfa1.ctex"]
 
 [params]
 
