@@ -63,6 +63,7 @@ var _glow_fixed: Array = []
 var _env: Environment
 var _wanted := {}
 var _small_r := 0.0
+var _blown := false                  # the ship's downwash lays the grass over
 var hud: CanvasLayer                 # the V3 interface (pixel/ui/v3_hud.gd)
 var ctl: V3Controls                  # stick or tap-to-go, altitude buttons or slider (Grigor 12-20 19:59Z)
 var fly_zoom := 1.0                  # pinch in flight (Grigor 12-20 21:35Z "zoom in and out when I fly too"): x on the flight view
@@ -594,6 +595,10 @@ func _stream() -> void:
 		if play != null and play.get("camp") != null and String(play.camp.phase) in ["up", "set", "down"]:
 			clear[2] = Vector4(play.camp.fire.x, play.camp.fire.y, 7.5, 0.0)
 		grass.mat.set_shader_parameter("clear_at", clear)
+		# the ground hidden under the tall grass is painted simply while the grass stands full (link hidegrass=0 = in full)
+		ground.mat.set_shader_parameter("tuft_on", 1.0 if grass.visible and grass._show > 0.98 and not _blown and float(grass.mat.get_shader_parameter("reach")) > 1.0e5
+				and opts.get("hidegrass", "1") != "0" else 0.0)
+		ground.mat.set_shader_parameter("clear_at", clear)
 	rig.vel_cap = 3000.0 if flight.phase == "air" else 400.0
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	if fleet.on:
@@ -873,6 +878,7 @@ func _shared(delta: float) -> void:
 		var r := clampf(40.0 - alt * 0.5, 0.0, 40.0)
 		var tp: Vector3 = _fly_focus.global_position if _fly_focus else ship.global_position
 		push.append(Vector4(tp.x, tp.z, r, clampf(1.6 - alt * 0.04, 0.0, 1.6)))
+	_blown = not push.is_empty() and push[0].z > 0.0
 	while push.size() < 4:
 		push.append(Vector4.ZERO)
 	for m in _pieces_mats:
