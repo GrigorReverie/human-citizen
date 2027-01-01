@@ -39,4 +39,4 @@ jobs:
           find "$RUNNER_TEMP/shots" -type f -empty -delete
           for f in "$RUNNER_TEMP"/shots/*; do mv "$f" "$(dirname "$f")/${{ matrix.mac }}_$(basename "$f")"; done
           gh release view metal-trial >/dev/null 2>&1 || gh release create metal-trial --prerelease --target "$GITHUB_SHA" --title "Metal checks" --notes "Places drawn with OpenGL and with Metal on a Mac."
-          gh release upload metal-trial "$RUNNER_TEMP"/shots/* --clobber
+          for i in 1 2 3; do gh release upload metal-trial "$RUNNER_TEMP"/shots/* --clobber && break; [ $i = 3 ] && exit 1; sleep 15; done      # (GitHub answered one upload with an error 500)
