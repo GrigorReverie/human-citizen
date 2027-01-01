@@ -114,7 +114,7 @@ func waypoint():
 
 
 func _mode() -> String:
-	if main.flight.phase == "air" or main.aboard_parked:
+	if main.in_air() or main.aboard_parked:
 		return "ship"
 	return "rover" if main.rover and main.rover.aboard else "foot"
 
@@ -129,7 +129,7 @@ func heading() -> float:
 	var f: Vector2 = main.captain.facing
 	if mode == "ship" and main.core != null:
 		f = Vector2(cos(main.core.h), -sin(main.core.h))
-		if main.flight.phase == "air" and main.core.vel.length() > 6.0:
+		if main.core.vel.length() > 6.0:
 			f = main.core.vel
 	elif mode == "rover":
 		f = Vector2(cos(main.rover.heading), -sin(main.rover.heading))
@@ -168,7 +168,7 @@ static func span_word(s: float) -> String:
 func time_line(d: float) -> String:
 	match mode:
 		"ship":
-			var v: float = main.core.ground_speed() if main.flight.phase == "air" else 0.0
+			var v: float = main.core.ground_speed() if main.in_air() else 0.0
 			if v > 15.0:
 				return span_word(d / v) + " at this speed"
 			return span_word(d / (1100.0 if d > 20000.0 else float(main.core.P.flight_top))) + " at full speed"
@@ -267,7 +267,7 @@ func _process(delta: float) -> void:
 	here = Vector2(at.x, at.z)
 	_watch_way()
 	if mode == "ship":
-		var alt: float = main.flight.alt if main.flight.phase == "air" else 0.0
+		var alt: float = main.flight.alt if main.in_air() else 0.0
 		radar_m = SHIP_HIGH_M if alt > HIGH * (0.85 if radar_m == SHIP_HIGH_M else 1.0) else SHIP_M
 	else:
 		radar_m = ROVER_M
@@ -466,9 +466,9 @@ func rows() -> Array:
 ## his own ship and rover, to walk back to
 func _own() -> Array:
 	var out := []
-	if main._parked:
+	if main.landed():
 		out.append(["ship", String(main.sk.title), Vector2(main._ship_at.x, main._ship_at.z), V3Style.TEXT])
-	if main.rover != null and not main.rover.aboard and main.rover.visible:
+	if main.rover != null and not main.rover.aboard and main.rover.visible and not (main.aloft.on and main.rover_zone() == "hold"):
 		out.append(["rover", "Rover", Vector2(main.rover.global_position.x, main.rover.global_position.z), V3Style.TEXT])
 	return out
 

@@ -103,7 +103,8 @@ func _process(delta: float) -> void:
 		work = 0.5
 	water = clampf(water - delta * (1.0 + heat * 0.8 + work * 0.9) / 2400.0, 0.0, 1.0)
 	food = clampf(food - delta * (1.0 + work * 0.5) / 7200.0 * (_v3().hunger_k() if _v3() != null else 1.0), 0.0, 1.0)
-	wound = maxf(0.0, wound - delta * 0.01)
+	var chk: bool = play.get("care") != null and play.care.signed_off()       # seen by the medic today: heals faster, tires slower
+	wound = maxf(0.0, wound - delta * (0.016 if chk else 0.01))
 	if resting and (work > 0.0 or not on_foot() or rest >= 1.0):
 		resting = false
 		if rest >= 1.0:
@@ -113,7 +114,7 @@ func _process(delta: float) -> void:
 	elif not on_foot() or work == 0.0:
 		rest = clampf(rest + delta / 2400.0, 0.0, 1.0)
 	else:
-		rest = clampf(rest - delta * (0.6 + work) / 3600.0, 0.0, 1.0)
+		rest = clampf(rest - delta * (0.6 + work) * (0.7 if chk else 1.0) / 3600.0, 0.0, 1.0)
 	# the galley tap: standing at the Brask's ramp (or flying her) tops the canteen up
 	if canteen < canteen_max() and play.kit.brask_near():
 		canteen = canteen_max()
@@ -211,6 +212,8 @@ func effects() -> Array:
 		out.append(["Weak", true])
 	if _v3() != null and _v3().well_fed():
 		out.append(["Well fed", false])
+	if play.get("care") != null and play.care.signed_off():
+		out.append(["Fit", false])
 	if air_temp >= 30.0:
 		out.append(["Hot", false])
 	elif air_temp <= 13.0:
@@ -252,7 +255,9 @@ func die(why: String) -> void:
 ## wake in the Brask's bunk and step out of her ramp (decks come with the world thread's phase 4)
 func respawn() -> void:
 	var at: Vector3
-	if main._parked:
+	if main.aloft.on:                        # she is in the air with him: he comes to on her deck
+		at = main.captain.position
+	elif main._parked:
 		at = play.kit.ramp() + Vector3(-1.5, 0, 1.0)
 	else:
 		at = Vector3(-20, 0, 34)

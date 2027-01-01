@@ -51,11 +51,18 @@ var ramp_top := Vector3(-6.6, 0, 0)
 var ramp_s := 2.2                    # seconds up the ramp
 var way: Array = []                  # from the ramp's top to the pilot's seat
 var seat = null                      # Vector3 (y over her floor): he sits there in sight; null = he is hidden aboard
+var seat_from = null                 # Vector3: the foot room before the chair, when way ends beside it (too tight to walk about in)
+var chair := Vector3.ZERO              # the middle of it, y = its cushion over the floor (people sit down in it: LadderRide)
 var rover_fits := false
 ## her systems (V3ShipSys, Grigor 12-29): {id, name, tag (short, under its mark), icon, pos (x, height over her floor or, out:
 ## true, over the ground, z), stand (where he works), where, spare, tool (ToolJobs), does}. Empty = she is cared for at the ramp.
 var systems: Array = []
-var spots: Array = []                # what else he can use in her: seat, bunk, galley, locker
+var spots: Array = []                # what else he can use in her: seat, bunk, galley, locker, exam table, spares shelf
+## in a ship with storeys every one of them also has lv ("main" / "up": stand and pos are on that floor), and crew: where one
+## of the crew works on it when that is not its stand (the outside ones from inside): [storey, x, z, the way they face]
+var worn := {}                       # how she stands when she is new to him (V3ShipSys.FIRST otherwise)
+## her med bay (V3ShipCare): where the medic stands and where the patient sits, in ShipKind.posts' form
+var med := {}
 var store := Vector3(-11.0, 1.0, 0)  # the ramp-foot spot jobs, stores and passengers use
 var round := Vector3(12.0, 14.0, 9.5)     # walking round her: tail x, tail corner x, side z
 ## where each of the crew has their place aboard, by role: [storey, x, z, the way they face, how, in words], the first one is
@@ -112,7 +119,9 @@ static func mule() -> ShipKind:
 	s.lean = "res://pixel/ships/mule_lean.json"
 	s.rooms = [Rect2(-1.62, -1.68, 3.34, 3.36), Rect2(1.72, -1.2, 1.6, 2.4), Rect2(3.32, -0.95, 1.1, 1.9)]
 	s.way = [Vector3(-1.7, 0, 0), Vector3(1.55, 0, 0), Vector3(1.95, 0, -0.6), Vector3(3.3, 0, -0.68)]
+	s.seat_from = Vector3(4.33, 0, -0.5)
 	s.seat = Vector3(3.82, 0.30, 0)
+	s.chair = Vector3(3.95, 0.50, 0)
 	s.crew_at = [Vector3(-6.2, 0, -0.95), Vector3(-5.25, 0, -0.95), Vector3(-4.3, 0, -0.95), Vector3(-3.35, 0, -0.95), Vector3(-3.2, 0, 0.55), Vector3(0.0, 0, 0.35), Vector3(-2.4, 0, -0.2)]
 	var up := Vector2(0, -1)           # facing her side from the south
 	s.yard = {
@@ -269,12 +278,43 @@ static func brask() -> ShipKind:
 	s.decks = ShipDecks.from("res://pixel/ships/brask_inside.json", "brask")
 	var p: Array = s.decks.js["seats"]["pilot"]
 	s.seat = Vector3(float(p[0]) + 0.12, 0.22, p[2])
-	var by := s.decks.nearest("up", p[0], p[2])
+	s.chair = Vector3(p[0], 0.50, p[2])
+	var by := s.decks.nearest("up", float(p[0]) + 0.62, p[2])          # the foot room before it: he backs into it from there
 	s.way = [Vector3(by.x, 0, by.y)]
 	s.cut = "brask_main_cut"
 	s.room = Rect2(-27.0, -9.5, 56.0, 19.0)
 	s.enter = s.room
 	s.room_zoom = 0.5
+	# --- her systems, on the machines brask_decks.py put in her rooms; the crew can see to the two outside ones from within
+	s.systems = [
+		{"id": "coils", "name": "Power plant", "tag": "POWER", "icon": "bolt", "pos": Vector3(8.8, 1.3, 2.0), "stand": Vector3(8.8, 0, 2.7),
+			"where": "in the power room", "spare": "coil", "tool": "fuse", "does": "It feeds everything aboard. Worn, the lights flicker and it can trip."},
+		{"id": "battery", "name": "Batteries", "tag": "BATTERY", "icon": "battery", "pos": Vector3(11.1, 1.1, 1.1), "stand": Vector3(10.6, 0, 2.6),
+			"where": "in the power room, on the forward wall", "spare": "battery", "tool": "bolt", "does": "They carry her if the power plant trips. Worn, only for moments."},
+		{"id": "filter", "name": "Life support", "tag": "AIR", "icon": "oxygen", "pos": Vector3(13.3, 1.5, -0.4), "stand": Vector3(12.2, 0, -0.3),
+			"where": "in the life support room", "spare": "filter", "tool": "bolt", "does": "It keeps the air fresh. Worn, it goes stale."},
+		{"id": "computer", "name": "Flight computer", "tag": "COMPUTER", "icon": "chip", "lv": "main", "pos": Vector3(22.75, 1.5, -1.9), "stand": Vector3(22.5, 0, -1.2),
+			"where": "in avionics, up in the nose", "spare": "fuse", "tool": "fuse", "does": "It draws your path ahead and lets the crew fly her. Worn, the path blinks out."},
+		{"id": "cooler", "name": "Cooler", "tag": "COOLER", "icon": "fan", "pos": Vector3(9.5, 1.3, -4.6), "stand": Vector3(9.5, 0, -4.0),
+			"where": "in the service passage on the port side", "spare": "coolant", "tool": "bolt", "does": "It keeps the engines from running hot. Worn, she loses speed on a long run."},
+		{"id": "engines", "name": "Pod drives", "tag": "PODS", "icon": "pod", "lv": "up", "pos": Vector3(12.5, 1.2, -6.0), "stand": Vector3(12.5, 0, -5.45),
+			"where": "upstairs, in the passage behind the arms locker", "spare": "coil", "tool": "bolt", "does": "They swing and drive the engine pods. Worn, she is slower and heavier."},
+		{"id": "airlock", "name": "Ramp motor", "tag": "RAMP", "icon": "ramp", "pos": Vector3(-18.0, 1.2, -5.0), "stand": Vector3(-18.0, 0, -4.2),
+			"where": "in the hold, by the ramp", "spare": "fuse", "tool": "fuse", "does": "It raises and lowers the ramp. Worn, the ramp crawls."},
+		{"id": "tank", "name": "Fuel tanks", "tag": "FUEL", "icon": "fuel", "pos": Vector3(-9.4, 0.8, 5.3), "stand": Vector3(-9.4, 0, 4.6),
+			"where": "in the hold, on the starboard wall", "spare": "clamp", "tool": "seal", "does": "A bad seal leaks and costs you range."},
+		{"id": "gear", "name": "Landing legs", "tag": "LEGS", "icon": "legs", "out": true, "pos": Vector3(-18.5, 1.5, 8.4), "stand": Vector3(-18.5, 0, 10.6), "crew": ["main", -18.5, 4.6, Vector2(0, 1)],
+			"where": "outside, by her stern pod", "spare": "clamp", "tool": "bolt", "does": "They take the landing. Worn, a hard one hurts the hull more."},
+		{"id": "hull", "name": "Hull", "tag": "HULL", "icon": "plate", "out": true, "pos": Vector3(3.5, 3.5, 5.8), "stand": Vector3(3.5, 0, 7.4), "crew": ["main", 7.0, 4.3, Vector2(0, 1)],
+			"where": "outside, on her starboard side", "spare": "patch", "tool": "seal", "does": "Dents and cracks let the air out."},
+	]
+	s.spots = [
+		{"id": "exam", "name": "Med bay", "tag": "CHECKUP", "icon": "medkit", "pos": Vector3(-1.3, 1.0, 1.6), "stand": Vector3(-1.3, 0, 0.9), "where": "in the med bay"},
+		{"id": "spares", "name": "Spare parts", "tag": "SPARES", "icon": "cargo", "pos": Vector3(1.85, 1.2, -4.9), "stand": Vector3(1.85, 0, -3.9), "where": "in the stores"},
+	]
+	s.worn = {"engines": 0.84, "hull": 0.78, "airlock": 0.66, "filter": 0.70, "coils": 0.74, "battery": 0.45, "cooler": 0.52, "tank": 0.82, "computer": 0.90, "gear": 0.72}
+	s.med = {"medic": ["main", 0.15, 1.5, Vector2(-1, 0), "work", "in the med bay"], "patient": ["main", -1.3, 1.6, Vector2(0, -1), "sit:3.64", "on the table in the med bay"],
+		"rest": ["up", 4.8, 2.3, Vector2(0, -1), "sit:6.26", "resting in the crew quarters"]}
 	# --- lights
 	s.nav_r = 7.0
 	s.nav = [[Vector3(20, 9, 13), true], [Vector3(20, 9, -13), true], [Vector3(-16, 9, 13), true], [Vector3(-16, 9, -13), true]]

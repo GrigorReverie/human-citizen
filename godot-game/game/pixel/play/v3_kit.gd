@@ -589,7 +589,7 @@ func markers() -> Array:
 	var cp := _cap2()
 	var y := func(p: Vector2, h: float) -> Vector3:      # on the floor he stands on: the sunken hall lies under the ground's height
 		return play.cave._y(p, h) if play.get("cave") != null and play.cave.inside else Vector3(p.x, main.ground.height_at(p.x, p.y) + h, p.y)
-	if brask_near() and not (not main.sk.spots.is_empty() and main.in_ship(main.captain.global_position) in ["hold", "cabin"]):
+	if brask_near() and not (main.sk.spots.any(func(s): return s["id"] == "locker") and main.in_ship(main.captain.global_position) in ["hold", "cabin"]):
 		var rp := ramp()
 		out.append({"title": main.sk.title + " stores", "key": "kit_brask", "pos": rp + Vector3(0, 1.6, 0), "icon": "crate", "r": RAMP_REACH,
 			"items": [["LOCKERS", "kit_open:brask", true], ["SUITS + ARMOUR", "kit_open:gear", false]]})

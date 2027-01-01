@@ -11,7 +11,8 @@ extends V3Wear
 ##    carry her a while; fuel tank = leaks; flight computer = the path line drops out and nobody can fly for him; ramp
 ##    motor = slow ramp; landing legs = hard landings hurt more; hull and life support = the air
 ## Nothing here ever drops her out of the sky: the worst is a slow way home.
-## A ship without `systems` in ShipKind (the Brask) keeps plain V3Wear.
+## In a ship with storeys (the Brask) the same, by rooms and floors; her crew see to them too (V3ShipCare).
+## A ship without `systems` in ShipKind keeps plain V3Wear.
 
 const SERVED := 0.78
 const REACH := 1.9
@@ -63,7 +64,7 @@ func setup(m: Node3D, p: Node) -> void:
 		if not dirt.has(s["id"]):
 			dirt[s["id"]] = 0.1
 	for k in FIRST:
-		state.parts[k] = FIRST[k]
+		state.parts[k] = m.sk.worn.get(k, FIRST[k])
 	for k in SPARES:
 		state.supplies.add(k, SPARES[k])
 	rng.randomize()
@@ -71,6 +72,8 @@ func setup(m: Node3D, p: Node) -> void:
 
 # ------------------------------------------------------------------ how it is
 func aboard() -> bool:
+	if main.sk.decks != null:
+		return main.captain.visible and main.sk.decks.level != ""
 	return main.captain.visible and main.in_ship(main.captain.global_position) in ["hold", "cabin"]
 
 
@@ -155,7 +158,7 @@ func _care(dt: float) -> void:
 	var hrs: float = play.people.game_hours()
 	var dh := maxf(0.0, hrs - _hours_seen) if _hours_seen >= 0.0 else 0.0
 	_hours_seen = hrs
-	var flying: bool = not main._parked
+	var flying: bool = main.in_air()
 	var core = main.get("core")
 	var load := 0.0
 	if flying and core != null:
@@ -170,9 +173,9 @@ func _care(dt: float) -> void:
 			_base = {}
 			_core_done = core
 		_drive(core, load, dt)
-		if main.flight.phase == "air":
+		if flying:
 			_go_wrong(dt * 0.0035)
-		if core.pilot and faults.has("computer"):
+		if core.pilot and faults.has("computer") and not main.aloft.on and not main.aloft.busy():      # (with nobody in his seat she flies her by hand)
 			main.pilot_off(false)
 			play.note("The flight computer is down, so nobody can fly her for you.")
 		if _crew_on != "":
@@ -181,9 +184,9 @@ func _care(dt: float) -> void:
 				_stopped(_crew_on, "crew")
 	else:
 		heat = lerpf(heat, 0.1, 1.0 - exp(-dt / 60.0))
-	if main._parked and not _was_parked:
+	if not flying and not _was_parked:
 		hard_landing(last_landing_vs)
-	_was_parked = main._parked
+	_was_parked = not flying
 	for f in faults:
 		faults[f] += dt
 		bump(f, dt / 2400.0)
@@ -247,8 +250,9 @@ func fault(id: String) -> void:
 	if not FAULTS.has(id) or faults.has(id) or not by.has(id):
 		return
 	faults[id] = 0.0
-	var air: bool = main.flight.phase == "air"
-	play.note("%s. %s" % [FAULTS[id][0], "Hold the ship to send someone, or land." if air else "It's %s." % by[id]["where"]])
+	var air: bool = main.in_air()
+	var mate: String = play.care.hand() if play.care != null else ""
+	play.note("%s. %s" % [FAULTS[id][0], "%s is going to it." % mate if mate != "" else "Hold the ship to send someone, or land." if air else "It's %s." % by[id]["where"]])
 	_sound("breakers_off")
 
 
@@ -281,7 +285,10 @@ func _spot2(s: Dictionary) -> Vector2:
 
 func _spot3(s: Dictionary) -> Vector3:
 	var p: Vector3 = s["pos"]
-	return main._ship_at + p + Vector3(0, 0.0 if s.get("out", false) else main.sk.floor_y, 0)
+	var fl: float = 0.0 if s.get("out", false) else main.sk.floor_y
+	if main.sk.decks != null and not s.get("out", false):
+		fl = main.sk.decks.y_at(s.get("lv", "main"), s["stand"].x, s["stand"].z)
+	return main._ship_at + p + Vector3(0, fl, 0)
 
 
 func _start(id: String, job: String, tag: String, done: Callable, says: String) -> String:
@@ -314,9 +321,9 @@ func service(part: String) -> String:
 	if not by.has(part) or not play.kit.brask_near():
 		return ""
 	return _start(part, by[part]["tool"], "repair_" + part, func():
+		_sound("breakers_on")
 		state.parts[part] = maxf(float(state.parts[part]), SERVED)
 		dirt[part] = 0.0
-		_sound("breakers_on")
 		play.note("%s serviced: now %s." % [by[part]["name"], read(part)]), "Working on the %s. Stay by it." % String(by[part]["name"]).to_lower())
 
 
@@ -332,7 +339,7 @@ func _stopped(part: String, who := "") -> void:
 		_crew_on = ""
 	state.parts[part] = maxf(float(state.parts[part]), 0.42)
 	_sound("breakers_on")
-	play.note("%s: %s. It still needs a proper repair." % [by[part]["name"], "stopped" if who == "" else "the crew has stopped it"])
+	play.note("%s: %s. It still needs a proper repair." % [by[part]["name"], "stopped" if who == "" else "%s has stopped it" % ("the crew" if who == "crew" else who)])
 
 
 func _repaired() -> void:
@@ -396,12 +403,15 @@ func items_for(id: String) -> Array:
 			if state.fuel < 0.97:
 				out.append(["REFUEL", "sys:refuel", state.fuel < 0.25])
 		"airlock":
-			out.append(["RAMP UP" if main.ramp_open else "RAMP DOWN", "sys:ramp", false])
+			if main.landed():
+				out.append(["RAMP UP" if main.ramp_open else "RAMP DOWN", "sys:ramp", false])
 		"coils":
 			out.append(["LIGHTS OFF" if state.lights_on else "LIGHTS ON", "ship_lights", false])
 		"computer":
 			out.append(["ALL SYSTEMS", "sys:list", false])
 	out.append(["CHECK", "sys:look:" + id, out.is_empty()])
+	if play.care != null:
+		out.append_array(play.care.sys_items(id))
 	return out
 
 
@@ -411,27 +421,31 @@ func markers() -> Array:
 		return out
 	var inside := aboard()
 	var cp := _cap()
-	var here := _room_of(main.captain.global_position.x - main._ship_at.x)
+	var here = _here()
 	for s in sys:
 		var id: String = s["id"]
 		var o: bool = s.get("out", false)
-		if o == inside or (o and cp.distance_to(_spot2(s)) > 7.0):
+		if o == inside or (o and (cp.distance_to(_spot2(s)) > 7.0 or main.aloft.on)) or not o and not _in_sight(s, cp):
 			continue
 		out.append({"key": "sys_" + id, "title": s["name"], "label": s["name"], "tag": s["tag"], "icon": s["icon"], "pos": _spot3(s),
 			"r": REACH, "sys": true, "tone": tone(id), "value": read(id), "beat": show_me == id, "items": items_for(id),
-			"small": not o and _room_of(s["pos"].x) != here and show_me != id,
-			"ring": play.kit.work_ring() if play.kit.working == "repair_" + id else 0.0})
+			"small": not o and _room(s) != here and show_me != id,
+			"ring": play.kit.work_ring() if play.kit.working == "repair_" + id else play.care.ring(id) if play.care != null else 0.0})
 	if inside:
 		for s in main.sk.spots:
+			if not _in_sight(s, cp) or s["id"] == "exam" and play.care != null and not play.care.visit.is_empty():       # (somebody sits there)
+				continue
 			var its := []
 			match String(s["id"]):
+				"exam": its = play.care.med_items() if play.care != null else []
+				"spares": its = [["SPARE PARTS", "kit_open:brask", true]]
 				"seat": its = [["SIT DOWN", "sys:sit", true]]
 				"bunk": its = [["SLEEP", "sleep", true]]
 				"locker": its = [["LOCKERS", "kit_open:brask", true], ["SUITS", "kit_open:gear", false]]
 				"galley":
 					its = [["EAT", "sys:eat", true], ["DRINK", "sys:drink", false], ["STORES", "kit_open:brask", false]]
 			out.append({"key": "sys_" + s["id"], "title": s["name"], "label": s["name"], "tag": s["tag"], "icon": s["icon"], "pos": _spot3(s),
-				"r": REACH, "sys": true, "tone": "use", "value": "", "items": its, "small": _room_of(s["pos"].x) != here})
+				"r": REACH, "sys": true, "tone": "use", "value": "", "items": its, "small": _room(s) != here and show_me != String(s["id"])})
 	return out
 
 
@@ -439,6 +453,24 @@ func markers() -> Array:
 ## picture stays clear (14 names at once hid her and him)
 func _room_of(lx: float) -> int:
 	return 0 if lx < -1.62 else (1 if lx < 1.72 else 2)
+
+
+func _room(s: Dictionary):
+	if main.sk.decks == null:
+		return _room_of(s["pos"].x)
+	return main.sk.decks.room(s.get("lv", "main"), s["stand"].x, s["stand"].z)
+
+
+func _here():
+	var p: Vector3 = main.captain.global_position - main._ship_at
+	return _room_of(p.x) if main.sk.decks == null else main.sk.decks.room(main.sk.decks.level, p.x, p.z) if main.sk.decks.level != "" else 0
+
+
+## a ship with storeys: only what is on his floor and not at her far end
+func _in_sight(s: Dictionary, cp: Vector2) -> bool:
+	if main.sk.decks == null:
+		return true
+	return s.get("lv", "main") == main.sk.decks.level and (cp.distance_to(_spot2(s)) < 13.0 or show_me == String(s["id"]))
 
 
 ## the whole list, for the centred menu: worst first. An entry walks him there.
@@ -453,7 +485,7 @@ func entries() -> Array:
 
 func ship_items() -> Array:
 	var out := [["SYSTEMS", "sys:list", all_tone() == "bad"]]
-	if state.fuel < 0.9 and ValleyMap.pad_under(Vector2(main._ship_at.x, main._ship_at.z)) != null and main._parked:
+	if state.fuel < 0.9 and ValleyMap.pad_under(Vector2(main._ship_at.x, main._ship_at.z)) != null and main.landed():
 		out.append(["REFUEL", "sys:refuel", false])
 	out.append(["WASH", "clean", false])
 	out.append(["LIGHTS OFF" if state.lights_on else "LIGHTS ON", "ship_lights", false])
@@ -464,7 +496,8 @@ func ship_items() -> Array:
 func air_items() -> Array:
 	var out := []
 	for f in faults:
-		out.append({"id": "p:sys:crew:" + f, "label": "On it" if _crew_on == f else String(FAULTS[f][1]).capitalize(), "icon": by[f]["icon"], "off": _crew_on != ""})
+		var on_it: bool = _crew_on == f or play.care != null and play.care.busy_with(f)
+		out.append({"id": "p:sys:crew:" + f, "label": "On it" if on_it else String(FAULTS[f][1]).capitalize(), "icon": by[f]["icon"], "off": on_it or _crew_on != ""})
 	return out
 
 
@@ -486,8 +519,10 @@ func go(id: String) -> String:
 		show_me = id
 		_show_t = 12.0
 		return "%s: %s." % [s["name"], s["where"]]
-	var steps: Array = main.walk_to_spot(s["stand"], bool(s.get("out", false)))
+	var steps: Array = way_to(s)
 	if steps.is_empty():
+		if s.get("out", false) and main.in_air():
+			return "%s: %s. That waits till she's down." % [s["name"], s["where"]]
 		return "%s: %s." % [s["name"], s["where"]]
 	show_me = id
 	_show_t = 20.0
@@ -502,9 +537,42 @@ func go(id: String) -> String:
 	return ""
 
 
+## the steps to it. In a ship with storeys through her rooms, up or down where it must be, and from outside by the ramp
+func way_to(s: Dictionary) -> Array:
+	var out: bool = s.get("out", false)
+	var dk: ShipDecks = main.sk.decks
+	if dk == null:
+		return main.walk_to_spot(s["stand"], out)
+	var at: Vector3 = s["stand"]
+	var c: Vector3 = main.captain.position - main._ship_at
+	var st := []
+	if out:
+		if main.in_air() or dk.level != "" and not main.ramp_open:
+			return []
+		var from: Vector3 = main.captain.position
+		if dk.level != "":
+			st = main._deck_way_out()
+			from = main._ship_at + main.sk.foot
+		for w in main.walk_route(from, main._ship_at + at):
+			st.append({"k": "walk", "to": w, "spd": 2.6, "max": 14.0})
+		return st
+	var lv: String = s.get("lv", "main")
+	if dk.level != "":
+		return dk.route(dk.level, Vector2(c.x, c.z), lv, Vector2(at.x, at.z), 2.6)
+	if not main.ramp_open or main._ramp_move > 0.0 or not main._near_ship():
+		return []
+	if main.in_ship(main.captain.position) != "ramp":
+		st = main._round_ship(main._ship_at + main.sk.foot)
+	st.append({"k": "walk", "to": main._ship_at + main.sk.ramp_top, "spd": 2.6})
+	st.append_array(dk.route("main", Vector2(main.sk.ramp_top.x, main.sk.ramp_top.z), lv, Vector2(at.x, at.z), 2.6))
+	return st
+
+
 func near(id: String) -> bool:
 	var s := spot(id)
-	return not s.is_empty() and _cap().distance_to(_spot2(s)) <= REACH
+	if s.is_empty() or main.sk.decks != null and main.sk.decks.level != ("" if s.get("out", false) else s.get("lv", "main")):
+		return false
+	return minf(_cap().distance_to(_spot2(s)), _cap().distance_to(Vector2(main._ship_at.x + s["stand"].x, main._ship_at.z + s["stand"].z))) <= REACH
 
 
 func press(id: String) -> String:
@@ -527,6 +595,8 @@ func press(id: String) -> String:
 		"eat", "drink":
 			return _galley(a[1])
 		"crew":
+			if play.care != null and play.care.hand() != "":
+				return play.care.first(k)
 			if faults.has(k) and _crew_on == "":
 				_crew_on = k
 				_crew_t = CREW_FIX_S
@@ -560,6 +630,12 @@ func _sound(n: String) -> void:
 		play.sound.life.one(n)
 
 
+## her inside was moved by d (ShipAloft)
+func carry(d: Vector3) -> void:
+	for id in _fx:
+		(_fx[id] as Node3D).position += d
+
+
 func _fx_tick() -> void:
 	var show: bool = main._parked and main.walk_in != null and main.walk_in.is_inside("ship")
 	for id in _fx.keys():
@@ -576,7 +652,7 @@ func _fx_tick() -> void:
 			_fx[id] = puffs(kind)
 			main.add_child(_fx[id])
 			_fx[id].global_position = _spot3(by[id]) + Vector3(0.12, -0.1, 0.12)
-		_fx[id].visible = show or by[id].get("out", false)
+		_fx[id].visible = show or by[id].get("out", false) and not main.aloft.on
 
 
 static func puffs(kind: String) -> CPUParticles3D:

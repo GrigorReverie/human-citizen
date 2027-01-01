@@ -275,7 +275,7 @@ func _layout() -> void:
 	var mc := Vector2(vs.x - side - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
 	var first := true
 	var k := 0
-	var flying: bool = main.flight.phase == "air"
+	var flying: bool = main.flight.phase == "air" and not changing_over()
 	var drv := driving()
 	for a in acts:
 		if a.get("main", false) and first:
@@ -1031,9 +1031,14 @@ func _end_stick() -> void:
 		main._stick = Vector2.ZERO
 
 
+## he is sitting down or getting up in flight (ShipAloft): a moment without flight controls
+func changing_over() -> bool:
+	return main.get("aloft") != null and main.aloft.busy()
+
+
 ## the height stick (twin sticks in the air)
 func twin_air() -> bool:
-	return main.flight.phase == "air" and main.get("core") != null and _ctl() != null and _ctl().twin()
+	return not changing_over() and main.flight.phase == "air" and main.get("core") != null and _ctl() != null and _ctl().twin()
 
 
 ## aboard the Outrider the right thumb aims her turret (12-30, Grigor: "two joysticks. One for driving and one for the turret")
@@ -2725,6 +2730,8 @@ func nav_dir():
 func _focus_at() -> Vector3:
 	if main.flight.phase == "air":
 		return main._fly_focus.global_position
+	if main.aloft.on:
+		return main.where()
 	if main.rover and main.rover.aboard:
 		return main.rover.global_position
 	return main.captain.global_position

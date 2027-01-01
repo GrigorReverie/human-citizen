@@ -767,7 +767,7 @@ func _brask() -> void:
 		at("ramp_down" if main._ramp_want else "ramp_up", p, a * 1.3)
 	if _flip("engines", main.engines_on) and main.aboard_parked:
 		one("breakers_on" if main.engines_on else "breakers_off")
-	var sh = main.get("ship")
+	var sh = main.hull() if main.in_air() else null
 	if sh != null and sh.get("gear") != null:
 		var gr: float = sh.gear
 		var moving: bool = absf(gr - float(_was.get("gear_v", gr))) > 0.0004

@@ -109,11 +109,23 @@ func tick(delta: float) -> void:
 		_at_post(n, crew.home[n], pl, delta)
 
 
+## her inside was moved by d, them with it (ShipAloft)
+func carry(d: Vector3) -> void:
+	if _at != Vector3.INF:
+		_at = main._ship_at              # (not + d: rounded differently, she would count as newly landed)
+	for n in who:
+		var c: Dictionary = crew.home.get(n, crew.members().get(n, {}))
+		if not c.is_empty():
+			(c["node"] as Node3D).global_position += d
+
+
 func _drop(n: String) -> void:
 	var c: Dictionary = crew.home.get(n, crew.members().get(n, {}))
 	if not c.is_empty():
 		if c["cs"].has_meta("camp_act"):
 			c["cs"].remove_meta("camp_act")
+		if who.get(n, {}).has("ride") or who.get(n, {}).has("sit"):
+			LadderRide.done_on(c["cs"])
 		c["cs"].push = 0.7
 
 
@@ -164,6 +176,8 @@ func _crumb_tick() -> void:
 # ------------------------------------------------------------------ those who live aboard
 func _at_post(n: String, c: Dictionary, pl: Array, delta: float) -> void:
 	var b: Dictionary = who[n]
+	if _errand(n, c, delta):
+		return
 	if bool(b["there"]) or (b["legs"] as Array).is_empty():
 		b["t"] = float(b["t"]) - delta             # (the time is for being there: the galley can be a long walk)
 	if float(b["t"]) <= 0.0:
@@ -176,9 +190,31 @@ func _at_post(n: String, c: Dictionary, pl: Array, delta: float) -> void:
 	_pose(n, c, e, delta)
 
 
+## work aboard that came up (V3ShipCare: a repair, the med bay): off to it, and at it. true = this moved them
+func _errand(n: String, c: Dictionary, delta: float) -> bool:
+	var cr = crew.play.get("care")
+	var e: Array = cr.errand(n) if cr != null else []
+	if e.is_empty():
+		return false
+	var b: Dictionary = who[n]
+	b.erase("ex")
+	b.erase("with")
+	b["t"] = maxf(float(b["t"]), 12.0)
+	b["there"] = _walk_to(n, c, e[0], Vector2(e[1], e[2]), float(e[6]) if e.size() > 6 else WALK, delta)
+	if b["there"]:
+		b["poke"] = 0.0
+		_pose(n, c, e, delta)
+	cr.seen_at(n, b["there"])
+	return true
+
+
 ## what they are at now
 func _entry(n: String, pl: Array) -> Array:
 	var b: Dictionary = who[n]
+	var cr = crew.play.get("care")
+	var er: Array = cr.errand(n) if cr != null else []
+	if not er.is_empty():
+		return er
 	return b["ex"] if b.has("ex") else pl[mini(int(b["i"]), pl.size() - 1)]
 
 
@@ -230,6 +266,11 @@ func _pose(n: String, c: Dictionary, e: Array, delta: float) -> void:
 		b["poke"] = minf(float(b["poke"]) + delta, 6.0)
 	elif near > 4.0:
 		b["poke"] = 0.0
+	if how.begins_with("sit") and cs.draws("seated") and cs.draws("sit_down"):
+		_seat(b, c, e, delta)
+		return
+	if _seat_up(b, c, delta):
+		return
 	if how.begins_with("sit") and cs.has_held("sit"):
 		if cs.has_meta("camp_act"):
 			cs.remove_meta("camp_act")
@@ -271,6 +312,87 @@ func _pose(n: String, c: Dictionary, e: Array, delta: float) -> void:
 	cs.drive(delta, 0.0, 0)
 
 
+## into the chair the way the captain sits down in his (LadderRide), and then seated in it
+func _seat(b: Dictionary, c: Dictionary, e: Array, delta: float) -> void:
+	var cs: CaptainSprite = c["cs"]
+	if cs.has_meta("camp_act"):
+		cs.remove_meta("camp_act")
+	var face: Vector2 = (e[3] as Vector2).normalized()
+	b["sit"] = minf(float(b.get("sit", 0.0)) + delta / LadderRide.SIT_T, 1.0)
+	var mark := LadderRide.seat_mark(Vector3(e[1], float(String(e[4]).get_slice(":", 1)) - LadderRide.HIP, e[2]), face)
+	b["seat"] = [mark, face]
+	_seat_show(b, c, delta)
+
+
+func _seat_show(b: Dictionary, c: Dictionary, delta: float) -> void:
+	var cs: CaptainSprite = c["cs"]
+	var nd: Node3D = c["node"]
+	var u: float = b["sit"]
+	var p: Vector2 = b["p"]
+	var y := _dk().y_at(b["lv"], p.x, p.y)
+	var on_floor := Vector3(p.x, b.get("y", main.sk.floor_y) if is_nan(y) else y, p.y)
+	nd.global_position = main._ship_at + on_floor.lerp(b["seat"][0], LadderRide.seat_step(u))
+	nd.visible = seen(b)
+	cs.facing = V3Crew._turn(cs.facing, b["seat"][1], delta * 1.5) if u < 1.0 else b["seat"][1]
+	LadderRide.sit_on(cs, u, delta)
+	cs.drive(delta, 0.0, 0)
+
+
+## up again before anything else: true while they are getting up
+func _seat_up(b: Dictionary, c: Dictionary, delta: float) -> bool:
+	if float(b.get("sit", 0.0)) <= 0.0:
+		return false
+	b["sit"] = maxf(float(b["sit"]) - delta / LadderRide.SIT_T, 0.0)
+	_seat_show(b, c, delta)
+	if b["sit"] <= 0.0:
+		b.erase("sit")
+		b.erase("seat")
+		LadderRide.done_on(c["cs"])
+		return false
+	return true
+
+
+# ------------------------------------------------------------------ the ladders
+## one at a time on each: who is on it, or in its opening
+var _on_ladder := {}
+
+
+func _ladder_free(id: String, n: String) -> bool:
+	return not crew_on(id, n) and not (_dk().riding() and _dk().ride_id == id)
+
+
+## one of them (not n) is on that ladder now
+func crew_on(id: String, n := "") -> bool:
+	var m: String = _on_ladder.get(id, "")
+	return m != "" and m != n and who.has(m) and who[m].has("ride") and who[m]["ride_id"] == id
+
+
+## on the rungs: the same way and the same pictures as the captain. true while they are on it
+func _ride(n: String, b: Dictionary, c: Dictionary, delta: float) -> bool:
+	var r: LadderRide = b["ride"]
+	var cs: CaptainSprite = c["cs"]
+	b["ride_t"] = float(b["ride_t"]) + delta
+	var a := r.at(b["ride_t"])
+	var at: Vector3 = a["p"]
+	b["p"] = Vector2(at.x, at.z)
+	b["lv"] = "up" if at.y > ShipDecks.SPLIT + 0.4 else "main"
+	b["y"] = at.y
+	(c["node"] as Node3D).global_position = main._ship_at + at
+	(c["node"] as Node3D).visible = seen(b)
+	if cs.has_meta("camp_act"):
+		cs.remove_meta("camp_act")
+	r.show_on(cs, a)
+	cs.drive(delta, 0.0, 0)
+	if float(b["ride_t"]) < r.time:
+		return true
+	LadderRide.done_on(cs)
+	b["lv"] = "up" if r.up else "main"
+	b["v"] = 0.0
+	b.erase("ride")
+	_on_ladder.erase(b["ride_id"])
+	return false
+
+
 # ------------------------------------------------------------------ those with him: true = they are in her, this moved them
 func step(n: String, c: Dictionary, delta: float) -> bool:
 	if not on():
@@ -281,7 +403,7 @@ func step(n: String, c: Dictionary, delta: float) -> bool:
 		if crew.flown.has(n):
 			var h: Vector3 = crew._hold_spot(n)
 			_enter(n, "main", Vector2(h.x, h.z))      # they came with her
-		elif with_him and _he_in() and main.ramp_open:
+		elif with_him and _he_in() and (main.ramp_open or main.aloft.on):
 			var q := _local(c["node"].global_position)
 			if main.sk.zone(q.x, q.y, "") == "" and q.distance_to(_foot(n)) > 1.6:
 				return false                              # still on the way to her ramp (V3Crew walks them: ramp_goal)
@@ -292,6 +414,9 @@ func step(n: String, c: Dictionary, delta: float) -> bool:
 	b["there"] = false
 	b.erase("ex")
 	b.erase("with")
+	if b.has("ride"):                                # on a ladder: off it first, whatever he wants
+		_ride(n, b, c, delta)
+		return true
 	var cs: CaptainSprite = c["cs"]
 	if cs.has_meta("camp_act"):
 		cs.remove_meta("camp_act")
@@ -310,6 +435,8 @@ func step(n: String, c: Dictionary, delta: float) -> bool:
 			var d := _local(main.captain.global_position) - (b["p"] as Vector2)
 			cs.facing = V3Crew._turn(cs.facing, d.normalized() if d.length() > 0.1 else cs.facing, delta)
 			cs.drive(delta, 0.0, 1 if rl.kneeling(n) else 0)
+		return true
+	if _errand(n, c, delta):
 		return true
 	if crew.flown.has(n) or ord == "ship":
 		var h: Vector3 = crew._hold_spot(n)
@@ -402,13 +529,30 @@ func _way(lv: String, a: Vector2, lb: String, b: Vector2) -> Array:
 		for p in d.path(lv, a, end):
 			out.append([lv, p])
 	else:
+		# by the stairs, or by a ladder where that is shorter (Grigor 12-29: what he does, they do)
 		var mid := d._stairs_mid()
-		var x := d.path(lv, a, mid)
-		var y := d.path(lb, mid, end)
+		var ways := [[a.distance_to(mid) + mid.distance_to(end), mid, mid, {}]]
+		for l in d.js["ladders"]:
+			var r := LadderRide.new(l, lb == "up")
+			var p0 := Vector2(r.start.x, r.start.z)
+			var p1 := Vector2(r.end.x, r.end.z)
+			ways.append([a.distance_to(p0) + p1.distance_to(end) + 9.0, p0, p1, l])
+		ways.sort_custom(func(v, w): return v[0] < w[0])
+		var x := []
+		var y := []
+		var by := {}
+		for w in ways:
+			x = d.path(lv, a, w[1])
+			y = d.path(lb, w[2], end)
+			by = w[3]
+			if not x.is_empty() and not y.is_empty():
+				break
 		if x.is_empty() or y.is_empty():
 			return []
 		for p in x:
 			out.append([lv, p])
+		if not by.is_empty():
+			out.append([lb, y[0], by])
 		for p in y:
 			out.append([lb, p])
 	if b.x < edge:
@@ -420,6 +564,9 @@ func _way(lv: String, a: Vector2, lb: String, b: Vector2) -> Array:
 func _walk_to(n: String, c: Dictionary, lv: String, to: Vector2, pace: float, delta: float, slack := 0.05, loose := 0.05) -> bool:
 	var b: Dictionary = who[n]
 	var cs: CaptainSprite = c["cs"]
+	if b.has("ride"):
+		_ride(n, b, c, delta)
+		return false
 	if b["tolv"] != lv or (b["to"] as Vector2).distance_to(to) > loose:
 		b["to"] = to
 		b["tolv"] = lv
@@ -430,6 +577,22 @@ func _walk_to(n: String, c: Dictionary, lv: String, to: Vector2, pace: float, de
 		b["v"] = 0.0
 		_show(n, c)
 		return true
+	if _seat_up(b, c, delta):
+		return false
+	if (legs[0] as Array).size() > 2:                # a ladder, when nobody else is on it
+		var l: Dictionary = legs[0][2]
+		if _ladder_free(l["id"], n):
+			b["ride"] = LadderRide.new(l, legs[0][0] == "up")
+			b["ride_t"] = 0.0
+			b["ride_id"] = l["id"]
+			_on_ladder[l["id"]] = n
+			legs.pop_front()
+			_ride(n, b, c, delta)
+		else:
+			b["v"] = 0.0
+			_show(n, c)
+			cs.drive(delta, 0.0, 0)
+		return false
 	if cs.has_meta("camp_act"):
 		cs.remove_meta("camp_act")
 	cs.push = 0.7
@@ -439,7 +602,7 @@ func _walk_to(n: String, c: Dictionary, lv: String, to: Vector2, pace: float, de
 	b["v"] = move_toward(b["v"], want, (V3Crew.ACCEL if want > b["v"] else V3Crew.DECEL) * delta)
 	var go: float = maxf(b["v"], 0.2) * delta
 	var dir := Vector2.ZERO
-	while go > 0.0 and not legs.is_empty():
+	while go > 0.0 and not legs.is_empty() and (legs[0] as Array).size() == 2:
 		var q: Vector2 = legs[0][1]
 		var d: Vector2 = q - b["p"]
 		if d.length() > 0.001:
@@ -469,8 +632,11 @@ func _show(n: String, c: Dictionary) -> void:
 	var ramp: bool = p.x < main.sk.ramp_x.y
 	if ramp:
 		var w := Vector2(main._ship_at.x + p.x, main._ship_at.z + p.y)
+		var he: String = _dk().level                     # (with him upstairs the floor asked for is the one he is on)
+		_dk().level = "main" if he == "up" else he
 		var f: float = main.sk.floor_at(p.x, 0.0, main.ship_ground.low(main.sk))
 		nd.global_position = Vector3(w.x, main.ground.height_at(w.x, w.y) if is_nan(f) else maxf(main.ground.land_at(w.x, w.y), main._ship_at.y + f), w.y)
+		_dk().level = he
 	else:
 		if is_nan(y):
 			y = b.get("y", main.sk.floor_y)
@@ -524,8 +690,15 @@ func markers() -> Array:
 		if not who.has(n) or not nd.visible or nd.global_position.distance_to(cp) > V3Crew.ORDER_R + 2.0:
 			continue
 		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 1.6 if String(_entry(n, places(n))[4]).begins_with("sit") else 2.0, 0), "icon": "person", "r": V3Crew.ORDER_R,
-			"items": [["TALK", "crew_word:" + n, true], ["COME WITH ME", "crew:follow:" + n, false]], "node": nd, "name": n})
+			"items": [["TALK", "crew_word:" + n, true]] + _pilot_items(n) + (crew.play.care.items(n) if crew.play.get("care") != null else []) + [["COME WITH ME", "crew:follow:" + n, false]], "node": nd, "name": n})
 	return out
+
+
+## Ines at her controls: what she can do with the ship while he stands there
+func _pilot_items(n: String) -> Array:
+	if n != "Ines":
+		return []
+	return main.ines_chips().map(func(c): return [c[0], c[1], false])
 
 
 func word(n: String) -> String:

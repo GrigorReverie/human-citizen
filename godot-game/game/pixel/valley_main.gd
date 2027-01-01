@@ -506,6 +506,43 @@ var _hf_wait := 0.0
 var _hf_ext := 0.0
 
 
+## pixel/play/ship_aloft.gd: he walks about inside her while Ines flies. _parked then stays true (her inside stands still)
+## and core flies, so: does she fly? in_air(). Does she stand on the ground? landed(). Where is he really? where()
+var aloft := ShipAloft.new(self)
+
+
+func in_air() -> bool:
+	return core != null
+
+
+func landed() -> bool:
+	return _parked and not aloft.on
+
+
+## the spot on the land he is at, or over
+func where() -> Vector3:
+	if aloft.on and core != null:
+		return Vector3(core.pos.x, core.y, core.pos.y)
+	return rig.target.global_position if not _parked else captain.global_position
+
+
+## her legs and pods: her flying picture, or what stands in for it while he walks about inside
+func hull():
+	return ship if ship != null else aloft.body
+
+
+## Ines (or whoever speaks for the ship) to him, wherever he is in her
+func ines_says(t: String, secs := 4.0) -> void:
+	if hud == null:
+		return
+	if ship != null:
+		hud.say(ship, "Ines", t, secs)
+		return
+	var c = play.crew if play != null else null
+	var nd = c.home["Ines"]["node"] if c != null and c.home.has("Ines") else null
+	hud.say(nd if nd != null and nd.visible and aloft.on else captain if captain.visible else _seat, "Ines", t, secs)
+
+
 func _stream() -> void:
 	var c := Vector2(rig.camera.global_position.x, rig.camera.global_position.z)
 	var f: Node3D = rig.target
@@ -546,7 +583,7 @@ func _stream() -> void:
 	ground.follow(fc, view)
 	if grass != null:
 		var gs: Vector2 = pixel.low_size() if pixel != null else Vector2(9, 16)
-		grass.follow(fc, view, float(gs.x) / maxf(gs.y, 1.0), walk_in != null and walk_in.cave_fade() > 0.6)
+		grass.follow(fc, view, float(gs.x) / maxf(gs.y, 1.0), walk_in != null and walk_in.cave_fade() > 0.6 or aloft.out_k > 0.9)
 		# none grows up through the parked ship, the rover or the squad's camp
 		var clear := [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 		if _parked:
@@ -585,6 +622,8 @@ func _stream() -> void:
 			var cc := (Vector2(k) + Vector2(0.5, 0.5)) * ValleyScatter.CH
 			if cc.distance_to(fc) < reach + ValleyScatter.CH * 0.7:
 				want[k] = small
+	if aloft.on:
+		want = {}
 	_want_now = want
 	# drop what left the view (or lost / gained its small clutter)
 	for k in pieces.chunks.keys():
@@ -726,14 +765,15 @@ func _day(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("sky_color", (k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0))) * (1.0 + 0.55 * (storm.rain_node.shade() if storm != null else 0.0)) * (mood.tint("sky") if mood != null else Color.WHITE))
 	RenderingServer.global_shader_parameter_set("shade_color", k[3])
 	RenderingServer.global_shader_parameter_set("bounce_color", k[4])
-	_env.background_color = k[7]
+	_env.background_color = (k[7] as Color).lerp(ShipAloft.DARK, aloft.out_k)
 	if d.distance_to(_sun_last) > 0.01:
 		_sun_last = d
 		hf.sun_changed()
 	var gr: Color = k[5]
 	for m in _pieces_mats:
-		m.set_shader_parameter("grade", Vector4(gr.r, gr.g, gr.b, k[6]))
-		m.set_shader_parameter("haze_col", Vector3(k[7].r, k[7].g, k[7].b))
+		var o: Array = aloft.shade(m, gr, k[7], k[6])
+		m.set_shader_parameter("grade", Vector4(o[0].r, o[0].g, o[0].b, o[2]))
+		m.set_shader_parameter("haze_col", Vector3(o[1].r, o[1].g, o[1].b))
 
 
 # ------------------------------------------------------------------ glow halos round the lamps (light beauty)
@@ -970,6 +1010,23 @@ func _take_off(now := false) -> void:
 	_ramp_move = 0.0
 	if not _parked:
 		return
+	_make_ship()
+	_make_core()
+	core.pos = Vector2(_ship_at.x, _ship_at.z)
+	core.y = _ship_at.y
+	core.h = 0.0
+	core.vy_goal = 6.0
+	if _rover_away():
+		hud.toast("The rover rides along in the hold.", 3.5)
+	_landing = false
+	_up_there()
+	if now:
+		core.y += float(opts.get("falt", "60"))
+		core.vy_goal = null
+
+
+## her flying picture
+func _make_ship() -> void:
 	# Grigor 12-21 04:11Z "have it all true pixel game": she flies as pre-rendered pixel turns (BraskSprite). The old
 	# live 3D ship (245k vertices, the take-off/landing crashes on his iPhone) only with link ship3d=1.
 	if opts.get("ship3d", "0") == "1":
@@ -986,6 +1043,12 @@ func _take_off(now := false) -> void:
 	ship.solid_below = -1000.0       # no walk collision while she flies (the pixel valley walks on the picture's outline)
 	ship.merge_static = opts.get("merge", "1") != "0"   # parts that keep still draw as a few merged meshes (~300 draws down to ~10)
 	add_child(ship)
+	ship.tilt = 1.0                   # she lifts off on her pods pointing down (hover); they follow the flight model
+	ship.set_tilt_goal(1.0)
+
+
+## what flies her: the flight model with her numbers
+func _make_core() -> void:
 	core = FlightCore.new()
 	core.P = sk.profile()
 	core.ground = func(x: float, z: float) -> float: return ground.height_at(x, z)
@@ -1032,22 +1095,35 @@ func _take_off(now := false) -> void:
 		core.P.spool = 0.35
 		core.P.v_gain = 3.0
 		core.P.min_lift = -0.6
-	ship.tilt = 1.0                   # she lifts off on her pods pointing down (hover); they follow the flight model
-	ship.set_tilt_goal(1.0)
 	_gear_up = false
 	_gear_nag = false
-	core.pos = Vector2(_ship_at.x, _ship_at.z)
-	core.y = _ship_at.y
-	core.h = 0.0
-	core.vy_goal = 6.0
-	if rover != null and not rover.aboard and sk.rover_fits and rover_zone() == "hold":
-		_rover_hold = [rover.position - _ship_at, rover.heading]     # she carries it: gone with her, back on landing
-		rover.visible = false
-		rover.process_mode = Node.PROCESS_MODE_DISABLED
-		rover.position = Vector3(0, -500, 0)
-		hud.toast("The rover rides along in the hold.", 3.5)
+
+
+## the rover in her hold is part of her while she is the flying picture: gone with her, back with her inside
+func _rover_away() -> bool:
+	if rover == null or rover.aboard or not sk.rover_fits or rover_zone() != "hold":
+		return false
+	_rover_hold = [rover.position - _ship_at, rover.heading]     # she carries it: gone with her, back on landing
+	rover.visible = false
+	rover.process_mode = Node.PROCESS_MODE_DISABLED
+	rover.position = Vector3(0, -500, 0)
+	return true
+
+
+func _rover_back() -> void:
+	if _rover_hold == null or rover == null:
+		return
+	rover.position = _ship_at + _rover_hold[0]
+	rover.position.y = rover_ground(rover.position.x, rover.position.z)
+	rover.heading = _rover_hold[1]
+	rover.visible = true
+	rover.process_mode = Node.PROCESS_MODE_INHERIT
+	_rover_hold = null
+
+
+## from here on she is a picture in the sky over core.pos, the view on her
+func _up_there() -> void:
 	_parked = false
-	_landing = false
 	_stand_up()
 	pieces.drop_chunk(_ship_key)     # Grigor 12-21 NOTE: "I took off and it left a copy of my ship on the ground"
 	_pose = ""
@@ -1062,9 +1138,6 @@ func _take_off(now := false) -> void:
 	# marker on Halden for reached, far away in the valley (play_job_run_test, the flight home)
 	_fly_focus.position = _ship_at + Vector3(0, sk.mid, 0)
 	rig.target = _fly_focus
-	if now:
-		core.y += float(opts.get("falt", "60"))
-		core.vy_goal = null
 	flight.phase = "air"
 
 
@@ -1076,7 +1149,7 @@ var _pad_at := Vector2.ZERO      # the pad centre she lines up on
 
 
 func _land() -> void:
-	if _parked or _landing:
+	if core == null or _landing or aloft.busy():
 		return
 	# she must fit where she sets down (Grigor 12-21 NOTE, landed on the balanced rock; the slice play-through: roofs,
 	# the creek): land_blocked() below is the rule, play.land_check adds water + the rover, Ines says where open ground is.
@@ -1088,12 +1161,16 @@ func _land() -> void:
 		_land_pending = false
 		var chk: Dictionary = play.land_check(core.pos)
 		if not chk["ok"]:
-			hud.say(ship, "Ines", play.land_refusal(core.pos, chk["why"]), 5.0)
+			ines_says(play.land_refusal(core.pos, chk["why"]), 5.0)
 			return
-	if core and core.pilot:
+	if aloft.on:                          # she does all of it herself
+		core.take_pilot(false)
+		core.dest = null
+		_gear_up = false
+	elif core and core.pilot:
 		pilot_off(false)
 	if steps and _gear_up:
-		hud.say(ship, "Ines", "Captain, the gear's still up!", 4.0)
+		ines_says("Captain, the gear's still up!", 4.0)
 	elif not steps:
 		_gear_up = false
 	if ctl:
@@ -1115,7 +1192,7 @@ func _land() -> void:
 	if _pad_snap:
 		var taken: String = fleet.in_way(ValleyMap.pad_under(core.pos)) if ValleyMap.pad_under(core.pos) != null else ""
 		_pad_clear = PAD_CLEAR if taken == "" else 22.0          # over the ship that stands there
-		hud.say(ship, "Ines", "Pad's right here, lining her up on it." if taken == "" else "The %s has the pad. I'll put us down beside it." % taken, 3.5)
+		ines_says("Pad's right here, lining her up on it." if taken == "" else "The %s has the pad. I'll put us down beside it." % taken, 3.5)
 
 
 func _pad_target():
@@ -1164,22 +1241,23 @@ func land_blocked(at: Vector2) -> String:
 ## Version 2's gear and pods: AUTO = gear up above 30 m, down below (and for landing); the gear only moves above 4 m.
 ## The pods follow the flight model (down in hover, tipping forward with speed, swung aft in FLIGHT).
 func _gear_and_pods(dt: float) -> void:
-	if ship == null or core == null:
+	if core == null:
 		return
+	var hl = hull()
 	if not _landing and not steps:
 		_gear_up = flight.alt >= ALIGN_ALT or (_gear_up and flight.alt >= GEAR_MIN)
 	if steps and not _gear_up and not _gear_nag and core.mode == "hover" and core.speed() > core.htop() * 0.9 and flight.alt >= GEAR_MIN:
 		_gear_nag = true
-		hud.say(ship, "Ines", "Gear's still down, Captain. Fold her legs and she'll go faster.", 4.0)
+		ines_says("Gear's still down, Captain. Fold her legs and she'll go faster.", 4.0)
 	var goal := 1.0 if _gear_up else 0.0
 	if opts.get("gear", "1") == "0":
 		goal = 0.0
-	if goal > ship.gear and flight.alt < GEAR_MIN - 0.01:
-		goal = ship.gear
-	ship.gear = move_toward(ship.gear, goal, dt / GEAR_TIME)
+	if goal > hl.gear and flight.alt < GEAR_MIN - 0.01:
+		goal = hl.gear
+	hl.gear = move_toward(hl.gear, goal, dt / GEAR_TIME)
 	# Grigor NOTE 12-30 r1798609847216: in HOVER, legs down she stays careful, legs up she can go much faster
-	core.hover_scale = lerpf(HOVER_GEAR_DOWN, HOVER_GEAR_UP, ship.gear)
-	ship.set_tilt_goal(core.pods())
+	core.hover_scale = lerpf(HOVER_GEAR_DOWN, HOVER_GEAR_UP, hl.gear)
+	hl.set_tilt_goal(core.pods())
 
 
 ## the HOVER / FLIGHT button between the sticks, CPL / DEC and DIR / REL above it in hover (Version 2)
@@ -1201,7 +1279,7 @@ func flight_pills() -> Array:
 
 ## Ines takes the controls (Version 2: she flew when he stood up). She flies to his waypoint, or holds course.
 func pilot_on() -> void:
-	if core == null or core.pilot:
+	if core == null or core.pilot and not aloft.on:
 		return
 	var wp = map_marker()                # his marker, set on the world or on the device's map
 	core.take_pilot(true)
@@ -1221,9 +1299,9 @@ func pilot_on() -> void:
 		ctl.alt_set = null
 	if wp != null:
 		var nm: String = play.world.waypoint_name if play.world.waypoint == wp and play.world.waypoint_name != "" else "your marker"
-		hud.say(ship, "Ines", "I have her, captain. Taking us to %s." % nm, 4.5)
+		ines_says("I have her, captain. Taking us to %s." % nm, 4.5)
 	else:
-		hud.say(ship, "Ines", "I have her, captain. Holding this heading.", 4.5)
+		ines_says("I have her, captain. Holding this heading.", 4.5)
 
 
 func pilot_off(by_stick: bool) -> void:
@@ -1232,36 +1310,38 @@ func pilot_off(by_stick: bool) -> void:
 	core.take_pilot(false)
 	core.dest = null
 	core.dest_hover = 40.0
-	hud.say(ship, "Ines", "Your ship, captain." if by_stick else "She's yours.", 3.0)
+	ines_says("Your ship, captain." if by_stick else "She's yours.", 3.0)
 
 
+## the flight itself, one frame: with him at the stick, or with him somewhere in her rooms (aloft.on: no stick of his)
 func _fly_step(delta: float) -> void:
-	if ship == null:
+	if core == null:
 		return
+	var his: bool = not aloft.on and not aloft.busy()
 	# the twin sticks (Version 2): left = where she goes, right = height (HOVER) or throttle (FLIGHT), sideways slides
 	var r := Vector2.ZERO
 	var r_held := false
-	if hud and hud.hstick_on:
+	if his and hud and hud.hstick_on:
 		r = hud.hstick_v
 		r_held = true
-	if absf(_up) > 0.01:
+	if his and absf(_up) > 0.01:
 		r.y = _up
 		r_held = true
 	# Ines has her until he takes the stick again
-	if core.pilot:
+	if core.pilot and his:
 		_pilot_t += delta
 		if _pilot_t > 0.4 and (_stick.length() > 0.12 or r.length() > 0.12):
 			pilot_off(true)
-	core.L = _stick
+	core.L = _stick if his else Vector2.ZERO
 	core.R = r
 	# lift-off climbs on its own to 12 m, then UP / DOWN are his (or at once, if he presses one)
-	if not _landing and core.vy_goal != null and (flight.alt > 12.0 or absf(r.y) > 0.01):
+	if not _landing and core.vy_goal != null and (flight.alt > (12.0 if his else ShipAloft.UP_M) or absf(r.y) > 0.01):
 		core.vy_goal = null
 		core.hold_y = NAN                       # hold where the climb ends (a stale hold from the pad pulled her back down)
 	core.R_held = r_held
 	if ctl and absf(r.y) > 0.01:
 		ctl.alt_set = null                     # the buttons / keys / height stick take over from a set height
-	var hold_alt = ctl.fly_goal() if ctl and not _landing else null
+	var hold_alt = ctl.fly_goal() if ctl and his and not _landing else null
 	if hold_alt != null:
 		core.vy_goal = hold_alt
 		core.R_held = true
@@ -1285,7 +1365,7 @@ func _fly_step(delta: float) -> void:
 					core.no_turn = false
 					core.heading_goal = null
 					core.vy_goal = null
-					hud.say(ship, "Ines", play.land_refusal(core.pos, chk["why"]), 5.0)
+					ines_says(play.land_refusal(core.pos, chk["why"]), 5.0)
 		else:
 			core.vy_goal = -clampf(a * 0.35, 1.2, 9.0) if absf(wrapf(core.h, -PI, PI)) < 0.05 or a > 6.0 else 0.0
 			if _pad_snap:
@@ -1296,10 +1376,13 @@ func _fly_step(delta: float) -> void:
 				if to_pad.length() > 0.4:
 					# above the pad gear (windsock, scaffold, crane: none taller than 6.2 m) till she's over the middle
 					core.vy_goal = 0.0 if a >= _pad_clear else (_pad_clear - a) * 0.8
-			if ship.gear > 0.02 and a < GEAR_MIN + 0.5 and not (steps and _gear_up):
+			if hull().gear > 0.02 and a < GEAR_MIN + 0.5 and not (steps and _gear_up):
 				core.vy_goal = maxf(float(core.vy_goal), (GEAR_MIN - a) * 0.8)    # holds at 4 m until the gear is down
 		if a < 0.25:
-			_touch_down(gy)
+			if aloft.on:
+				aloft.touch_down(gy)
+			else:
+				_touch_down(gy)
 			return
 	if core.pilot and core.dest != null and core.mode == "flight" and not core.locked() and core.thr <= 0.01 and core.speed() < FlightCore.V_HOVER:
 		core.toggle_mode(flight.alt)              # she slows into a hover over the marker
@@ -1323,7 +1406,7 @@ func _fly_step(delta: float) -> void:
 	_planet_step()
 	if core.said != "":
 		if core.said.begins_with("Ines: "):
-			hud.say(ship, "Ines", core.said.substr(6), 4.5)
+			ines_says(core.said.substr(6), 4.5)
 		elif Time.get_ticks_msec() - _said_ms > 12000:
 			hud.toast(core.said)              # (the ground guard says it once, not every frame it works)
 			_said_ms = Time.get_ticks_msec()
@@ -1331,6 +1414,12 @@ func _fly_step(delta: float) -> void:
 	_gear_and_pods(delta)
 	var gy2 := ground.height_at(core.pos.x, core.pos.y)
 	flight.alt = core.y - gy2
+	if ship != null:
+		_fly_show()
+
+
+## her picture in the sky, its shadow and the view
+func _fly_show() -> void:
 	var true_at := Vector3(core.pos.x, core.y + sk.fly_dy, core.pos.y)
 	_fly_focus.position = true_at
 	# Grigor 12-19 23:54Z: the ship must stay modest on screen so he can see around; the view widens as he climbs (the
@@ -1339,11 +1428,15 @@ func _fly_step(delta: float) -> void:
 	var a_c := clampf(flight.alt, 0.0, 400.0)
 	ship_grow = (1.0 + minf(a_c, 180.0) / 1500.0) if opts.get("grow", "0") == "1" else 1.0
 	ship.position = true_at
-	ship.rotation = Vector3(0, core.h, 0)
+	ship.rotation = Vector3(0, lerp_angle(0.0, core.h, smoothstep(0.0, 1.0, aloft.turn_k)), 0)
 	ship.rotate_object_local(Vector3(0, 0, 1), core.pitch)
 	ship.rotate_object_local(Vector3(1, 0, 0), core.roll + (storm.rock(core.pos, flight.alt) if storm != null else 0.0))
 	ship.scale = Vector3.ONE * ship_grow
 	_shadow_card()
+	_fly_view()
+
+
+func _fly_view() -> void:
 	var spd := core.speed()
 	# flight view: about 200 m tall at take-off (the 58 m ship about two thirds of a phone's width, eased in over ~2 s),
 	# then out with speed and height as in V2
@@ -1400,26 +1493,29 @@ func _planet_step() -> void:
 ## everything steps along by d
 func numbers_shift(d: Vector2) -> void:
 	var d3 := Vector3(d.x, 0.0, d.y)
+	var rover_in: bool = aloft.on and rover_zone() == "hold"
 	if core != null:
 		core.pos += d
 		if core.hold_pos != null:
 			core.hold_pos += d
 		if core.dest != null:
 			core.dest += d
-		ship.position += d3
-		_fly_focus.position += d3
+		if ship != null:
+			ship.position += d3
+			_fly_focus.position += d3
 	else:
 		_ship_at += d3
 		if _pose != "":
 			_put_pose(_ship_at)
 	_pad_at += d
-	captain.position += d3
-	_foot_last += d3
 	trail.shift(d)
-	rig.shift(d3)
+	if not aloft.on:                     # (her inside stands where it stands, whatever happens to the world's numbers)
+		captain.position += d3
+		_foot_last += d3
+		rig.shift(d3)
 	_cloud_off -= d
 	fleet.shift(d3)
-	if rover != null and _rover_hold == null:
+	if rover != null and _rover_hold == null and not rover_in:
 		rover.position += d3
 	if play != null and play.world != null:
 		play.world.shift(d)
@@ -1679,23 +1775,14 @@ func _touch_down(gy: float) -> void:
 		if sk.lands_open:
 			ramp_open = true
 	_set_parked_picture_at(_ship_at)
-	if _rover_hold != null and rover != null:
-		rover.position = _ship_at + _rover_hold[0]
-		rover.position.y = ground.height_at(rover.position.x, rover.position.z)
-		rover.heading = _rover_hold[1]
-		rover.visible = true
-		rover.process_mode = Node.PROCESS_MODE_INHERIT
-		_rover_hold = null
+	_rover_back()
 	captain.position = _ship_at + sk.foot
 	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
 	rig.boost = 1.0
 	rig.tier_boost = 1.0
 	_gear_up = false
-	if belly and play != null and play.get("wear") != null:
-		play.wear.bump("hull", 0.12)
-		play.wear.bump("engines", 0.04)
-		play.note("Belly landing: the gear was up. Hull plating scraped.")
-		hud.toast("BELLY LANDING: the gear was up. Hull scraped.", 3.5)
+	if belly:
+		belly_landing()
 	if steps:
 		# he stays in his seat: LIFT OFF again, or LEAVE SEAT (the ramp stays as it is)
 		aboard_parked = true
@@ -1707,6 +1794,16 @@ func _touch_down(gy: float) -> void:
 	cs.visible = true
 	rig.target = captain
 	_ramp_down()
+
+
+## she came down with her legs folded
+func belly_landing() -> void:
+	if play == null or play.get("wear") == null:
+		return
+	play.wear.bump("hull", 0.12)
+	play.wear.bump("engines", 0.04)
+	play.note("Belly landing: the gear was up. Hull plating scraped.")
+	hud.toast("BELLY LANDING: the gear was up. Hull scraped.", 3.5)
 
 
 var _small_on := true
@@ -1812,6 +1909,8 @@ func _place_room() -> void:
 func ship_room_on(cp: Vector2) -> bool:
 	if not _parked or _room.is_empty():
 		return false
+	if aloft.roof_on():
+		return false
 	if aboard_parked:
 		return _ramp_move <= 0.0 and _pods_k <= 0.0 and _pods_goal <= 0.0
 	if sk.decks != null:
@@ -1893,7 +1992,7 @@ func _sit() -> void:
 		_seat = Node3D.new()
 		_seat.name = "PilotSeat"
 		add_child(_seat)
-	_seat.position = Vector3(at.x, _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y, at.z)
+	_seat.position = _seat_at()
 	if cs.get_parent() == captain:
 		captain.remove_child(cs)
 		_seat.add_child(cs)
@@ -1906,6 +2005,7 @@ func _stand_up() -> void:
 	if _seat != null and cs.get_parent() == _seat:
 		_seat.remove_child(cs)
 		captain.add_child(cs)
+		LadderRide.done_on(cs)
 	cs.visible = captain.visible
 
 
@@ -1914,7 +2014,9 @@ func _seat_tick(delta: float) -> void:
 		return
 	cs.visible = aboard_parked and walk_in != null and walk_in.is_inside("ship")
 	if cs.visible:
-		cs.drive(delta, 0.0, 1)
+		_seat.position = _seat_at()
+		LadderRide.sit_on(cs, 1.0, delta)
+		cs.drive(delta, 0.0, 0)
 
 
 # ------------------------------------------------------------------ walking
@@ -2003,6 +2105,8 @@ func _walk(delta: float) -> void:
 				captain.position = fp
 	var gy := ground.height_at(captain.position.x, captain.position.z)
 	var fdy := scatter.cave_floor_dy(captain.position.x, captain.position.z)
+	if sk.decks != null and sk.decks.level != "" and sk.decks.room(sk.decks.level, captain.position.x - _ship_at.x, captain.position.z - _ship_at.z) == 0:
+		gy = captain.position.y                     # (a hand's breadth off her floor, out of a seat or round a table: not through it)
 	captain.position.y = gy + fdy             # (in water he stands on its bed; how deep he is drawn in it, wading, swimming
 	#                                            and mud are V3Surface's, asked by cs.drive for everyone alike)
 	if play != null and play.on("camp") and play.camp != null:
@@ -2343,6 +2447,7 @@ func _process(delta: float) -> void:
 		city.tick(delta)
 	elif zoom_detail != null:
 		zoom_detail.tick(delta)
+	aloft.tick(delta)
 	_ramp_tick(delta)
 	_pose_tick(delta)
 	_seat_tick(delta)
@@ -2357,7 +2462,7 @@ func _process(delta: float) -> void:
 			_auto_step(delta)
 		elif rover == null or not rover.aboard:
 			_walk(delta)
-	else:
+	if core != null:
 		_fly_step(delta)
 	_day(delta)
 	_torch()
@@ -2447,7 +2552,8 @@ func _auto_step(delta: float) -> void:
 			var e := k * k * (3.0 - 2.0 * k)
 			var gy := lerpf(a.y - ground.height_at(a.x, a.z), b.y - ground.height_at(b.x, b.z), e)
 			var p := a.lerp(b, e)
-			p.y = ground.height_at(p.x, p.z) + gy
+			if sk.decks == null or sk.decks.level == "":       # (in her rooms straight across: under a seat there may be no floor to read)
+				p.y = ground.height_at(p.x, p.z) + gy
 			captain.position = p
 			var fd := Vector2(b.x - a.x, b.z - a.z)
 			if fd.length() > 0.05:
@@ -2464,7 +2570,9 @@ func _auto_step(delta: float) -> void:
 			done = bool((s["fn"] as Callable).call()) or s["t"] >= float(s.get("max", 10.0))
 		"climb", "lift":                      # a ladder or the lift in a ship with storeys
 			done = sk.decks == null or sk.decks.ride_step(s, delta)
-			spd = 0.7 if kind == "climb" else 0.0
+			spd = ShipDecks.CLIMB_V if kind == "climb" and cs.cave_move == "" and not done else 0.0
+		"seat":                               # into or out of the pilot's chair
+			done = sk.seat == null or _seat_step(s, delta)
 		"deck":                               # up or down the Outrider's ramp
 			var px := captain.position
 			spd = float(s.get("spd", 1.9))
@@ -2502,10 +2610,13 @@ var _lift_warned := false
 
 
 func ramp_toggle(open = null) -> void:
+	if aloft.on:
+		hud_say("The ramp stays shut in the air.")
+		return
 	if not _parked or _ramp_move > 0.0:
 		return
 	var want: bool = (not ramp_open) if open == null else bool(open)
-	if want == ramp_open:
+	if want == ramp_open or want and aloft.shut:
 		return
 	_ramp_s = RAMP_TIME * (play.wear.ramp_slow() if play and play.wear and play.wear.has_method("ramp_slow") and steps else 1.0)      # a worn ramp motor crawls
 	_ramp_move = _ramp_s + (_pods_k * PODS_S if want else 0.0)      # the pods swing level first
@@ -2518,7 +2629,7 @@ func ramp_toggle(open = null) -> void:
 ## is he at the ship's ramp: on the ground by its foot or beside it, or in the hold at its head
 const RAMP_REACH := 7.0
 func _at_ramp() -> bool:
-	if not _parked or aboard_parked or auto_busy() or sk.foot == sk.ramp_top:
+	if not landed() or aboard_parked or auto_busy() or sk.foot == sk.ramp_top:
 		return false
 	var c := _cap2() - Vector2(_ship_at.x, _ship_at.z)
 	var a := Vector2(sk.foot.x, sk.foot.z)
@@ -2563,6 +2674,12 @@ func board_ship() -> void:
 	if not _parked or not captain.visible or auto_busy():
 		return
 	var inside := in_ship(captain.position) in ["hold", "cabin"]
+	var lift_way := [] if inside else _under_to_lift()
+	if not lift_way.is_empty():         # he is nearer her nose: up by the lift under her belly, the ramp can stay as it is
+		_auto_what = "Boarding"
+		_auto = lift_way + _to_seat(true)
+		_seat_then()
+		return
 	if not ramp_open and not inside:    # (inside he only sits down: a ramp he raised stays up)
 		ramp_toggle(true)               # she lowers it for him; he walks up once it's down
 		_auto_what = "Ramp coming down"
@@ -2578,8 +2695,26 @@ func board_ship() -> void:
 		_auto = _round_ship(_ship_at + sk.foot) if in_ship(captain.position) != "ramp" else []
 		_auto.append({"k": "move", "to": top, "dur": sk.ramp_s, "spd": 1.7})
 	_auto.append_array(_to_seat())
+	_seat_then()
+
+
+## the walk to the lift under a ship that has one, if that is clearly nearer than her ramp ([] = it isn't)
+func _under_to_lift() -> Array:
+	if sk.decks == null or in_ship(captain.position) != "":
+		return []
+	var c := Vector2(captain.position.x - _ship_at.x, captain.position.z - _ship_at.z)
+	if c.distance_to(sk.decks.lift) + 6.0 > c.distance_to(Vector2(sk.foot.x, sk.foot.z)):
+		return []
+	var by: Vector2 = sk.decks.lift + (c - sk.decks.lift).normalized() * 1.8
+	return walk_route(captain.position, _ship_at + Vector3(by.x, 0, by.y)).map(func(p): return {"k": "walk", "to": p, "spd": 3.6, "max": 20.0})
+
+
+func _seat_then() -> void:
 	if steps:
 		_auto.append({"k": "call", "fn": func():
+			if aloft.on:
+				aloft.sit_down()
+				return
 			aboard_parked = true
 			_sit()
 			engines_on = false
@@ -2594,7 +2729,7 @@ func board_ship() -> void:
 
 
 ## from wherever he stands inside, through her rooms to the pilot's seat (and the same way back out)
-func _to_seat() -> Array:
+func _to_seat(from_under := false) -> Array:
 	var out := []
 	if sk.seat == null:
 		return out
@@ -2602,19 +2737,50 @@ func _to_seat() -> Array:
 		var c := captain.position - _ship_at
 		var lv: String = sk.decks.level
 		var w0: Vector3 = sk.way[-1]
-		out = sk.decks.route("main" if lv == "" else lv, Vector2(c.x, c.z) if lv != "" else Vector2(sk.ramp_top.x, sk.ramp_top.z), "up", Vector2(w0.x, w0.z))
-		var s0: Vector3 = _ship_at + (sk.seat as Vector3)
-		s0.y = _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y
-		out.append({"k": "move", "to": s0, "dur": 0.8, "spd": 0.6, "stance": 1})
+		out = sk.decks.route_lift("ground" if from_under else "main" if lv == "" else lv, Vector2(c.x, c.z) if lv != "" else Vector2(sk.ramp_top.x, sk.ramp_top.z), "up", Vector2(w0.x, w0.z))
+		out.append({"k": "seat"})
 		return out
 	var lx := captain.position.x - _ship_at.x if in_ship(captain.position) in ["hold", "cabin"] else -99.0
 	for w in sk.way:
 		if (w as Vector3).x > lx + 0.1:
 			out.append({"k": "walk", "to": _ship_at + (w as Vector3), "spd": 2.3})
-	var st: Vector3 = _ship_at + (sk.seat as Vector3)
-	st.y = ground.height_at(st.x, st.z) + (sk.seat as Vector3).y
-	out.append({"k": "move", "to": st, "dur": 0.8, "spd": 0.6, "stance": 1})
+	if sk.seat_from != null:
+		out.append({"k": "walk", "to": _ship_at + (sk.seat_from as Vector3), "spd": 1.3, "max": 3.0})
+	out.append({"k": "seat"})
 	return out
+
+
+## Grigor 12-31: "There should be an animation of when I sit on the chair, so the character should make an animation". The step
+## that sits him down (or up = true: gets him up again): the last small steps backwards to the chair while he turns to face
+## forward, hands to the arms, down (LadderRide has the numbers the pictures were posed on). What comes after is queued behind it.
+func _seat_step(s: Dictionary, delta: float) -> bool:
+	var getting_up: bool = s.get("up", false)
+	if not s.has("from"):
+		s["from"] = captain.position
+		if getting_up:
+			var w: Vector3 = _ship_at + ((sk.way[-1] if sk.seat_from == null else sk.seat_from) as Vector3)
+			s["from"] = Vector3(w.x, _seat_floor().y, w.z)
+		s["far"] = cs.facing
+	var k := clampf(float(s["t"]) / LadderRide.SIT_T, 0.0, 1.0)
+	var u := 1.0 - k if getting_up else k
+	captain.position = (s["from"] as Vector3).lerp(_seat_at(), LadderRide.seat_step(u))
+	cs.facing = V3Crew._turn(cs.facing, Vector2(1, 0), delta * 1.5) if k < 1.0 else Vector2(1, 0)
+	captain.facing = cs.facing
+	LadderRide.sit_on(cs, minf(u, 0.999), delta)
+	if k >= 1.0 and getting_up:
+		LadderRide.done_on(cs)
+	return k >= 1.0
+
+
+## the middle of the pilot's chair on the floor, and where his feet are when he sits in it (low in it for a look without pictures)
+func _seat_floor() -> Vector3:
+	return _ship_at + Vector3(sk.chair.x, sk.floor_y + sk.seat_dy, sk.chair.z)
+
+
+func _seat_at() -> Vector3:
+	if cs.draws("seated"):
+		return LadderRide.seat_mark(_seat_floor(), Vector2(1, 0)) + Vector3(0, sk.chair.y - LadderRide.HIP, 0)
+	return Vector3(_ship_at.x + (sk.seat as Vector3).x, _seat_floor().y + (sk.seat as Vector3).y, _ship_at.z + (sk.seat as Vector3).z)
 
 
 ## her systems' marks (V3ShipSys.go): the way to a spot in or beside her, down her middle and round the furniture. [] = he
@@ -2719,6 +2885,8 @@ func _deck_tap(sp: Vector2, o: Vector3, d: Vector3) -> bool:
 	var out = ctl.ground_hit(sp)
 	if out == null or _solid(out) or in_ship(out) != "" or absf(out.x - _ship_at.x) < 32.0 and absf(out.z - _ship_at.z) < 9.0:
 		return true
+	if aloft.on:
+		return true
 	if not ramp_open:
 		hud.toast("The ramp is moving." if _ramp_move > 0.0 else "The ramp is up. RAMP DOWN opens the way out.", 3.0)
 		return true
@@ -2747,7 +2915,10 @@ func walk_steps(st: Array, what: String) -> void:
 
 ## STEPS: up out of the seat, and he is free to walk about inside her
 func stand_up() -> void:
-	if not aboard_parked or sk.seat == null or auto_busy() or _ramp_move > 0.0:
+	if ship != null and core != null:
+		aloft.rise()
+		return
+	if aloft.busy() or not aboard_parked or sk.seat == null or auto_busy() or _ramp_move > 0.0:
 		return
 	aboard_parked = false
 	engines_on = false
@@ -2756,21 +2927,20 @@ func stand_up() -> void:
 
 
 func _leave_seat() -> void:
-	var at: Vector3 = _ship_at + (sk.seat as Vector3)
 	captain.visible = true
 	_stand_up()
-	captain.position = Vector3(at.x, _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y, at.z)
+	captain.position = _seat_at()
 	rig.target = captain
-	var by: Vector3 = _ship_at + (sk.way[-1] as Vector3)
-	by.y = _ship_at.y + sk.floor_y + sk.seat_dy
 	if sk.decks != null:
 		sk.decks.level = "up"
-	_auto = [{"k": "move", "to": by, "dur": 0.8, "spd": 0.6}]
+	_auto = [{"k": "seat", "up": true}]
+	if sk.seat_from != null:
+		_auto.append({"k": "walk", "to": _ship_at + (sk.way[-1] as Vector3), "spd": 1.3, "max": 3.0})
 
 
 ## STEPS: the engines spool (a moment), then she is ready to lift
 func engines(on: bool) -> void:
-	if not aboard_parked or auto_busy():
+	if aloft.busy() or aloft.on or not aboard_parked or auto_busy():
 		return
 	if not on:
 		engines_on = false
@@ -2784,7 +2954,7 @@ func engines(on: bool) -> void:
 
 var _crew_in := false
 func lift_off() -> void:
-	if not aboard_parked or not engines_on or auto_busy() or _ramp_move > 0.0:
+	if aloft.busy() or aloft.on or not aboard_parked or not engines_on or auto_busy() or _ramp_move > 0.0:
 		return
 	# nobody left behind: the crew say who's still out there (press LIFT OFF again to go anyway)
 	var cr = play.crew if play != null and play.get("crew") != null else null
@@ -2837,7 +3007,7 @@ func _names(a: Array) -> String:
 
 ## STEPS: out of her: engines off, the ramp comes down and he walks down it
 func get_out() -> void:
-	if not aboard_parked or auto_busy() or _ramp_move > 0.0:
+	if aloft.busy() or aloft.on or not aboard_parked or auto_busy() or _ramp_move > 0.0:
 		return
 	if not ramp_open:
 		ramp_toggle(true)                # the ramp comes down first, then he walks down it
@@ -2852,7 +3022,7 @@ func get_out() -> void:
 		_auto_what = "Getting out"
 		if sk.decks != null:
 			var w0: Vector3 = sk.way[-1]
-			_auto.append_array(sk.decks.route("up", Vector2(w0.x, w0.z), "main", Vector2(sk.ramp_top.x, sk.ramp_top.z)))
+			_auto.append_array(sk.decks.route_lift("up", Vector2(w0.x, w0.z), "main", Vector2(sk.ramp_top.x, sk.ramp_top.z)))
 			_auto.append({"k": "walk", "to": _ship_at + sk.foot, "spd": 2.3})
 			return
 		for i in range(sk.way.size() - 2, -1, -1):
@@ -2869,7 +3039,7 @@ func get_out() -> void:
 
 
 func gear_toggle() -> void:
-	if ship == null or core == null or _landing and not _gear_up:
+	if core == null or _landing and not _gear_up:
 		return
 	if flight.alt < GEAR_MIN:
 		hud.toast("Climb above %d m first: the legs need room to fold." % int(GEAR_MIN))
@@ -2877,7 +3047,7 @@ func gear_toggle() -> void:
 	_gear_up = not _gear_up
 	if _gear_up and ctl:
 		ctl.clear_goto()                  # tap-to-fly is a gear-down thing (Grigor 12-23): the stick has her now
-	hud.say(ship, "Ines", "Gear coming up." if _gear_up else "Gear coming down.", 2.5)
+	ines_says("Gear coming up." if _gear_up else "Gear coming down.", 2.5)
 
 
 ## after landing: the ramp comes down and he walks down it (from halfway up, so he is soon on the ground)
@@ -2893,6 +3063,9 @@ func _ramp_down() -> void:
 ## the rover: walk to the seat's door, climb up (crouched, slow) and settle in; then the rover takes over
 func board_rover(at_wheel := true) -> void:
 	if rover == null or rover.aboard or not captain.visible or auto_busy():
+		return
+	if aloft.on:
+		hud_say("Not in the air.")
 		return
 	var seat := 0 if at_wheel and rover.seats[0] == "" else -1
 	if seat < 0:
@@ -3170,9 +3343,14 @@ func ui_actions() -> Array:
 		# getting on or off takes time and is seen (no snapping): the main button says so; a tap stops it
 		return [{"id": "auto_stop", "label": _auto_what if _auto_what != "" else "Moving", "icon": "close", "main": true, "busy": true,
 			"off": _auto_what in ["Getting out", "On the rope"]}]
+	if aloft.busy() and aloft.phase != "board":
+		return []                            # from the rooms to the sky or back: a moment, nothing to press
 	if flight.phase == "air":
 		var by_her: bool = core != null and core.pilot and not _landing
 		out.append({"id": "land", "label": "Landing" if _landing or _ines_landing else ("Ines: land" if by_her else "Land"), "icon": "land", "main": true, "off": _landing or _ines_landing})
+		if steps and ship != null and sk.decks != null:
+			# (Grigor 12-31: "ask Ines to fly us to location while I still walk around")
+			out.append({"id": "step_stand", "label": "Leave seat", "icon": "exit", "off": not aloft.can_rise()})
 		if steps and ship != null:
 			var moving: bool = ship.gear > 0.01 and ship.gear < 0.99
 			out.append({"id": "step_gear", "label": ("Gear moving" if moving else ("Gear down" if _gear_up else "Gear up")), "icon": "down" if _gear_up else "up",
@@ -3222,15 +3400,19 @@ func ui_actions() -> Array:
 		out.append({"id": "p:cover_me", "label": "In cover" if in_cover else "Take cover", "icon": "down", "main": true, "off": in_cover})
 		return out
 	var ns := _near_ship()
-	var nr := _near_rover()
+	var nr := _near_rover() and not aloft.on
 	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - sk.near * 0.62 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
 	if ns and ship_first:
-		out.append({"id": "fly", "label": "Fly" if fleet.others.is_empty() else "Fly " + sk.title, "icon": "fly", "main": true})
+		out.append({"id": "fly", "label": "Take the seat" if aloft.on else "Fly" if fleet.others.is_empty() else "Fly " + sk.title, "icon": "fly", "main": true})
+	if steps and sk.seat != null and aloft.aboard() and aloft.phase == "":
+		out.append({"id": "ines_go", "label": "Ines: flying" if ines_trip else _ines_label(), "icon": "waypoint" if map_marker() == null else "map", "off": ines_trip or _landing})
+		if aloft.on:
+			out.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "off": _landing})
 	# on his feet inside her with the ramp up: the way out is his to open, from any room. At the ramp, outside or in the hold,
 	# he works it either way (Grigor 12-31 NOTE at the Brask: "I also want to be able to lower or raise it")
 	if captain.visible and _at_ramp():
 		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else ("Ramp up" if ramp_open else "Ramp down"), "icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
-	elif steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
+	elif not aloft.on and steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
 		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else "Ramp down", "icon": "down", "off": _ramp_move > 0.0})
 	if nr:
 		var rb: Dictionary = rover.ramp_button() if rover.has_method("ramp_button") else {}
@@ -3448,13 +3630,48 @@ func ines_go() -> void:
 	ines_trip = true
 	_ines_wp_last = map_marker()
 	_ines_flying = false
-	if flight.phase == "air":
-		if core != null and core.pilot:
+	if in_air():
+		if core.pilot:
 			core.take_pilot(false)             # she has her already: on to this marker
 		pilot_on()
 		_ines_flying = core != null and core.pilot
+	elif aloft.aboard():
+		ines_trip = ines_up()
 	else:
 		hud_say("Ines: Taking her up. Hold on.")
+
+
+## he is on his feet in her rooms on the ground: she takes her up round him
+func ines_up() -> bool:
+	if not ines_aboard():
+		hud.toast("Ines: I'm out here with you, Captain. Get me aboard first.", 4.0)
+		return false
+	var cr = play.crew if play != null else null
+	var outside: Array = cr.left_outside() if cr != null else []
+	if not outside.is_empty() and not _ines_warned:
+		_ines_warned = true
+		hud.toast("Ines: %s still outside, Captain. Tell me again to leave without them." % _names(outside), 5.0)
+		return false
+	_ines_warned = false
+	var t: String = aloft.lift()
+	if t != "":
+		ines_says(t)
+	return aloft.busy()
+
+
+## her orders on the watch's crew page, by what she can do right now
+func ines_chips() -> Array:
+	if in_air():
+		var hers: bool = core.pilot
+		var out := [["FLY TO MARKER", "u:ines_go", ines_trip or hers and core.dest != null and not core.arrived], ["LAND HER", "u:land", _landing or _ines_landing]]
+		if aloft.on:
+			out.insert(1, ["HOLD HERE", "u:ines_hold", false])
+		elif hers:
+			out.append(["MY STICK", "u:ines_off", false])
+		return out
+	if steps and aloft.aboard():
+		return [["FLY TO MARKER", "u:ines_go", ines_trip], ["TAKE HER UP", "u:ines_lift", false]]
+	return []
 
 
 func _ines_tick() -> void:
@@ -3479,9 +3696,9 @@ func _ines_tick() -> void:
 			_lift_warned = true                    # she already told him who's outside
 			lift_off()
 		return
-	if flight.phase != "air" or core == null:
+	if core == null or aloft.busy():
 		return
-	if not core.pilot:
+	if not core.pilot or aloft.on and not _ines_flying:
 		if _ines_flying:
 			ines_trip = false                  # he took the stick back
 		elif flight.alt > 10.0 and not _landing:
@@ -3497,7 +3714,7 @@ func _ines_tick() -> void:
 				to = q
 		core.dest = to
 		core.arrived = false
-		hud.say(ship, "Ines", "New marker. Turning for it.", 3.0)
+		ines_says("New marker. Turning for it.", 3.0)
 	elif core.arrived:
 		ines_trip = false                      # there: she holds a hover over it till he says land (her own words)
 		_ines_flying = false
@@ -3524,27 +3741,27 @@ func _ridge_ahead(to: Vector2) -> float:
 const INES_HOVER := 300.0
 var _ines_landing := false
 func ines_land() -> void:
-	if flight.phase != "air" or _landing:
+	if core == null or _landing:
 		return
 	ines_trip = false
 	_ines_flying = false
 	if steps and _gear_up:
 		_ines_landing = true
-		if not (ship.gear > 0.01 and ship.gear < 0.99):
+		if not (hull().gear > 0.01 and hull().gear < 0.99):
 			gear_toggle()
-		hud.say(ship, "Ines", "Gear coming down. Then I'll take her in.", 3.5)
+		ines_says("Gear coming down. Then I'll take her in.", 3.5)
 		return
 	if core.pilot:
-		hud.say(ship, "Ines", "Taking her down.", 3.0)
+		ines_says("Taking her down.", 3.0)
 	_land()
 
 
 func _ines_land_tick() -> void:
 	if not _ines_landing:
 		return
-	if flight.phase != "air" or _landing:
+	if core == null or _landing:
 		_ines_landing = false
-	elif not _gear_up and not (ship.gear > 0.01 and ship.gear < 0.99):
+	elif not _gear_up and not (hull().gear > 0.01 and hull().gear < 0.99):
 		_ines_landing = false
 		_land()
 
@@ -3576,7 +3793,7 @@ func _rook_wp_tick() -> void:
 ## Grigor 12-31: "tell Rook to bring the rover inside the Brask ... and to take it out and park it roughly 20 meters
 ## behind ... through the watch, even if he's not assigned to me as a squad mate". Only a ship whose hold takes her
 func rook_park_ok(kind: String) -> bool:
-	if rover == null or not _parked or not sk.rover_fits or play == null or play.get("roles") == null:
+	if rover == null or not landed() or aloft.boarding() or not sk.rover_fits or play == null or play.get("roles") == null:
 		return false
 	var in_hold := rover_zone() == "hold"
 	return not in_hold if kind == "in" else in_hold
@@ -3716,6 +3933,13 @@ func ui_press(id: String) -> void:
 			ines_go()
 		"ines_off":
 			pilot_off(false)
+		"ines_hold":                  # he walks about in her: she stops and hangs there
+			if aloft.on and core != null and not _landing:
+				ines_trip = false
+				core.dest = null
+				ines_says("Holding here, Captain.")
+		"ines_lift":
+			ines_up()
 		"auto_stop":
 			if auto_busy() and not _auto_what in ["Getting out", "On the rope"]:
 				_auto.clear()
@@ -3950,14 +4174,18 @@ func ring_items(target: String) -> Array:
 ## hold the Brask (parked or flying): her own systems (Grigor 12-20 19:59Z "when I tap and hold the ship, the options come
 ## out for the ship, specific to the ship functions": lights, scanning, and the rest)
 func ship_systems() -> Array:
-	var air := flight.phase == "air"
+	var air := in_air()
 	var lit := true
 	if play and play.wear:
 		lit = play.wear.lights()
 	var items := []
 	if air:
 		items.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "main": true})
-		if core and core.pilot:
+		if aloft.on:
+			items.append({"id": "fly", "label": "Take the seat", "icon": "fly"})
+			items.append({"id": "ines_go", "label": _ines_label(), "icon": "waypoint"})
+			items.append({"id": "ines_hold", "label": "Hold here", "icon": "close"})
+		elif core and core.pilot:
 			items.append({"id": "ines_off", "label": "Take the stick", "icon": "fly"})
 		elif not _landing:
 			items.append({"id": "ines_fly", "label": "Ines flies", "icon": "crew"})
@@ -3973,7 +4201,7 @@ func ship_systems() -> Array:
 	items.append({"id": "ship_scan", "label": "Scan", "icon": "scan"})
 	if not has_sys:
 		items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
-	if air:
+	if air and not aloft.on:
 		for am in V3Controls.ALT_MODES:            # the other height modes, each its own choice (no cycling, 12-25)
 			if am != ctl.alt_mode:
 				items.append({"id": "alt_mode:" + am, "label": _short(V3Controls.alt_label(am)), "icon": "up"})
@@ -4131,6 +4359,8 @@ func _think() -> void:
 
 
 func place_name() -> String:
+	if aloft.on:
+		return "Aboard the " + sk.title
 	var c: Vector2 = Vector2(rig.target.global_position.x, rig.target.global_position.z) if rig and rig.target else _cap2()
 	if ValleyMap.OUTPOST.grow(30.0).has_point(c):
 		return "Halden Flats"
@@ -4472,6 +4702,9 @@ func convo_say(id: String, line := "") -> void:
 func _play_press(id: String, said := false) -> void:
 	if play == null:
 		return
+	if id.begins_with("u:"):                 # one of the ship's own buttons on a mark
+		ui_press(id.substr(2))
+		return
 	if id == "job_kesh_talk" and play.get("story") != null and play.on("story"):
 		convo_say("talk:kesh")
 		return
@@ -4553,6 +4786,8 @@ func _icon_for(id: String, label := "") -> String:
 	if head == "crew" or head == "crew_all":
 		var o := id.split(":")[1] if id.split(":").size() > 1 else ""
 		return {"follow": "you", "hold": "hand", "ship": "ship", "come": "crew"}.get(o, "crew")
+	if head == "care":
+		return {"list": "wrench", "do": "crew", "check": "medkit", "health": "health"}.get(id.split(":")[1], "crew")
 	if head.begins_with("role_"):
 		return {"role_treat": "health", "role_revive": "health", "role_carry": "crew", "role_load": "cargo", "role_unload": "cargo",
 			"role_air": "oxygen", "role_scout": "eye", "role_survey": "scan", "role_rover": "rover"}.get(head, "crew")

@@ -48,6 +48,7 @@ var story: V3Story             ## conversations with something at stake, the cap
 var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
 var asks: V3Asks               ## everything he can ask the squad for that isn't fighting (12-30)
 var encounters: V3Encounters         # whom he meets on the road and in the open (12-31)
+var care: V3ShipCare           ## Tomas's maintenance and Sefu's checkups aboard (2027-01-01)
 var ideas: V3Ideas             ## problems in town and the crew's plans for them (12-29)
 var camp: V3Camp                      ## camps, the charging station, cooking (12-29)
 var cave: V3Cave
@@ -70,7 +71,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "care", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
 var off := {}
 
 
@@ -135,6 +136,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	wear = V3Wear.new() if m.sk.systems.is_empty() else V3ShipSys.new()
 	add_child(wear)
 	wear.setup(m, self)
+	care = V3ShipCare.new()
+	add_child(care)
+	care.setup(m, self)
 	ground = V3Ground.new()
 	add_child(ground)
 	ground.setup(m, self)
@@ -188,6 +192,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("kit", kit.save_state, kit.load_state)
 	save.register("body", body.save_state, body.load_state)
 	save.register("wear", wear.save_state, wear.load_state)
+	save.register("care", care.save_state, care.load_state)
 	save.register("ground", ground.save_state, ground.load_state)
 	save.register("world", world.save_state, world.load_state)
 	save.register("combat", combat.save_state, combat.load_state)
@@ -249,11 +254,20 @@ func _apply_pending() -> void:
 			main.sk.decks.wake(String(c["deck"]), Vector2(float(c["x"]), float(c["z"])))
 	else:
 		main._ship_at = Vector3(float(sh.get("x", 0.0)), float(sh.get("y", 0.0)), float(sh.get("z", 0.0)))
+		if sh.has("rover") and main.rover != null:      # it rides in her hold
+			var ro: Array = sh["rover"]
+			main._rover_hold = [Vector3(float(ro[0]), float(ro[1]), float(ro[2])), float(ro[3])]
+			main.rover.visible = false
+			main.rover.process_mode = Node.PROCESS_MODE_DISABLED
+			main.rover.position = Vector3(0, -500, 0)
 		main._take_off(true)
 		if main.core != null:
 			main.core.pos = Vector2(float(sh.get("x", 0.0)), float(sh.get("z", 0.0)))
 			main.core.y = float(sh.get("fy", main.core.y))
 			main.core.h = float(sh.get("h", 0.0))
+			if c.has("aloft") and main.sk.decks != null and main.steps:      # he was on his feet in her, Ines flying
+				main.sk.decks.main = main
+				main.aloft.wake(String(c["aloft"][0]), Vector2(float(c["aloft"][1]), float(c["aloft"][2])))
 
 
 var _holding := false            # a loaded game still being put in place
@@ -268,17 +282,26 @@ func state() -> Dictionary:
 		# aboard the ship or the rover: he comes back standing beside it
 		var t: Node3D = main.rig.target if main.rig.target != null else cap
 		cp = t.global_position + Vector3(-6, 0, 4)
-		if main._parked and kit != null:
+		if main.landed() and kit != null:
 			cp = kit.ramp() + Vector3(-1.5, 0, 1.5)      # never inside the hull (interface thread 12-20: it trapped him)
 	d["captain"] = {"x": cp.x, "z": cp.z, "fx": cap.facing.x, "fz": cap.facing.y}
-	if cap.visible and main.sk.decks != null and main.sk.decks.level != "":
+	if main.aloft.on:
+		var w: Vector3 = main.where()
+		var lc: Vector3 = cap.position - main._ship_at
+		d["captain"].merge({"x": w.x, "z": w.z, "aloft": [main.sk.decks.level if cap.visible else "up", lc.x, lc.z]}, true)
+	elif cap.visible and main.sk.decks != null and main.sk.decks.level != "":
 		d["captain"]["deck"] = main.sk.decks.level        # in a ship with storeys: he wakes up on the same one
 	if main.ground.planet != null:            # which stretch of the planet these numbers lie in (Planet.origin)
 		d["planet"] = [main.ground.planet.origin.x, main.ground.planet.origin.y]
-	if main._parked:
+	if main.landed():
 		d["ship"] = {"parked": true, "x": main._ship_at.x, "y": main._ship_at.y, "z": main._ship_at.z}
 	elif main.core != null:
 		d["ship"] = {"parked": false, "x": main.core.pos.x, "z": main.core.pos.y, "fy": main.core.y, "h": main.core.h, "y": main._ship_at.y}
+		var hd = main._rover_hold
+		if hd == null and main.aloft.on and main.rover_zone() == "hold":
+			hd = [main.rover.position - main._ship_at, main.rover.heading]
+		if hd != null:
+			d["ship"]["rover"] = [hd[0].x, hd[0].y, hd[0].z, hd[1]]
 	if main.fleet.on:
 		d["ships"] = main.fleet.state()
 	if d.has("ship"):
@@ -286,8 +309,8 @@ func state() -> Dictionary:
 	var rv = main.get("rover")
 	if rv != null:
 		var rp: Vector3 = rv.position
-		if main.get("_rover_hold") != null:         # riding in the flying Brask's hold: saved where she took off
-			rp = main._ship_at + main._rover_hold[0]
+		if d.get("ship", {}).has("rover"):          # riding in the flying Brask's hold: on the land it counts as where she is
+			rp = Vector3(main.core.pos.x + rp.x - main._ship_at.x, 0.0, main.core.pos.y + rp.z - main._ship_at.z) if main._rover_hold == null else Vector3(main.core.pos.x, 0.0, main.core.pos.y) + main._rover_hold[0]
 		d["rover"] = {"x": rp.x, "z": rp.z, "h": rv.heading}
 		if rv is OutriderRover:
 			d["rover"].merge({"paint": rv.paint, "paints": rv.paints})
@@ -320,7 +343,7 @@ func _process(delta: float) -> void:
 	_last_hour = h
 	if save.on:
 		_auto += delta
-		var parked: bool = main._parked
+		var parked: bool = main.landed()
 		if _auto >= PlaySave.AUTO_S or parked != _was_parked:
 			_auto = 0.0
 			save_now()
@@ -449,8 +472,8 @@ func new_ship(own = null) -> void:
 	wear.setup(main, self)
 	if own == null or not was.is_empty():
 		wear.load_state(was)
-		if own != null:
-			st.supplies.items = shelf           # (a new Mule comes with spares: once, not at every visit)
+		if own != null and (was.has("sys") or main.sk.systems.is_empty()):
+			st.supplies.items = shelf           # (a new ship comes with spares: once, not at every visit)
 	save.loaded.erase("wear")               # (register hands what was read at start to a new section: that was then)
 	save.register("wear", wear.save_state, wear.load_state)
 
@@ -810,6 +833,8 @@ func _press(id: String) -> String:
 		return ""
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
+	if head == "care":
+		return care.press(id)
 	if head in ["repair", "clean", "ship_lights", "sys"]:
 		return wear.press(id)
 	for k in ["kit_", "haz", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
