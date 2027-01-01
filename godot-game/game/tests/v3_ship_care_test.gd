@@ -3,11 +3,11 @@ extends SceneTree
 ## menu there; Tomas stops faults by himself and works through what he is asked for with parts from the shelf; Sefu sees the
 ## captain on the table and the crew one after another; the same in the air with him on his feet, and by the clock while
 ## he sits at the controls; saving.
-## godot --headless --fixed-fps 30 --path . -s tests/v3_ship_care_test.gd [-- part=walk|fix|med|air|seat] [shots=<dir>]
+## godot --headless --fixed-fps 30 --path . -s tests/v3_ship_care_test.gd [-- part=walk|fix|med|air|seat|squad|grade] [shots=<dir>]
 var main
 var w
 var care
-var parts := ["walk", "fix", "med", "air", "seat", "squad"]
+var parts := ["walk", "fix", "med", "air", "seat", "squad", "grade"]
 var part := ""
 var shots := ""
 var fails := 0
@@ -422,3 +422,42 @@ func squad() -> void:
 				return
 			ok(care.tired["Kaia"] < 0.3, "after a night's sleep nobody is tired")
 			end()
+
+# ------------------------------------------------------------------ spares made from better ore wear slower
+func grade() -> void:
+	var st: ShipState = w.state
+	var pk = main.play.kit.pack
+	var kit = main.play.kit
+	fresh()
+	for x in ["coil", "clamp"]:
+		st.supplies.take(x, 99)
+		pk.take(x, 99)
+	ok(w.stock("coil", 1) == 1 and w.stock("coil", 2, 2) == 2 and w.stock("coil", 1, 1) == 1, "one rough, two pure and one good coil go on the shelf")
+	ok(st.supplies.count("coil") == 4 and w._shelf_fine("coil") == [1, 2], "the shelf holds four and knows which is which")
+	st.parts["coils"] = 0.5
+	ok("2 pure" in w.look("coils"), "its menu says so (%s)" % w.look("coils"))
+	pk.add("coil", 1)
+	w.fixing = "coils"
+	w._repaired()
+	ok(w.fitted.get("coils", 0) == 2 and st.supplies.count("coil") == 3 and pk.count("coil") == 1 and w.eff("coils") >= 0.9, "the captain fits a pure one from the shelf before the plain one in his pack")
+	st.parts["coils"] = 0.9
+	st.parts["cooler"] = 0.9
+	w.bump("coils", 0.1)
+	w.bump("cooler", 0.1)
+	ok(absf(st.parts["coils"] - 0.83) < 0.001 and absf(st.parts["cooler"] - 0.8) < 0.001, "it wears 30 % slower")
+	var wd = JSON.parse_string(JSON.stringify(w.save_state()))
+	var kd = JSON.parse_string(JSON.stringify(kit.save_state()))
+	w.fitted.clear()
+	st.fine = {}
+	w.load_state(wd)
+	kit.load_state(kd)
+	st = w.state
+	ok(w.fitted.get("coils", 0) == 2 and w._shelf_fine("coil") == [1, 1], "both are still there after loading")
+	st.supplies.take("coil", 2)                 # he carries two off: one rough, one good
+	ok(w._shelf_fine("coil") == [0, 1], "the pure one stays on the shelf longest")
+	care._done("Tomas", {"do": "repair", "id": "engines"})
+	ok(w.fitted.get("engines", 0) == 2 and st.supplies.count("coil") == 0, "Tomas fits it, and the shelf is empty")
+	w.stock("coil", 1)
+	care._done("Tomas", {"do": "repair", "id": "engines"})
+	ok(not w.fitted.has("engines"), "a bought part after it wears as before")
+	end()

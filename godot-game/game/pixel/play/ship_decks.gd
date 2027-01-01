@@ -584,8 +584,7 @@ func show(on: bool) -> void:
 	_have = []
 	_bits = []
 	_up_k = 1.0 if level == "up" else 0.0
-	if main.pieces.mats.has(main.sk.pic_atlas):
-		(main.pieces.mats[main.sk.pic_atlas] as ShaderMaterial).set_shader_parameter("own_room", 1.0 if on else 0.0)
+	main._pic_set("own_room", 1.0 if on else 0.0)
 	if not on:
 		for c in ["walkin", "walkin_up", "walkin_bits"]:
 			main.pieces.drop_chunk(c)

@@ -5,8 +5,8 @@
    "col": "res://pixel/ships/brask_landed_col.png",
    "nh": "res://pixel/ships/brask_landed_nh.png",
    "size": [
-    1024,
-    1368
+    984,
+    704
    ]
   },
   "brask_main_cut": {
@@ -31,6 +31,14 @@
    "size": [
     256,
     408
+   ]
+  },
+  "brask_move": {
+   "col": "res://pixel/ships/brask_move_col.png",
+   "nh": "res://pixel/ships/brask_move_nh.png",
+   "size": [
+    584,
+    1024
    ]
   }
  },
@@ -60,8 +68,8 @@
     299.0
    ],
    "rect": [
-    0,
-    0,
+    4,
+    4,
     790,
     538
    ],
@@ -98,8 +106,8 @@
     349.0
    ],
    "rect": [
-    354,
-    947,
+    802,
+    512,
     170,
     151
    ],
@@ -130,12 +138,12 @@
     367.0
    ],
    "rect": [
-    408,
-    749,
+    176,
+    219,
     164,
     192
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -162,12 +170,12 @@
     368.0
    ],
    "rect": [
-    271,
-    749,
+    333,
+    612,
     135,
     193
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -194,12 +202,12 @@
     365.0
    ],
    "rect": [
-    574,
-    749,
+    4,
+    797,
     101,
     183
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -226,8 +234,8 @@
     151.0
    ],
    "rect": [
-    0,
-    1128,
+    4,
+    550,
     170,
     150
    ],
@@ -258,12 +266,12 @@
     170.0
    ],
    "rect": [
-    105,
-    749,
+    4,
+    211,
     164,
     195
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -290,12 +298,12 @@
     170.0
    ],
    "rect": [
-    467,
-    540,
+    4,
+    589,
     139,
     200
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -322,12 +330,12 @@
     168.0
    ],
    "rect": [
-    0,
-    749,
+    151,
+    769,
     103,
     196
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -354,8 +362,8 @@
     162.0
    ],
    "rect": [
-    526,
-    947,
+    802,
+    194,
     176,
     151
    ],
@@ -386,12 +394,12 @@
     183.0
    ],
    "rect": [
-    608,
-    540,
+    4,
+    4,
     186,
     199
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -418,12 +426,12 @@
     185.0
    ],
    "rect": [
-    0,
-    540,
+    198,
+    4,
     178,
     207
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -450,12 +458,12 @@
     182.0
    ],
    "rect": [
-    326,
-    540,
+    186,
+    419,
     139,
     202
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -482,8 +490,8 @@
     -40.0
    ],
    "rect": [
-    704,
-    947,
+    802,
+    353,
     176,
     151
    ],
@@ -514,12 +522,12 @@
     -20.0
    ],
    "rect": [
-    796,
-    540,
+    384,
+    4,
     174,
     199
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -546,12 +554,12 @@
     -18.0
    ],
    "rect": [
-    180,
-    540,
+    348,
+    398,
     144,
     206
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -578,12 +586,12 @@
     -21.0
    ],
    "rect": [
-    792,
-    0,
+    476,
+    612,
     104,
     213
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -610,8 +618,8 @@
     -38.0
    ],
    "rect": [
-    677,
-    749,
+    802,
+    4,
     177,
     182
    ],
@@ -642,12 +650,12 @@
     -38.0
    ],
    "rect": [
-    0,
-    947,
+    384,
+    211,
     176,
     179
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "ground",
    "lay_on": "brask_landed"
@@ -674,12 +682,12 @@
     -38.0
    ],
    "rect": [
-    178,
-    947,
+    4,
+    419,
     174,
     162
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -706,12 +714,12 @@
     -38.0
    ],
    "rect": [
-    172,
-    1128,
+    151,
+    629,
     169,
     132
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -738,12 +746,12 @@
     -38.0
    ],
    "rect": [
-    343,
-    1128,
+    262,
+    813,
     146,
     100
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -770,12 +778,12 @@
     -38.0
    ],
    "rect": [
-    491,
-    1128,
+    416,
+    833,
     142,
     88
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -802,12 +810,12 @@
     -39.0
    ],
    "rect": [
-    635,
-    1128,
+    262,
+    921,
     142,
     85
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -834,12 +842,12 @@
     -39.0
    ],
    "rect": [
-    779,
-    1128,
+    412,
+    929,
     142,
     85
    ],
-   "atlas": "brask_landed",
+   "atlas": "brask_move",
    "source": "blender/pixel_ships/brask.py",
    "lay": "hull",
    "lay_on": "brask_landed"
@@ -866,8 +874,8 @@
     -39.0
    ],
    "rect": [
-    0,
-    1280,
+    182,
+    550,
     142,
     85
    ],

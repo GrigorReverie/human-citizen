@@ -98,8 +98,9 @@ func _process(delta: float) -> void:
 			want = cur
 	if cur >= 0 and cur < list.size() and list[cur].has("ship") and want == cur and _cut_on != "" and _cut_on != main.ship_cut():
 		_show_cut(list[cur])                    # her ramp has folded: the cutaway with it up (or down)
+	var fs: float = ShipAloft.ROOF_S if main.aloft != null and main.aloft.phase in ["close", "open"] else FADE
 	if want != cur:
-		fade = maxf(fade - delta / FADE, 0.0)
+		fade = maxf(fade - delta / fs, 0.0)
 		if fade < 1.0:
 			_outside_shown(true)
 		if fade <= 0.0:
@@ -117,7 +118,7 @@ func _process(delta: float) -> void:
 			_mist(cur >= 0 and list[cur].has("cave"))
 			_set_globals()
 	elif cur >= 0:
-		fade = minf(fade + delta / FADE, 1.0)
+		fade = minf(fade + delta / fs, 1.0)
 		if fade >= 1.0:
 			_outside_shown(false)
 	var dg := 0.0

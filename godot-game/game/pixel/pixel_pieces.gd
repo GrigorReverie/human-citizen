@@ -534,6 +534,7 @@ func done_with(list: Array) -> void:
 ## 12-31 close_r > 0: he is zoomed in where fine pictures wait (ZoomDetail): what stands further off than this (m) lets its
 ## pictures go to make room, and they come back one at a time as he zooms out or walks up to them
 var close_r := 0.0
+var close_more := {}                # atlas -> m: pictures far bigger than the spot they are laid at (a ship), held that much longer
 var _held_back := {}                # atlas -> true: let go for the close view
 
 func making_room() -> bool:
@@ -541,6 +542,8 @@ func making_room() -> bool:
 
 
 var _stream_t := 0.0
+var lead := 160.0                    # m past the reach where a set of pictures is fetched (valley_main)
+
 func stream(focus: Vector2, reach: float, dt: float) -> void:
 	_stream_t += dt
 	if _stream_t < 0.25:
@@ -559,9 +562,9 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			var mi: MultiMeshInstance3D = e[0]
 			if not is_instance_valid(mi):
 				continue
-			var near: bool = d < reach + 160.0 and (close_r <= 0.0 or _any_near(e[5], focus, close_r))
+			var near: bool = d < reach + lead and (close_r <= 0.0 or _any_near(e[5], focus, close_r + float(close_more.get(e[2], 0.0))))
 			mi.visible = near and (_atlas_on.get(e[2], false) or not _held_back.has(e[2]))
-			if near or close_r <= 0.0 and d < reach + 250.0:
+			if near or close_r <= 0.0 and d < reach + lead + 90.0:
 				near_atlas[e[2]] = true
 			elif close_r > 0.0 and _atlas_on.get(e[2], false):
 				let_go[e[2]] = true
@@ -579,7 +582,7 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		for c in chunks[k].get_children():
 			if c is MultiMeshInstance3D and c.has_meta("real_atlas") and not String(c.get_meta("atlas")).contains("|"):
 				var a: String = c.get_meta("real_atlas")
-				if close_r > 0.0 and not _any_near(c.get_meta("spots"), focus, close_r):
+				if close_r > 0.0 and not _any_near(c.get_meta("spots"), focus, close_r + float(close_more.get(a, 0.0))):
 					if c.visible:
 						c.visible = false
 						c.set_meta("far_off", true)
@@ -718,7 +721,8 @@ func look_close(cam: Camera3D, own: Variant) -> void:
 			if stay.has(a):
 				continue
 			if str(k) == str(own):
-				_own_atlas = a
+				if _own_atlas == "":         # (her body comes first; what moves on her may lie on another sheet)
+					_own_atlas = a
 				continue
 			if not _close_at.has(a):
 				_close_at[a] = []
