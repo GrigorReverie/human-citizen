@@ -316,8 +316,7 @@ body:not(.hcv3-go) #hcp i{display:none!important}
   };
 })();
 </script>
-<!--HCFB-->
-<!-- Test builds only (Grigor 12-21 04:41Z): a NOTE button over the game. It grabs this frame (or a film strip until STOP)
+<!--HCFB--><!-- Test builds only (Grigor 12-21 04:41Z): a NOTE button over the game. It grabs this frame (or a film strip until STOP)
      plus where he is from the game (pixel/feedback.gd), takes a typed or spoken note (the phone keyboard's mic) and
      sends it: the picture as an asset, the whole report as a db row (feedback/<id>), the note to Claude.
      12-23 (Grigor: "When I make a note and I record, I want to record a voice ... seeing what is being typed ... it
@@ -369,7 +368,9 @@ body:not(.hcv3-go) #hcp i{display:none!important}
  var shot = null, state = {}, frames = 1, busy = false, recTimer = 0, recTick = 0, recOn = false, recT0 = 0;
  var recBtn = $('hcfb-rec'), talkBtn = $('hcfb-talk'), live = $('hcfb-live');
  var caps = {db: null, assets: null, comments: null};
- window.hcFb = { ready: function(){ btn.style.display = 'flex'; } };
+ window.hcFb = { ready: function(){ btn.style.display = 'flex'; },
+  // bugs the game reports by itself (pixel/play/bug_reports.gd): only kept, nobody is told
+  report: function(s){ try { if (caps.db) caps.db.doc('reports/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)).set(JSON.parse(s)).catch(function(){}); } catch (e) {} } };
  function useCaps(){
   if (!window.claude || !window.claude.use) return;
   ['db', 'assets', 'comments'].forEach(function(n){ window.claude.use(n).then(function(x){ caps[n] = x; }, function(){}); });
@@ -529,7 +530,6 @@ body:not(.hcv3-go) #hcp i{display:none!important}
  });
 })();
 </script>
-
 <!--/HCFB-->
 <div id="hcv3-ver"></div>
 <script>// NOTE in the offline copy: this page has no line to Claude, so SAVE keeps the note, its picture and where he was on the
