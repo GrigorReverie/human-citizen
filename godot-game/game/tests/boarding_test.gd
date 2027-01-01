@@ -19,7 +19,7 @@ func _initialize():
 		if a.begins_with("out="):
 			out = a.substr(4)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "16.5", "time_run": "0", "at": "-6,40", "zoom": "24", "hud": "0"})
+	main.set_meta("opts", {"t": "16.5", "time_run": "0", "at": "-6,40", "zoom": "24", "hud": "0", "ship": "brask"})
 	root.add_child(main)
 
 func shot(n: String) -> void:

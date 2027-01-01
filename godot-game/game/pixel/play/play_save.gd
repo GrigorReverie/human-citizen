@@ -14,6 +14,8 @@ extends RefCounted
 ## a fresh game (the old save is deleted).
 
 const PATH := "user://v3_save.json"
+const TMP := PATH + ".tmp"
+const BEFORE := "user://v3_save_before.json"      ## the save before this one: what he gets back if the newest is torn
 const VERSION := 1
 const AUTO_S := 15.0
 ## link options that place things themselves: a link with any of these is a test or a photo, not a game to continue
@@ -24,6 +26,9 @@ var loaded := {}             ## what was read at start (empty = a new game)
 var sections := {}           ## key -> [getter Callable() -> Variant, setter Callable(Variant)]
 var last_saved := 0.0        ## unix time of the last write
 var writes := 0
+var rescued := ""            ## the file the game was read from, when the save itself was missing or torn
+var refused := ""            ## why the last write was not made ("" = it was)
+var _last := {}              ## section -> what it held in the last good write
 
 
 ## Decide whether this run saves, and read the old save into the link options before the valley is built.
@@ -43,8 +48,10 @@ func pre_load(opts: Dictionary, in_test: bool) -> bool:
 	if d.is_empty():
 		return false
 	loaded = d
+	for k in d:
+		_last[k] = d[k]
 	var c: Dictionary = d.get("captain", {})
-	if c.has("x"):
+	if c.get("x") != null and c.get("z") != null:
 		opts["at"] = "%f,%f" % [float(c["x"]), float(c["z"])]
 	if d.has("hour"):
 		opts["t"] = str(float(d["hour"]))
@@ -61,44 +68,82 @@ func pre_load(opts: Dictionary, in_test: bool) -> bool:
 	return true
 
 
+## his game: the save, or if the phone died while it was being written, what stands next to it
 func read() -> Dictionary:
-	if not FileAccess.file_exists(PATH):
+	rescued = ""
+	for p in [PATH, TMP, BEFORE]:
+		var d := _read_one(p)
+		if not d.is_empty():
+			if p != PATH:
+				rescued = p
+				push_warning("save: %s is missing or torn, read %s" % [PATH, p])
+			return d
+	return {}
+
+
+func _read_one(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
 		return {}
-	var f := FileAccess.open(PATH, FileAccess.READ)
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {}
-	var v = JSON.parse_string(f.get_as_text())
+	var txt := f.get_as_text()
 	f.close()
-	if typeof(v) != TYPE_DICTIONARY or int(v.get("v", 0)) < 1:
+	var js := JSON.new()                  # (parse_string would print an error for a torn file)
+	if js.parse(txt) != OK or typeof(js.data) != TYPE_DICTIONARY or int(js.data.get("v", 0)) < 1:
 		return {}
-	return v
+	return js.data
 
 
 func write(d: Dictionary) -> bool:
 	if not on:
 		return false
+	# a place that is no number would load as a broken game for good: better the save from a moment ago
+	var c: Dictionary = d.get("captain", {})
+	for k in ["x", "z"]:
+		if c.has(k) and not is_finite(float(c[k])):
+			return _no("the captain's place is no number")
 	d["v"] = VERSION
 	d["at"] = Time.get_unix_time_from_system()
 	for k in sections:
 		var g: Callable = sections[k][0]
 		if g.is_valid():
 			d[k] = g.call()
-	var tmp := PATH + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
+			# a system that broke gives nothing: what it held last stays, so one fault never empties his bag or his jobs
+			if d[k] == null and _last.get(k) != null:
+				d[k] = _last[k]
+				push_warning("save: '%s' gave nothing, kept what it held" % k)
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
 	if f == null:
-		return false
-	f.store_string(JSON.stringify(d))
+		return _no("cannot open %s" % TMP)
+	var whole := f.store_string(JSON.stringify(d))
+	f.flush()
+	whole = whole and f.get_error() == OK
 	f.close()
-	# replace in one step so a phone that dies mid-write keeps the previous save
 	var dir := DirAccess.open("user://")
-	if dir == null:
-		return false
-	if dir.file_exists(PATH.get_file()):
-		dir.remove(PATH.get_file())
-	dir.rename(tmp.get_file(), PATH.get_file())
+	if not whole or dir == null:          # the phone is full: the save he has stays as it is
+		if dir != null:
+			dir.remove(TMP.get_file())
+		return _no("the phone took only part of it")
+	# the old save steps aside, the new one takes its name: at every moment one whole save is there, and read() finds it
+	if dir.file_exists(PATH.get_file()) and rescued == "":
+		dir.rename(PATH.get_file(), BEFORE.get_file())
+	if dir.rename(TMP.get_file(), PATH.get_file()) != OK:
+		return _no("cannot name the new save")
+	refused = ""
+	rescued = ""                          # (a torn one is written over, never kept as the one before)
+	for k in sections:
+		_last[k] = d[k]
 	last_saved = d["at"]
 	writes += 1
 	return true
+
+
+func _no(why: String) -> bool:
+	if why != refused:
+		push_warning("save not written: " + why)
+	refused = why
+	return false
 
 
 # ------------------------------------------------------------------ his real game, put aside while he tests (V3Testing)
@@ -111,7 +156,7 @@ func has_copy() -> bool:
 
 ## the save as it was last written, put aside; read back once to be sure that it is whole
 func keep_copy() -> bool:
-	if read().is_empty() or DirAccess.copy_absolute(PATH, COPY) != OK:
+	if _read_one(PATH).is_empty() or DirAccess.copy_absolute(PATH, COPY) != OK:
 		return false
 	if copy_head().is_empty():
 		drop_copy()
@@ -135,8 +180,9 @@ var _head_t := 0
 
 ## the copy is the save again; it only goes once that has worked
 func restore_copy() -> bool:
-	if copy_head().is_empty() or DirAccess.copy_absolute(COPY, PATH) != OK or read().is_empty():
+	if copy_head().is_empty() or DirAccess.copy_absolute(COPY, PATH) != OK or _read_one(PATH).is_empty():
 		return false
+	_forget([TMP, BEFORE])               # (those are the test game's)
 	drop_copy()
 	return true
 
@@ -148,10 +194,16 @@ func drop_copy() -> void:
 
 
 func wipe() -> void:
-	var dir := DirAccess.open("user://")
-	if dir != null and dir.file_exists(PATH.get_file()):
-		dir.remove(PATH.get_file())
+	_forget([PATH, TMP, BEFORE])
 	loaded = {}
+	_last = {}
+	rescued = ""
+
+
+func _forget(paths: Array) -> void:
+	for p in paths:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
 
 
 ## A gameplay system adds its own part of the save: getter returns plain data (dictionaries, arrays, numbers, strings),

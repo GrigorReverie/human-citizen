@@ -129,20 +129,23 @@ func _process(_d) -> bool:
 				main._stick = Vector2.ZERO
 				var steps := 0
 				for n in main.play.sound.heard:
-					if String(n).begins_with("step_"):
+					if String(n).begins_with("step_") or String(n).begins_with("st_"):      # st_ = the sound pack's own steps
 						steps += int(main.play.sound.heard[n])
 				ok(steps >= 4, "footsteps heard (%d: %s)" % [steps, str(main.play.sound.heard)])
-				ok(main.play.sound.heard.has("step_hard"), "hard steps on the pad")
+				ok(main.play.sound.heard.has("step_hard") or main.play.sound.heard.has("st_hard"), "hard steps on the pad")
 				ok(main.play.sound.snapshot()["wind"] > 0.01, "valley wind (%.3f)" % main.play.sound.snapshot()["wind"])
 				var cx := 200.0
 				var cz := ValleyMap.creek_z(cx)
 				main.captain.position = Vector3(cx, main.ground.height_at(cx, cz - 4.0), cz - 4.0)
 			if k == 520:
 				ok(main.play.sound.snapshot()["lap"] > 0.05, "creek laps (%.3f)" % main.play.sound.snapshot()["lap"])
-				var d: Vector3 = main.scatter.doors[0] if main.scatter.doors.size() > 0 else Vector3(108, 0, -20)
-				main.captain.position = Vector3(d.x + 3, main.ground.height_at(d.x + 3, d.z + 3), d.z + 3)
+				# (the town's hum comes from its generators and boxes since the sound pack, not from one bed)
+				main.captain.position = Vector3(124, main.ground.height_at(124, 5), 5)
 			if k == 640:
-				ok(main.play.sound.snapshot()["hum"] > 0.02, "town hums (%.3f)" % main.play.sound.snapshot()["hum"])
+				var hum := 0.0
+				for n in ["genset", "hum_box"]:
+					hum = maxf(hum, float(main.play.sound.life.loops[n]["v"]))
+				ok(hum > 0.02, "town hums (%.3f)" % hum)
 				var c := PixelPlay.cave_mouth() + Vector2(0, 8)
 				main.captain.position = Vector3(c.x, main.ground.height_at(c.x, c.y), c.y)
 			if k == 760:

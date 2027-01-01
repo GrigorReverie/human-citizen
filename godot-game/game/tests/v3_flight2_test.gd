@@ -156,7 +156,7 @@ func _process(_d):
 			main.ui_press("land")
 		1900:
 			ok(core.mode == "hover" or core.locked(), "LAND in FLIGHT: she hands back to hover first")
-		2800:
+		3300:                               # (she comes down from some 300 m, slower since the quiet flight)
 			ok(main.flight.phase == "ground", "and comes down (phase %s)" % main.flight.phase)
 			print("DONE fails=%d" % fails)
 			quit(1 if fails > 0 else 0)

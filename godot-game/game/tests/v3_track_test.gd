@@ -77,7 +77,7 @@ func _process(_d) -> bool:
 		ok(absf(rv.speed) > 4.0, "she drives (%.1f m/s)" % rv.speed)
 		ok(rv._load[0].x > 0.7 and rv._load[1].x > 0.7, "sand sticks to the tyres (%.2f)" % rv._load[0].x)
 		var bt := Basis(Vector3.UP, rv.heading)
-		var w: Vector3 = rv.position + bt * Vector3(-2.5, 0, 1.12)
+		var w: Vector3 = rv.position + bt * Vector3(-rv.RUT, 0, rv.TRACK)          # (whichever rover it is)
 		ok(press(Vector2(w.x, w.z)).g > 0.8, "and she presses ruts into it (%.2f)" % press(Vector2(w.x, w.z)).g)
 	if f == 81:
 		put(-29, -27, 0.0)

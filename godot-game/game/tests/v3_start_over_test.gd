@@ -12,8 +12,7 @@ func ok(c: bool, what: String) -> void:
 	fails += 0 if c else 1
 
 func _initialize():
-	if FileAccess.file_exists(PlaySave.PATH):
-		DirAccess.remove_absolute(PlaySave.PATH)
+	PlaySave.new().wipe()
 	change_scene_to_file("res://pixel/pixel_valley.tscn")
 
 func _process(_d):

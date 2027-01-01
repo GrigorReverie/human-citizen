@@ -175,6 +175,7 @@ func _ready() -> void:
 	ground.sink = func(x: float, z: float) -> float: return scatter.cave_sunk(x, z) if scatter != null else 0.0
 	ground.sink_rect = CaveSite.rect.grow(4.0)
 	ground.wide_on = opts.get("wide", "1") != "0"    # the land round the valley (pixel/wide/)
+	ground.corner_on = opts.get("corner", "1") != "0"
 	if ground.wide_on and opts.get("planet", "1") != "0":      # and the whole planet round that (pixel/planet/; link planet=0: none)
 		ground.planet = Planet.new()
 		_planet_start(pre_save)
