@@ -4599,6 +4599,9 @@ func ui_device_press(id: String) -> void:
 		"t_health":
 			hud.device.close()
 			feedback.health.open()
+		"t_rover":
+			hud.device.close()
+			load("res://pixel/play/rover_check.gd").toggle(self)
 		"t_readout":
 			show_readout = not show_readout
 		"c_move":
