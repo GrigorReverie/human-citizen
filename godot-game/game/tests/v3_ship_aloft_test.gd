@@ -2,10 +2,10 @@ extends SceneTree
 ## He walks about in the Brask while Ines flies her (Grigor 12-31): the land is not drawn, her inside keeps its landed way
 ## round, the crew stay where they are; he sits down and the view goes out, she turns to her real heading, the land comes
 ## up; he gets up in flight and it is the same backwards; she lifts and lands with him on his feet.
-## godot --headless --fixed-fps 30 --path . -s tests/v3_ship_aloft_test.gd [-- part=trip|seat|far|save]   [shots=<dir>]
+## godot --headless --fixed-fps 30 --path . -s tests/v3_ship_aloft_test.gd [-- part=trip|seat|far|save|life]   [shots=<dir>]
 var main
 var part := ""
-var parts := ["trip", "seat", "far", "save"]
+var parts := ["trip", "seat", "far", "save", "life"]
 var shots := ""
 var fails := 0
 var f := 0
@@ -20,6 +20,8 @@ var px := 0.0
 var mem := {}
 var trace := false
 var town := false
+var day := false
+var mem_on := false
 
 func ok(c: bool, what: String) -> void:
 	print(("PASS " if c else "FAIL ") + part + ": " + what)
@@ -30,6 +32,10 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("part="):
 			parts = [a.trim_prefix("part=")]
+		if a == "mem":
+			mem_on = true
+		if a == "day":
+			day = true
 		if a == "town":
 			town = true
 		if a == "trace":
@@ -54,7 +60,7 @@ func boot(more: Dictionary) -> void:
 	var o := {"time_run": "0", "folk": "0", "wx": "0", "ship": "brask", "steps": "1", "welcome": "0", "t": "10", "at": "-40,9", "squad": "pick"}
 	o.merge(more, true)
 	if town:
-		o.merge({"folk": "1", "fleet": "1", "t": "20.4"}, true)
+		o.merge({"folk": "1", "fleet": "1", "t": "20.4" if not day else "9.2"}, true)
 	main.set_meta("opts", o)
 	root.add_child(main)
 
@@ -68,7 +74,7 @@ func inside(lv: String, x: float, z: float) -> void:
 var _n := 0
 func film() -> void:
 	if shots != "":                          # (drawing is slow here: only what will be looked at; needs --fixed-fps)
-		RenderingServer.render_loop_enabled = main.aloft.phase != "" or f % 30 < 4
+		RenderingServer.render_loop_enabled = main.aloft.phase != "" or f % 15 < 3
 	if shots == "" or main.aloft.phase == "":
 		_n = 0
 		return
@@ -145,6 +151,10 @@ func _process(_d: float) -> bool:
 		return false
 	watch()
 	film()
+	if trace and f % 30 == 0:
+		if f % 90 == 0:
+			print("ATL " + str(main.pieces._atlas_on.keys().filter(func(a): return main.pieces._atlas_on[a])))
+		print("MEM f%d step %d '%s' on %s %.0f MB" % [f, step, main.aloft.phase, main.aloft.on, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	if trace and main.aloft.phase == "board" and f % 15 == 0:
 		print("TR board t %.1f ramp %s %.1f on '%s' rook %s kaia %s boarding %s: %s" % [main.aloft._t, main.ramp_open, main._ramp_move, main._on_ramp(), main.play.crew.home["Rook"]["node"].global_position - main._ship_at, main.play.crew.home["Kaia"]["node"].global_position - main._ship_at, main.play.crew.yard.boarding(), str(main.play.crew.home.keys().filter(func(n): return not main.play.crew.yard.inside(n)))])
 	if trace and not main._auto.is_empty() and main._auto[0]["k"] == "move":
@@ -154,6 +164,7 @@ func _process(_d: float) -> bool:
 		"seat": seat()
 		"far": far()
 		"save": save()
+		"life": life()
 	return false
 
 # ------------------------------------------------------------------ up, over and down, all on his feet
@@ -228,6 +239,12 @@ func trip() -> void:
 
 # ------------------------------------------------------------------ out of the seat in the air, and back into it
 func seat() -> void:
+	if step == 8:                                  # (link mem: how much the picture weighs, flying on at the same height)
+		if f % 400 == 0:
+			main.core.pilot = false
+		if s() > 14.0:
+			end()
+		return
 	match step:
 		0:
 			inside("up", 20.0, 0.0)
@@ -297,7 +314,11 @@ func seat() -> void:
 		6:
 			if s() > 2.0:
 				ok(not main.core.pilot and main.core.speed() > 2.0, "his stick has her again (%.1f m/s, pilot %s, stick %s, his %s)" % [main.core.speed(), main.core.pilot, main._stick, main.core.L])
-				end()
+				if mem_on:
+					main._stick = Vector2.ZERO
+					go(8)
+				else:
+					end()
 
 # ------------------------------------------------------------------ a long way: the world's numbers step back under him
 func far() -> void:
@@ -381,3 +402,65 @@ func save() -> void:
 			ok(last.distance_to(mem["at"]) < 0.6 and absf(main.core.y - float(mem["y"])) < 15.0, "where he stood, as high as she was (%.2f m off, %.0f m)" % [last.distance_to(mem["at"]), main.core.y])
 			shot("loaded")
 			end()
+
+# ------------------------------------------------------------------ everything aboard works in the air as on the ground
+var spots := [["up", 18.0, 0.0], ["up", -8.1, -1.2], ["up", 4.0, 0.0], ["main", -12.0, 1.0], ["main", 2.0, 0.0], ["main", 9.0, 0.0]]
+var i := 0
+var had := {}
+
+## what he can tap within reach of here, by id, plus the ring on himself
+func offers() -> Array:
+	var out := []
+	for m in main.play.markers():
+		for it in m.get("items", []):
+			out.append(String(it[1]))
+	for r in main.ring_items("me"):
+		if r is Dictionary and r.has("id"):
+			out.append("ring:" + String(r["id"]))
+	out.sort()
+	return out
+
+func life() -> void:
+	match step:
+		0, 2:
+			if s() < 0.3:
+				return
+			if s() < 1.2:
+				if f % 30 == 12 or main.captain.position.distance_to(main._ship_at + Vector3(spots[i][1], 0, spots[i][2])) > 9.0:
+					inside(spots[i][0], spots[i][1], spots[i][2])
+				return
+			var o := offers()
+			if step == 0:
+				had[i] = o
+			else:
+				var gone: Array = had[i].filter(func(x): return not x in o)
+				var new: Array = o.filter(func(x): return not x in had[i])
+				if trace:
+					print("TR %s had %s" % [spots[i], had[i]])
+				ok(gone.all(func(x): return x.ends_with(":ground") or "ramp" in x or x.begins_with("crew")), "%s in the air: all he can do there on the ground (%d things; gone %s, new %s)" % [spots[i], had[i].size(), gone, new])
+			t0 = f
+			i += 1
+			if i >= spots.size():
+				i = 0
+				if step == 0:
+					main.aloft.lift()
+					go(1)
+				else:
+					go(3)
+		1:
+			if main.aloft.on and main.flight.alt > 40.0:
+				go(2)
+			else:
+				stuck("she never lifted")
+		3:
+			if f - t0 == 1:
+				had["h"] = main.play.hours() if main.play.has_method("hours") else main.play.world.hours()
+				had["e"] = [main.play.body.food, main.play.body.water] if main.play.body.get("food") != null else []
+				print("   ", main.play.body.sleep())
+				clear_jumps()
+			if s() > 4.0:
+				var h: float = main.play.hours() if main.play.has_method("hours") else main.play.world.hours()
+				ok(h - float(had["h"]) > 1.0, "he sleeps aboard while she flies (%.1f h)" % (h - float(had["h"])))
+				ok(main.aloft.on and main.captain.visible and main.core.pilot and main.flight.alt > 30.0, "and wakes in her, still in the air (%.0f m)" % main.flight.alt)
+				ok(main.play.crew.posts.markers().size() >= 0 and crew_jump < 0.3, "the crew go on with their lives (%.2f m)" % crew_jump)
+				end()

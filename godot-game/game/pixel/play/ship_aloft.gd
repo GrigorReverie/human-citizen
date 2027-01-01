@@ -220,6 +220,7 @@ func _to_air() -> void:
 	main.ship.gear = body.gear
 	main.ship.tilt = 1.0
 	main._rover_away()
+	main.pieces.done_with(main.pieces.mats.keys().filter(func(a): return a == main.sk.pic_atlas or String(a).begins_with(main.sk.decks._pre + "_")))
 	turn_k = 0.0
 	main._up_there()
 	_go("turn")

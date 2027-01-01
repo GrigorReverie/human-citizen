@@ -514,6 +514,14 @@ func _need(a: String) -> void:
 	_atlas_on[a] = true
 
 
+## these will not be wanted again soon: gone at the next look round unless something still uses them (ShipAloft: her rooms
+## and the land below at once were 255 MB)
+func done_with(list: Array) -> void:
+	for a in list:
+		if _atlas_on.get(a, false):
+			_atlas_idle[a] = 99.0
+
+
 ## Grigor 12-23 (video memory 255-260 MB at Halden and the farm, budget 256): every atlas and every landmark's shadow
 ## card used to stay in video memory wherever he was, the forest's and the wreck's 1 km away included. Now the split
 ## chunk's cells show within reach (+ a margin), cards far away let their picture go, and an atlas nothing near has
