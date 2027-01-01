@@ -67,7 +67,7 @@ float trail_age(float enc) {
 	return mod(trail_rect.w - enc * 255.0 + 512.0, 256.0);
 }
 
-// tyre tracks and footprints: full for two minutes, gone by four
+// tyre tracks and footprints: full for two minutes, lasts by four
 float trail_track(vec2 xz) {
 	vec4 t = trail_at(xz);
 	return t.g * (1.0 - smoothstep(110.0, 230.0, trail_age(t.r))) * trail_fade(xz);
@@ -171,8 +171,8 @@ vec4 trail_prints_at(vec2 xz, float damp, out float own, out vec4 who) {
 			float age = trail_age(T.r);
 			float ld = hoof ? 0.0 : float((code - 96) % 8);
 			// (water a boot brought in dries within a minute, laid grass stands up again)
-			float gone = kd == 8 && ld > 5.5 && ld < 6.5 ? 1.0 - smoothstep(8.0, 40.0, age) : (kd == 5 ? 1.0 - smoothstep(25.0, 110.0, age) : 1.0 - smoothstep(110.0, 230.0, age));
-			float st = min(T.g * 1.8, 1.0) * gone * fade;
+			float lasts = kd == 8 && ld > 5.5 && ld < 6.5 ? 1.0 - smoothstep(8.0, 40.0, age) : (kd == 5 ? 1.0 - smoothstep(25.0, 110.0, age) : 1.0 - smoothstep(110.0, 230.0, age));
+			float st = min(T.g * 1.8, 1.0) * lasts * fade;
 			if (st <= 0.0) {
 				continue;
 			}
