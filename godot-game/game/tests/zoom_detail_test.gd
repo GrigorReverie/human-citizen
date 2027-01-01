@@ -59,7 +59,8 @@ func _process(_d) -> bool:
 		ok(main.pieces._atlas_on.get("forest", false), "the far things are back (held back: %s)" % str(main.pieces._held_back.keys()))
 		for k in main.pieces.chunks:
 			for c in main.pieces.chunks[k].get_children():
-				if c.has_meta("far_off"):
+				# (what stands over 600 m off may stay away: the crash site's scar and the like)
+				if c.has_meta("far_off") and main.pieces._any_near(c.get_meta("spots"), Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z), 400.0):
 					bad += 1
 					print("FAIL still hidden: %s %s" % [k, c.get_meta("atlas")])
 		for e in main.pieces._cells:

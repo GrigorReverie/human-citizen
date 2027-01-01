@@ -267,7 +267,9 @@ func _capture() -> void:
 		if buf.size() > 1000:
 			break
 		buf = img.save_png_to_buffer() if attempt == 3 else PackedByteArray()
-	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(state()), 1)
+	var st := state()
+	st["memory"] = MemTally.take(get_tree().root)      # (the grab is done: the short halt of counting isn't in the picture)
+	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(st), 1)
 
 
 ## Grigor 12-23 ("it stops only when I stop it recording"): a recording runs until the page's STOP (hcFbStop), not
