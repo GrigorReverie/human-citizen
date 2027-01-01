@@ -998,6 +998,8 @@ def make(name, sc, tmp):
         T.WEARS[name] = L.WEARS[style]
     T.KINDS[name] = (go, ["walk_under"] if item in UNDER else [], fw, fd)
     c = T.build_one(name, sc, tmp)
+    if "h" not in c:                     # (close.py: colour alone)
+        return c
     c.update(style=style, of=item, whole=False, real_h=c["h"], kind="prop", size=size)
     return c
 

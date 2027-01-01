@@ -471,8 +471,13 @@ def _init(self, _old=T.B.__init__):
 T.B.__init__ = _init
 
 
+ALIVE = [True]             # off for the styles: their walls are laid stone by stone and leaf by leaf already
+
+
 def alive():
     import zlib
+    if not ALIVE[0]:
+        return
     for i, ob in enumerate([o for o in bpy.context.scene.objects if o.type == "MESH" and o.data.materials]):
         k = grown(ob.data.materials[0].name)
         if not k or len(ob.data.vertices) < 20 or min(ob.dimensions) < .05 and k == "rock":
@@ -532,7 +537,17 @@ def keep(name, a, col, nv, hh, aor, cw, ch, anchor_px):
 def main():
     OUT[0] = sys.argv[1]
     os.makedirs(OUT[0], exist_ok=True)
-    T.MPP, T.SS, C.SS = MPP, 2, 2
+    L = I = None
+    if sys.argv[2].startswith("rc_"):            # his own camp, drawn at 3.5 cm (campkit.py has a kit of its own)
+        was = (T.MPP, T.TOP_MPP)
+        importlib.import_module("campkit")
+        T.MPP, T.TOP_MPP = was
+        fine = 0.035 / 3
+    else:
+        fine = MPP
+    if "+" in sys.argv[2]:                       # a building style's own (layers.py) and its people's things (items.py)
+        L, I = importlib.import_module("layers"), importlib.import_module("items")
+    T.MPP, T.SS, C.SS = fine, 2, 2
     C.CLOSE[0], T.CLOSE_ONLY[0] = surface, keep
     sc = C.reset()
     tmp = "/tmp/close_%d.exr" % os.getpid()
@@ -540,6 +555,12 @@ def main():
         cut = n.endswith("_cut")
         t = time.time()
         if os.path.exists(os.path.join(OUT[0], n + ".npz")) and "--again" not in sys.argv:
+            continue
+        if "+" in n:
+            ALIVE[0] = False
+            base, style = n.split("+")
+            c = I.make(n, sc, tmp) if base in I.ITEMS else L.make(base, style, L.SLOTS, sc, tmp, whole=base not in T.INSIDE)
+            print(n, c["col"].shape[1], "x", c["col"].shape[0], "%.0f s" % (time.time() - t), flush=True)
             continue
         if (n[:-4] if cut else n) not in T.KINDS:
             print("NOT IN THE KIT", n, flush=True)
