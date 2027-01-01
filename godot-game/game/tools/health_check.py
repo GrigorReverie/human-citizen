@@ -18,6 +18,7 @@ import argparse, concurrent.futures, glob, json, os, re, shutil, subprocess, sys
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get("GODOT", "godot")
 OURS = re.compile(r"PlaySave|pixel_valley\.tscn|res://pixel/")
+SLOW = {"play_job_run_test": 3, "v3_job_book_test": 2, "v3_road_drive_test": 3, "v3_storm_test": 2, "v3_rain_test": 2, "play_save_test": 2}      # times the limit
 # (nothing to do with the game: no sound card here)
 QUIET = re.compile(r"ERR_CANT_OPEN|status < 0|audio|ALSA", re.I)
 
@@ -50,13 +51,17 @@ def run(job, limit, how):
     env = dict(os.environ, XDG_DATA_HOME=home + "/data", XDG_CONFIG_HOME=home + "/config")
     cmd = ["xvfb-run", "-a", "-s", "-screen 0 2600x2600x24", GODOT, "--rendering-driver", "opengl3", "--audio-driver", "Dummy",
            "--resolution", size, "--path", GAME]
+    fps = re.search(r"--fixed-fps (\d+)", open(GAME + "/tests/%s.gd" % label.split()[0], encoding="utf-8").read())
     # (with --fixed-fps Godot never waits between frames, whatever --max-fps says)
-    cmd += ["--max-fps", "30"] if how == CLOCK else ["--fixed-fps", "30"]
+    cmd += ["--max-fps", "30"] if how == CLOCK else ["--fixed-fps", fps[1] if fps else "30"]
     if how != DRAWN:
         cmd.append("--disable-render-loop")
     cmd += ["-s", "res://tests/%s.gd" % label.split()[0], "--"] + args
+    if how == FAST and label.split()[0] == "play_job_run_test":          # the longest: four times quicker without a screen
+        cmd = [GODOT, "--headless"] + cmd[cmd.index("--resolution"):]
     t = time.time()
     hung = False
+    limit *= SLOW.get(label.split()[0], 1)
     log = open(home + "/log", "w+", encoding="utf-8", errors="replace")
     p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
     try:

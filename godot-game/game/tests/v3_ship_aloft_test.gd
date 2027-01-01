@@ -300,7 +300,7 @@ func seat() -> void:
 			clear_jumps()
 			go(5)
 		5:
-			for k in [["close", 0.9, "4_seated_zoom_out"], ["turn", 0.8, "5_she_turns"], ["show", 1.2, "6_land_comes_up"]]:
+			for k in [["close", 0.9, "s4_seated_zoom_out"], ["turn", 0.8, "s5_she_turns"], ["show", 1.2, "s6_land_comes_up"]]:
 				if main.aloft.phase == k[0] and not main.has_meta(k[2]) and main.aloft._t > k[1]:
 					main.set_meta(k[2], 1)
 					shot(k[2])
