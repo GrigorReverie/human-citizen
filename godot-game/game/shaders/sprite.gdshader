@@ -87,6 +87,9 @@ void fragment() {
 	if (c.a < 0.5) {
 		discard;
 	}
+#ifdef PLAIN                            // (pixel/app_start.gd)
+	ALBEDO = c.rgb * 0.8;
+#else
 	vec3 t = texture(nrm, uv).rgb;
 	vec2 nxy = t.xy * 2.0 - 1.0;
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
@@ -243,4 +246,5 @@ void fragment() {
 		lit = base * vec3(1.0, 0.96, 0.9) * (0.98 + 0.2 * n.y + 0.1 * nz);
 	}
 	ALBEDO = lit;
+#endif
 }

@@ -300,6 +300,9 @@ void fragment() {
 	if (gone_v.x > 0.0 && bayer < gone_v.x && t.b * hgt >= gone_v.y) {
 		discard;
 	}
+#ifdef PLAIN                            // (pixel/app_start.gd: the picture as it is, no light)
+	ALBEDO = c.rgb * 0.8;
+#else
 	vec2 nxy = t.xy * 2.0 - 1.0;
 	nxy.x *= sign(nflip + 0.0001);
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
@@ -634,5 +637,6 @@ void fragment() {
 	}
 #endif
 	ALBEDO = px_grade(o, far);
+#endif
 #endif
 }
