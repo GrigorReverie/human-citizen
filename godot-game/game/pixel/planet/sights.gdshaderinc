@@ -65,10 +65,10 @@ void rv_cut(inout vec4 b, vec4 r, float half_w, vec4 p, float deep, float reach)
 
 // the sight of the square a spot lies in. t: where on its picture, metres from its middle; q: layer (0 = none here),
 // metres across, its foot's height, how flat its floor is laid; l: its liquid (Sights.LIQUIDS)
-bool sg_find(vec2 xz, out vec2 t, out vec4 q, out float l, out ivec2 at) {
+bool sg_find(vec2 xz, out vec2 t, out vec4 q, out float l, out ivec2 cell_at) {
 	ivec2 c = ivec2(floor(xz / SG_CELL));
-	at = ivec2((c.x & 31) * 4, c.y & 31);
-	vec4 a = texelFetch(smap, ivec3(at, 0), 0) * 255.0;
+	cell_at = ivec2((c.x & 31) * 4, c.y & 31);
+	vec4 a = texelFetch(smap, ivec3(cell_at, 0), 0) * 255.0;
 	int id = int(a.b + 0.5);
 	q = vec4(0.0);
 	t = vec2(0.0);
@@ -76,7 +76,7 @@ bool sg_find(vec2 xz, out vec2 t, out vec4 q, out float l, out ivec2 at) {
 	if (a.a < 0.5 || id != (((c.x >> 5) & 15) | (((c.y >> 5) & 15) << 4))) {
 		return false;
 	}
-	vec4 b = texelFetch(smap, ivec3(at + ivec2(1, 0), 0), 0) * 255.0;
+	vec4 b = texelFetch(smap, ivec3(cell_at + ivec2(1, 0), 0), 0) * 255.0;
 	int fl = int(b.b + 0.5);
 	q = vec4(floor(a.a + 0.5), b.a * 2.0, SG_H0 + (b.r * 256.0 + b.g) / SG_HQ, float(fl >> 4) / 15.0);
 	t = xz - vec2(c) * SG_CELL - a.rg * 2.0;
@@ -123,11 +123,11 @@ void sg_lay(inout vec4 b, vec2 t, vec4 q, bool big, bool flip) {
 	vec2 dm = -6.0 * s * (1.0 - s) / (0.20 * q.y * 0.5) * tt / max(length(tt), 0.01);
 	wet = (wet - 128.0) / 127.0;
 	float deep = max(wet, 0.0) * SG_DEEP;
-	float over = wet > 0.0 ? deep : wet * SG_DRY * 0.15;
+	float ovr = wet > 0.0 ? deep : wet * SG_DRY * 0.15;
 	float to = mix(b.x, q.z, q.w) + h.x - deep;
 	vec3 o = mix(b.xyz, vec3(to, b.yz * (1.0 - q.w) + h.yz), m);
 	o.yz += (to - b.x) * dm;
-	b = vec4(o, o.x + mix(b.w - b.x, over, smoothstep(0.35, 0.75, m)));
+	b = vec4(o, o.x + mix(b.w - b.x, ovr, smoothstep(0.35, 0.75, m)));
 }
 
 void sg_land(vec2 xz, inout vec4 b) {
@@ -142,10 +142,10 @@ void sg_land(vec2 xz, inout vec4 b) {
 	vec2 t;
 	vec4 q;
 	float l;
-	ivec2 at;
-	if (sg_find(xz, t, q, l, at)) {
+	ivec2 cell_at;
+	if (sg_find(xz, t, q, l, cell_at)) {
 		vec2 was = xz - t;
-		sg_lay(b, t, q, false, (int(texelFetch(smap, ivec3(at + ivec2(1, 0), 0), 0).b * 255.0 + 0.5) & 1) == 1);
+		sg_lay(b, t, q, false, (int(texelFetch(smap, ivec3(cell_at + ivec2(1, 0), 0), 0).b * 255.0 + 0.5) & 1) == 1);
 	}
 }
 
@@ -171,16 +171,16 @@ vec4 sg_ink(vec2 xz, out vec4 c1, out vec4 c2, out vec2 t) {
 		c2 = texelFetch(smap, ivec3(3, 40, 0), 0);
 	} else {
 		vec4 q;
-		ivec2 at;
+		ivec2 cell_at;
 		float l;
-		if (!sg_find(xz, t, q, l, at)) {
+		if (!sg_find(xz, t, q, l, cell_at)) {
 			return v;
 		}
 		size = q.y;
 		ba = textureLod(smap, vec3(t / size + 0.5, q.x), 0.0).ba;
 		v.z = l;
-		c1 = texelFetch(smap, ivec3(at + ivec2(2, 0), 0), 0);
-		c2 = texelFetch(smap, ivec3(at + ivec2(3, 0), 0), 0);
+		c1 = texelFetch(smap, ivec3(cell_at + ivec2(2, 0), 0), 0);
+		c2 = texelFetch(smap, ivec3(cell_at + ivec2(3, 0), 0), 0);
 	}
 	float wet = (ba.x * 255.0 - 128.0) / 127.0;
 	v.x = wet > 0.0 ? wet * SG_DEEP : wet * SG_DRY;

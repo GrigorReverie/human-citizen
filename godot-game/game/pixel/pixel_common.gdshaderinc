@@ -202,13 +202,13 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 			vec2 gw = fw * gl.x + rt * gl.y;
 			o.x = max(o.x, pin * st);
 			// loose ground kicked out past the toe: a spray of grains, more the softer the ground
-			float k = 0.0;
+			float kk = 0.0;
 			if (l.x > 0.12 && l.x < 0.32 && abs(l.y) < 0.03 + (l.x - 0.12) * 0.45) {
 				vec2 g = floor(xz / 0.06);
 				float hh = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
-				k = step(hh, soft * 0.9 * (1.0 - smoothstep(0.14, 0.32, l.x))) * 0.8;
+				kk = step(hh, soft * 0.9 * (1.0 - smoothstep(0.14, 0.32, l.x))) * 0.8;
 			}
-			o.y = max(o.y, max(rim, k) * st);
+			o.y = max(o.y, max(rim, kk) * st);
 			o.zw += gw * st;
 		}
 	}

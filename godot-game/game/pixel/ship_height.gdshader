@@ -17,12 +17,14 @@ global uniform vec4 hf_z;
 uniform float inst = 0.0;      // 1 = cards batched in a MultiMesh (pixel_pieces 12-24): y0 = the instance's origin - 22 m
                                // (or custom .b for an underside card), range = custom .r, flip = custom .g
 uniform float paged = 0.0;     // 1 = many pictures on one page (a planet's lands): which part of it rides in the instance's colour (texels)
+varying flat float bends;       // a tree: its shade bends in the wind (told to shadow_mask.gdshader in the blue)
 varying vec3 ci;
 varying flat vec4 part;
 
 void vertex() {
 	ci = vec3(y0, range, flip_xz);
 	part = COLOR;
+	bends = inst > 0.5 && INSTANCE_CUSTOM.a < 0.5 ? INSTANCE_CUSTOM.b : 0.0;
 	if (inst > 0.5) {
 		ci = vec3(INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.b : MODEL_MATRIX[3].y - 22.0, INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.g);
 	}
@@ -57,6 +59,11 @@ void fragment() {
 	v = max(v, 1.0);
 	float hi = floor(v / 256.0);
 	float lo = v - hi * 256.0;
-	vec3 c = vec3(hi / 255.0, lo / 255.0, 0.0);
+	vec3 c = vec3(hi / 255.0, lo / 255.0, bends);
 	ALBEDO = out_srgb > 0.5 ? to_lin(c) : c;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// (Metal draws these into numbers that lose nothing; the shadows are tuned to what the browser's 8 bits make of them)
+	c = c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
+	ALBEDO = floor(max(1.055 * pow(c, vec3(0.416666667)) - 0.055, vec3(0.0)) * 255.0 + 0.49) / 255.0;      // (.49: 55.508 becomes 55 there, or a thin line of shade follows the land)
+#endif
 }

@@ -22,15 +22,14 @@ vec3 plant_push(vec2 xz) {
 }
 
 // the wind's lean at a place (world x, z): a steady part, gusts ~35 m apart rolling downwind, each plant's own flutter
-vec2 plant_wind(vec2 xz, float t, float ph, vec4 w) {
+// (01-01, Grigor, zoomed out: "like a glitter instead of grass moving"). still 0..1: seen from so far that a blade is less
+// than a dot of the picture, every plant leans alike in the gust: no flutter of its own, or single dots blink on and off
+vec2 plant_wind(vec2 xz, float t, float ph, vec4 w, float still) {
 	float along = dot(xz, w.xy);
-	float over = dot(xz, vec2(-w.y, w.x));
-	float roll = sin(along * 0.17 - t * 1.5 + 1.5 * sin(over * 0.08 + t * 0.19) + 0.7 * sin(along * 0.05 - t * 0.31));
-	float gust = smoothstep(-0.25, 1.0, roll);
+	float gust = wind_gust(xz, t, w.xy);             // (shaders/tree_sway.gdshaderinc: the trees bend in the same ones)
 	float lean = w.z * (0.16 + 0.62 * gust);
-	float quick = 2.6 + 3.2 * w.z;
-	float fl = sin(t * quick + ph * 6.28 + along * 0.8) * (0.05 + 0.13 * w.z) * (0.5 + gust * 0.7);
-	return w.xy * (lean + fl) + vec2(-w.y, w.x) * fl * 0.45;
+	float fl = sin(t * 3.7 + ph * 6.28 + along * 0.8) * (0.05 + 0.13 * w.z) * (0.5 + gust * 0.7) * (1.0 - still);
+	return w.xy * (lean * (1.0 - 0.55 * still) + fl) + vec2(-w.y, w.x) * fl * 0.45;
 }
 
 // where a point u (0 root .. 1 tip) of a plant H metres tall goes when it leans by L: along the ground (x, z) and down (y)

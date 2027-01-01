@@ -1,3 +1,4 @@
+#define SHADE_STILL            // (a bending crown keeps the light it has at rest, or its leaves would glitter)
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://pixel/pixel_common.gdshaderinc"
 #include "res://pixel/plants/plants.gdshaderinc"
@@ -87,7 +88,11 @@ uniform float inside = 0.0;         // (its own copy of the material: instance u
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
 // its cutaway picture has replaced it (x, 0..1). The swap is an ordered dither, so the pixel look holds.
 #ifndef DEPTH_K
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define DEPTH_K 0.5
+#else
+#define DEPTH_K 1.0
+#endif
 #endif
 
 // An iPhone takes at most 16 handed-on values in one program (the rover's had 17, so Godot refused it there and she was
@@ -106,7 +111,8 @@ varying vec4 rect;
 varying vec3 base;
 varying vec4 axr4;
 #define axr axr4.xyz
-#define stiff axr4.w
+#define stiff step(0.5, axr4.w)      // 1 = a solid thing, 0 = a plant
+#define leafy max(-axr4.w, 0.0)       // ... a tree's leaves: how hard the wind turns them
 varying vec4 ones4;            // (Apple's limit is 60 numbers in all, the engine's own among them: single ones share a value)
 #define hgt ones4.x
 #define far_k ones4.y
@@ -195,7 +201,7 @@ void vertex() {
 	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
 	nflip = flip;
 	front = length(MODEL_MATRIX[2].xyz) - 1.0;
-	stiff = 1.0 - step(0.01, COLOR.r);
+	axr4.w = 1.0 - step(0.01, COLOR.r);
 	half_w = front * 2.0 * vec2(COLOR.g, 1.0 - COLOR.g);
 	// (below 0: a plant from the prop kits, lit like the solid props it was rendered with, but it gives way like a bush)
 	float sway = abs(COLOR.r);
@@ -208,8 +214,7 @@ void vertex() {
 	// VERTEX: unit quad x -0.5..0.5, y 0..1 (bottom of the picture = 0)
 	float vy = VERTEX.y - anchor;          // picture units above the anchor
 	float up = max(vy, 0.0);
-	float k = up * up;
-	float t = TIME;
+	float t = tree_wind.w;
 	// only swaying things (grass, brush) bend away from people and the ship's downwash. Grigor 12-21 (recordings at
 	// Widow's Gate and in the cantina): stiff pictures bent too, so a whole building sheared while he walked by
 	// Grigor 12-22: "when I walk and bump against tall trees, they move" - only plants up to about head height give
@@ -218,7 +223,8 @@ void vertex() {
 	// by (plants.gdshaderinc), swing back, and bow to the gusts. Tall trees keep their slow sway
 	float ph = hp * (1.0 - anchor);            // the plant's own height in the picture (m)
 	float small = sway > 0.01 ? 1.0 - smoothstep(2.4, 3.8, COLOR.r < 0.0 ? ph : hgt) : 0.0;
-	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35 * (1.0 - small) * (1.0 - stiff);
+	// 01-01 ("I don't see the trees bending"): a tree bends from its foot up, as far as its shade does on the ground
+	float tall = COLOR.r > 0.01 ? 1.0 - small : 0.0;
 	// run over (trail map): a swaying plant lies down flat and leans away, then stands back up over a minute or so
 	// (a woody bush springs up behind a walker; soft grass keeps the path he trod)
 	float tr = sway > 0.01 ? trail_trample(base.xz) * small : 0.0;
@@ -226,7 +232,12 @@ void vertex() {
 	crushed = tr;
 	vy *= 1.0 - 0.72 * tr;
 	vec3 wv = base + R * (VERTEX.x * w * (1.0 + 0.35 * tr)) + U * (vy * hp);
-	wv += axr * sx * k * hp * 0.25;
+	if (tall > 0.0 && tree_wind.z > 0.0) {
+		float high = clamp(up / max(1.0 - anchor, 0.01), 0.0, 1.0) * hgt;
+		vec2 bend = tree_sway(base.xz, high) * tall;
+		wv += vec3(bend.x, 0.0, bend.y);
+		axr4.w = -tall * tree_wind.z * (0.25 + 0.75 * wind_gust(base.xz, t, tree_wind.xy)) * (1.0 - smoothstep(0.045, 0.085, px_lod.z));
+	}
 	if (small > 0.0) {
 		vec3 push = plant_push(base.xz);
 		if (w > 1.2) {
@@ -234,7 +245,7 @@ void vertex() {
 			vec3 side = plant_push(base.xz + axr.xz * (VERTEX.x * w * 0.64));
 			push += side * 0.7 * clamp(w - 1.2, 0.0, 1.0);
 		}
-		vec2 lean = push.xy * mix(0.75, 1.1, sway) + plant_wind(base.xz, t, COLOR.g, wind) * sway * 0.9;
+		vec2 lean = push.xy * mix(0.75, 1.1, sway) + plant_wind(base.xz, t, COLOR.g, wind, smoothstep(0.03, 0.07, px_lod.z)) * sway * 0.9;
 		lean += vec2(sin(t * 23.0 + COLOR.g * 40.0), cos(t * 19.0 + COLOR.g * 70.0)) * push.z * 0.12;      // leaves shaken
 		vec2 wash = push_bend(base.xz) * sway;                                    // the ship's downwash, whipping
 		lean += wash * (0.85 + 0.3 * sin(t * 17.0 + base.x * 1.7 + COLOR.g * 6.0));
@@ -280,6 +291,15 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = rect.xy + UV * rect.zw;
+	if (axr4.w < -0.02 && UV.y < 0.72) {
+		// leaves stir in the wind: the crown's picture ripples by about 0.1 m, more in a gust (smoothly, or close by it would tear)
+		vec2 dot_n = vec2(textureSize(col, 0));
+		float a_m = max(rect.z * dot_n.x, rect.w * dot_n.y) / max(psize, 0.1);       // dots of the picture in a metre
+		vec2 at_dot = uv * dot_n / a_m * 10.0;
+		float beat = tree_wind.w * 2.2 + base.x;
+		vec2 stir = vec2(sin(at_dot.x * 0.55 + at_dot.y * 0.34 + beat) + 0.5 * sin(at_dot.y * 0.91 - beat * 1.7), sin(at_dot.y * 0.62 - at_dot.x * 0.27 - beat * 1.2));
+		uv = clamp(uv + stir * 0.11 * a_m * min(leafy, 1.0) / dot_n, rect.xy, rect.xy + rect.zw);
+	}
 	vec4 c = texture(col, uv);
 	if (fine_k > 0.0) {
 		if (px_rich.x > 0.5 && px_lod.z > 0.03) {
@@ -415,6 +435,8 @@ void fragment() {
 		// the baked height), stepped out along the surface so the crown's own cell doesn't shade it: the side facing
 		// the sun is lit, the far side in its own shade, one big shape each
 		wp = wp_true + n * 0.8 + vec3(0.0, 0.1, 0.0);
+		vec2 bent = tree_sway(base.xz, hb * hgt);              // (bent over by the wind: its light is read where it stands at rest)
+		wp.xz -= bent;
 	}
 	else if (stiff > 0.5 && hgt > 0.5) {
 		// shadow audit 12-22: once low props cast shadows again (height range fix), small solid pictures (solar

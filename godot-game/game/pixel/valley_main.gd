@@ -109,6 +109,10 @@ var _sun_last := Vector3.ZERO
 var _pieces_mats: Array = []
 var walk_in: Node = null
 var plants: PlantField = null  # who pushes which plants aside (pixel/plants/plant_field.gd)
+var wind_now := Vector4(1, 0, 0.35, 0)      # the way it blows (x, z) and how hard
+var _wind_t := 0.0
+var bits: WindBits = null         # leaves, sand, seeds on the wind (pixel/plants/wind_bits.gd)
+var _bits_look := 0.0
 var grass: LongGrass = null    # the long grass round the view (pixel/plants/grass.gd)
 var trail: TrailMap = null     # tracks + run-over plants (pixel/trail_map.gd)
 var _foot_d := 0.0
@@ -151,6 +155,7 @@ func _ready() -> void:
 	_env.background_color = Color(0.1, 0.1, 0.12)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	MetalLook.fit(_env)
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
@@ -348,6 +353,11 @@ func _ready() -> void:
 	if grass != null:
 		_pieces_mats.append(grass.mat)
 		grass.setup_land(ground.tex_h, ground.tex_k, ground.planet)
+	if opts.get("bits", "1") != "0":
+		bits = WindBits.new()
+		add_child(bits)
+		bits.setup(self)
+		_pieces_mats.append(bits.mat)
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
 	hour_s = maxf(1.0, float(opts.get("hour_s", "75")))
@@ -931,6 +941,19 @@ func _shared(delta: float) -> void:
 	var wind := Vector4(1, 0, 0.35 + 0.15 * sin(Time.get_ticks_msec() * 0.0002), 0)
 	if storm != null:
 		wind.z = maxf(wind.z, 1.15 * storm.wind_here())
+	if opts.has("blow"):
+		wind.z = float(opts["blow"])          # (link blow=1: as hard as that, whatever the weather)
+	# the wind's own clock runs faster the harder it blows: gusts roll faster without a jump (shaders/tree_sway.gdshaderinc)
+	_wind_t = fposmod(_wind_t + delta * (0.72 + 0.8 * wind.z), 7200.0)
+	wind_now = wind
+	RenderingServer.global_shader_parameter_set("tree_wind", Vector4(wind.x, wind.y, wind.z if opts.get("treewind", "1") != "0" else 0.0, _wind_t))
+	if bits != null:
+		_bits_look -= delta
+		if _bits_look <= 0.0 and mood != null and _want_mid != Vector2.ZERO:
+			_bits_look = 1.1
+			bits.shares = mood.lands(Vector3(_want_mid.x, 0, _want_mid.y))
+		var gs: Vector2 = pixel.low_size() if pixel != null else Vector2(9, 16)
+		bits.follow(_want_mid, rig.size, float(gs.x) / maxf(gs.y, 1.0), wind, _wind_t, delta, walk_in != null and walk_in.cave_fade() > 0.6 or aloft.out_k > 0.9)
 	var push := []
 	if ship and not _parked:
 		var alt := flight.alt
@@ -1779,7 +1802,7 @@ func _shadow_card() -> void:
 		var top: Dictionary = pieces.piece(sk.pic).get("top", {})
 		if top.is_empty():
 			return
-		var hb: Image = (load(top["img"]) as Texture2D).get_image()
+		var hb: Image = MetalLook.picture(top["img"])
 		if hb.is_compressed():
 			hb.decompress()
 		hb.convert(Image.FORMAT_RGBA8)
@@ -2531,8 +2554,7 @@ func _in_outline(pic: String, dx: float, dz: float) -> bool:
 		var top: Dictionary = pieces.piece(pic).get("top", {})
 		if top.is_empty():
 			return false
-		var tex: Texture2D = load(top["img"])
-		e = [tex.get_image(), Vector2(top["size"][0], top["size"][1])]
+		e = [MetalLook.picture(top["img"]), Vector2(top["size"][0], top["size"][1])]
 		_hb[pic] = e
 	var sz: Vector2 = e[1]
 	var u := dx / sz.x + 0.5

@@ -627,7 +627,7 @@ func _land_outline() -> Array:
 			for z in range(-8, 11, 3):
 				_land_pts.append([Vector2(x, z), 0.0])
 		return _land_pts
-	var img: Image = (load(top["img"]) as Texture2D).get_image()
+	var img: Image = MetalLook.picture(top["img"])
 	if img.is_compressed():
 		img.decompress()
 	var sz := Vector2(top["size"][0], top["size"][1])

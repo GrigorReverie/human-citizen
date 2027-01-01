@@ -16,6 +16,9 @@ uniform float lamp_ch[32];
 uniform int lamp_n = 0;
 
 float dec(vec2 rg) {
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	rg = floor(rg * 255.0 + 0.5) / 255.0;
+#endif
 	return hf_z.x + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (hf_z.y - hf_z.x);
 }
 

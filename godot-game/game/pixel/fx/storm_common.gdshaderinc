@@ -52,6 +52,9 @@ float lee_at(vec2 xz, float g) {
 		if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
 			ivec2 ts = textureSize(hf_top, 0);
 			vec2 tr = texelFetch(hf_top, ivec2(uv * vec2(ts)), 0).rg;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+			tr = floor(tr * 255.0 + 0.5) / 255.0;
+#endif
 			float t = hf_z.x + (tr.r * 255.0 * 256.0 + tr.g * 255.0) / 65535.0 * (hf_z.y - hf_z.x);
 			k = max(k, smoothstep(0.9, 2.2, t - g) * (1.0 - float(i) * 0.16));
 		}

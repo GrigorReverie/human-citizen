@@ -15,6 +15,9 @@ float hf_top_at(vec2 xz) {
 		return -1000.0;
 	}
 	vec2 tr = texelFetch(hf_top, ivec2(uv * vec2(textureSize(hf_top, 0))), 0).rg;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	tr = floor(tr * 255.0 + 0.5) / 255.0;
+#endif
 	return hf_z.x + (tr.r * 255.0 * 256.0 + tr.g * 255.0) / 65535.0 * (hf_z.y - hf_z.x);
 }
 

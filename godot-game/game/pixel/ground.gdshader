@@ -455,7 +455,7 @@ vec3 tuft_foot(vec2 xz, vec2 wob, vec2 nz, float pxm) {
 	float vis = 1.0;
 	vec2 muv = (xz - hf_mask_rect.xy) / hf_mask_rect.z;
 	if (hf_mask_on.x > 0.5 && muv.x > 0.002 && muv.y > 0.002 && muv.x < 0.998 && muv.y < 0.998) {
-		vis = textureLod(hf_mask, mask_uv(muv), 0.0).r;
+		vis = textureLod(hf_mask, mask_uv(shade_at(muv)), 0.0).r;
 	}
 	vis *= cloud_shade(xz);
 	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, 0.92) * 0.54;
