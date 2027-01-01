@@ -78,6 +78,7 @@ const JS_HOOKS := """
 var main: Node
 var web := false
 var prev := {}                 # the record the last session left behind
+var _away := false             # the app is not the one in front
 var verdict := {}              # judge(prev)
 var uptime := 0.0
 var peak_vid := 0.0
@@ -174,7 +175,7 @@ func _process(delta: float) -> void:
 	if _t_watch >= WATCH:
 		_t_watch = 0.0
 		_look()
-	if _t_beat >= BEAT:
+	if _t_beat >= BEAT and not _away:
 		_t_beat = 0.0
 		_beat()
 	if not _shown and _since_load > SHOW_AFTER:
@@ -186,10 +187,14 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	# the app goes to the background: from here the phone may close it any time, and that is no crash
 	if AppBuild.on() and is_processing() and not frozen and not _rec.is_empty():
-		if what == NOTIFICATION_APPLICATION_PAUSED:
+		# (swiped away from the list of open apps it only loses the focus first, it is never told of the background: 01-01, four
+		# games Grigor had closed by hand read as "stopped without warning")
+		if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_away = true
 			_rec["status"] = "hidden"
 			_write_file(_rec)
-		elif what == NOTIFICATION_APPLICATION_RESUMED:
+		elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+			_away = false
 			_beat()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not web and not frozen:
 		_rec["status"] = "left"

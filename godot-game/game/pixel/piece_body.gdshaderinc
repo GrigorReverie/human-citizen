@@ -90,20 +90,29 @@ uniform float inside = 0.0;         // (its own copy of the material: instance u
 #define DEPTH_K 0.5
 #endif
 
+// An iPhone takes at most 16 handed-on values in one program (the rover's had 17, so Godot refused it there and she was
+// black blocks, 01-01): the small ones share one. app/check_shaders.py counts them before every app build.
+varying vec4 small4;
+#define psize small4.x        // the picture's larger side (m)
+#define nflip small4.y        // a mirrored picture: its normals mirror too
+#define edge_k small4.z       // 1 inside the height buffer's square, 0 at its edge (tree pictures hand over to the far canopy)
+#define crushed small4.w      // 0..1 run over (darker, flattened)
+#ifdef RIG
+varying vec2 rig2;
+#define rig_dh rig2.x
+#define rig_y0 rig2.y
+#endif
 varying vec4 rect;
 varying vec3 base;
 varying vec3 axr;
 varying float hgt;
-varying float psize;          // the picture's larger side (m)
 varying float far;
 varying float local_x;
 varying float front;
 varying float stiff;
 varying vec3 qpos;
-varying float nflip;          // a mirrored picture: its normals mirror too
 varying vec2 half_w;          // a building's own half width and depth (m)
 varying vec2 gone_v;          // how far gone, down to what height
-varying float edge_k;       // 12-25: 1 inside the height buffer's square, 0 at its edge (tree pictures hand over to the far canopy)
 #ifdef RIG
 // 12-30 the Outrider (pixel/rover/outrider_sprite.gd): one vehicle out of several pictures (body, six wheels, arms, ramp,
 // turret), each its own instance. The instance's basis holds a flat 2 x 2 in the picture's plane (x, y of the first two
@@ -126,10 +135,7 @@ vec3 rig_paint(vec3 c) {
 	vec3 o = mix(c, min(l * 1.08 * paint_main, vec3(1.0)), k);
 	return c.r > c.b * 1.8 && c.r > 0.431 && c.g < c.r * 0.78 ? mx * paint_acc : o;
 }
-varying float rig_dh;
-varying float rig_y0;
 #endif
-varying float crushed;      // 0..1 run over (darker, flattened)          // the drawn picture point (world): VERTEX is not it, POSITION is written directly
 
 void vertex() {
 	rect = INSTANCE_CUSTOM;

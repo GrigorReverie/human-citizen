@@ -300,10 +300,9 @@ func _ready() -> void:
 	if opts.get("farcano", "1") == "0":         # 12-24 canopy past the height buffer's square off (the before still)
 		for m in [ground.mat, ground.far_mat]:
 			m.set_shader_parameter("far_canopy", 0.0)
-	if scatter.thin > 0.0:                      # 12-25 groves and glades: the far canopy opens the same glades
-		var gm := scatter.grove_map()
+	if scatter.thin > 0.0 and ground.planet != null and ground.planet.sights != null:      # 12-25 groves and glades: the far canopy opens the same glades
+		ground.planet.sights.set_grove(scatter.grove_map())
 		for m in [ground.mat, ground.far_mat]:
-			m.set_shader_parameter("grove_map", gm)
 			m.set_shader_parameter("grove_thin", scatter.thin)
 	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
 	if opts.get("wear", "1") != "0":
@@ -4639,9 +4638,6 @@ func ui_device_press(id: String) -> void:
 		"t_health":
 			hud.device.close()
 			feedback.health.open()
-		"t_rover":
-			hud.device.close()
-			load("res://pixel/play/rover_check.gd").toggle(self)
 		"t_readout":
 			show_readout = not show_readout
 		"c_move":
@@ -4913,7 +4909,7 @@ func _icon_for(id: String, label := "") -> String:
 		return "down" if id.ends_with("ground") or sk.decks != null and sk.decks.level == "up" else "up"
 	if head == "sys":
 		var k := id.split(":")[1]
-		return {"look": "eye", "serv": "settings", "refuel": "fuel", "list": "wrench", "ramp": "up" if ramp_open else "down", "sit": "fly",
+		return {"look": "eye", "check": "eye", "serv": "settings", "refuel": "fuel", "list": "wrench", "ramp": "up" if ramp_open else "down", "sit": "fly",
 			"eat": "eat", "drink": "drink", "stop": "hand"}.get(k, "wrench")
 	if head == "kit_open" and id.ends_with("gear"):
 		return "suit"

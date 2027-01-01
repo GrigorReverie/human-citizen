@@ -19,6 +19,7 @@ var fb: FeedbackHook
 var book := {"build": "", "spots": {}, "errs": {}, "ends": []}
 var _t := 0.0
 var _up := 0.0
+var _before := ""                 # how the games before this one ran
 var _ears: Ears
 var _page: Control
 
@@ -55,10 +56,12 @@ func setup(f: FeedbackHook) -> void:
 	var old = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
 	if old is Dictionary and old.get("spots") is Dictionary and old.get("errs") is Dictionary and old.get("ends") is Array:
 		book = old
+	_before = _runs()
 	if book["build"] != fb.build:          # a new version starts its own measurements; the endings go on
 		book["build"] = fb.build
 		book["spots"] = {}
 		book["errs"] = {}
+		book["speed"] = []
 	_ears = Ears.new()
 	OS.add_logger(_ears)
 
@@ -77,6 +80,9 @@ func ended(title: String, doing: String, up: float) -> void:
 
 ## one second of play; fps INF = he stood still and the picture was held back on purpose
 func second(spot: String, doing: String, fps: float, slow_ms: float, mb: int) -> void:
+	if _before != "" and AppBuild.on():
+		BugReports.tell("how it runs", _before)
+		_before = ""
 	_up += 1.0
 	_t += 1.0
 	for g in _ears.take():
@@ -99,6 +105,29 @@ func second(spot: String, doing: String, fps: float, slow_ms: float, mb: int) ->
 			BugReports.tell("slow place", spot, {"usual": roundi(float(o["sum"]) / int(o["n"])), "slowest_ms": o["slow"]})
 	if _t >= SAVE_EVERY:
 		write()
+
+
+## a Speed check's numbers (speed_check.gd), the newest three, so that one screenshot carries them
+func speed(where: String, got: Dictionary) -> void:
+	var l := PackedStringArray()
+	for k in got:
+		l.append("%s %s" % [k, String.num(got[k][0], 1)])
+	var b: Array = book.get("speed", [])
+	b.append("%s: %s, own code %s" % [where, ", ".join(l), got.get("all", [0, 0, 0])[2]])
+	book["speed"] = b.slice(-3)
+	write()
+
+
+## the games so far on this version, sent once at each start (Grigor picked "app reports by itself", no screenshots): usual and
+## lowest speed, slowest picture, memory and seconds for each place
+func _runs() -> String:
+	var s: Dictionary = book["spots"]
+	var l := PackedStringArray()
+	for k in s:
+		var o: Dictionary = s[k]
+		if int(o["n"]) >= 10:
+			l.append("%s %d/%d %dms %dMB %ds" % [k, roundi(float(o["sum"]) / int(o["n"])), roundi(o["low"]), o["slow"], o["mb"], o["n"]])
+	return "" if l.is_empty() else ("%s: %s" % [book["build"], "; ".join(l)]).left(900)
 
 
 func write() -> void:
@@ -126,6 +155,9 @@ func text() -> String:
 		l.append("    lowest %s" % o["doing"])
 	if ks.is_empty():
 		l.append("Nothing measured yet: play for a minute.")
+	if not book.get("speed", []).is_empty():
+		l += ["", "SPEED CHECKS (ms a picture, with each part left out)"]
+		l.append_array(book["speed"])
 	l += ["", "WHAT BROKE"]
 	for e in book["errs"]:
 		l.append("%s%s" % [e, "  x%d" % int(book["errs"][e]) if int(book["errs"][e]) > 1 else ""])

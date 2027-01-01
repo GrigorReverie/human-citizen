@@ -1,2 +1,2 @@
 Change the line below and push: a new iPhone app is built from that commit and, once Apple's key and app entry exist, sent to TestFlight.
-Game in Claude v 1798792429-7b87: rivers, natural sights and three wonders
+App: flickering ground fixed, no scan button on foot, tells how it runs (01-01, from the app thread)

@@ -200,6 +200,8 @@ func close() -> void:
 ## KIT's pictures (the insides, him, item art) live only while KIT is up: made on first draw, dropped on close or
 ## on leaving the tab (phone video memory budget)
 func _free_kit_art() -> void:
+	if AppBuild.on():                 # an installed app has the room: they stay, and KIT opens at once the next time
+		return
 	V3Interiors.clear()
 	_him_cache.clear()
 	_art.clear()
@@ -260,6 +262,16 @@ func _tabs() -> Array:
 
 func scan_rect() -> Rect2:
 	return V3Style.touch(_tabs()[-1][3])
+
+
+## which scan lies under a finger: his own (the amber SCAN) or the beacon (SCAN HERE in a crewmate's orders)
+func scan_id(p: Vector2) -> String:
+	if scan_rect().has_point(p):
+		return "device"
+	for r in _rows:
+		if r[1] == "crew_scan" and (r[0] as Rect2).has_point(p):
+			return "shout"
+	return ""
 
 
 ## the finger went on to something else (the choice of what to scan for)
@@ -421,6 +433,21 @@ func _find(pl: Dictionary) -> void:
 	hud.toast("Found: " + pl["name"])
 
 
+## the answer comes on the map: that tab, his own sheet, near enough to read what came back
+func _show_scan(p: Vector2, r: float) -> void:
+	if tab != "map":
+		if tab == "kit":
+			_free_kit_art()
+		tab = "map"
+		_sel = {}
+	on_globe = false
+	if span > r * 10.0:
+		span = maxf(r * 6.0, 120.0)
+		centre = p
+	elif not _map_rect().grow(-V3Style.pt(30)).has_point(_w2m(p)):
+		centre = p
+
+
 func scan() -> void:
 	var p := _you()
 	var gp = _play()
@@ -434,6 +461,7 @@ func scan() -> void:
 		_scan_t = hud._t
 		_scan_at = p
 		_scan_r = gp.world.scan_reach()
+		_show_scan(p, _scan_r)
 		if gp.scan.kind == "ore":
 			hud.light_up(p, _scan_r)
 		var t: String = gp.press("scan")
@@ -542,7 +570,8 @@ func touch_up(i: int, p: Vector2) -> void:
 	for t in ([tabs[tk]] if tk >= 0 else []):
 		if true:
 			if t[0] == "scan":
-				scan()
+				if not hud.scans.tap("device", (t[3] as Rect2).get_center()):      # his very first asks what to scan for
+					scan()
 			else:
 				if tab == "kit" and t[0] != "kit":
 					_free_kit_art()
@@ -715,6 +744,12 @@ func _row(id: String) -> void:
 	if id.begins_with("crewrow:") or id.begins_with("crewsay:"):
 		_crew_tap(id)
 		return
+	if id == "crew_scan":
+		for r in _rows:
+			if r[1] == id:
+				hud.scans.tap("shout", (r[0] as Rect2).get_center())
+				break
+		return
 	if id.begins_with("u:"):
 		main.ui_press(id.substr(2))
 		return
@@ -790,6 +825,12 @@ func _draw_front() -> void:
 			V3Style.icon(c, sc.info()["icon"] if sc != null else "scan", Vector2(x0 + V3Style.pt(5), r.get_center().y), 14, V3Style.SMOKE)
 			V3Style.hold_mark(c, r.position + Vector2.ONE * V3Style.pt(14), V3Style.pt(14))
 			V3Style.caps(c, Vector2(x0 + V3Style.pt(16), r.get_center().y + V3Style.pt(4.5)), "SCAN", 11, V3Style.SMOKE, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+			if sc != null:                         # his four charges, the one that is filling grows
+				var bw := V3Style.pt(13)
+				for i in ScanKinds.CHARGES:
+					var br := Rect2(Vector2(r.get_center().x + (i - ScanKinds.CHARGES * 0.5) * (bw + V3Style.pt(3)) + V3Style.pt(1.5), r.end.y - V3Style.pt(8)), Vector2(bw, V3Style.pt(3)))
+					c.draw_rect(br, V3Style.a(V3Style.SMOKE, 0.25))
+					c.draw_rect(Rect2(br.position, Vector2(bw * clampf(sc.charge - i, 0.0, 1.0), br.size.y)), V3Style.SMOKE)
 			continue
 		var on: bool = tab == t[0]
 		V3Style.icon(c, t[1], r.get_center() - Vector2(0, V3Style.pt(6)), 17, V3Style.AMBER if on else V3Style.TEXT)
@@ -1030,7 +1071,7 @@ func _draw_map(c: Control) -> void:
 						var a0 := TAU * q / 16.0
 						c.draw_arc(cpm, rr, a0, a0 + TAU / 16.0, 4, V3Style.a(V3Style.AMBER, 0.7), maxf(1.0, V3Style.pt(1.2)), true)
 				if mr.has_point(cpm):
-					V3Style.caps(c, cpm + Vector2(-V3Style.pt(40), V3Style.pt(3)), String(e["name"]).to_upper(), 7, V3Style.a(V3Style.AMBER, 0.85), HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(80), 600)
+					V3Style.caps(c, cpm + Vector2(-V3Style.pt(40), -rr - V3Style.pt(4)), String(e["name"]).to_upper(), 7, V3Style.a(V3Style.AMBER, 0.85), HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(80), 600)
 		if signal_ok():
 			for r in w.radar(900.0):
 				if r["kind"] != "crew":
@@ -1388,6 +1429,8 @@ func crew_chips(n: String, pl) -> Array:
 		if hud.squad != null:
 			# every stance as its own chip, the current one lit (Grigor NOTE 12-25 19:48Z: no cycling)
 			var cur := String(pl.crew.stance_of.get(n, "relaxed"))
+			if n == "Kaia":
+				chips.append(["SCAN HERE", "crew_scan", String(pl.crew._then.get(n, "")) == "scan"])      # her beacon, by him
 			for v in hud.squad.STANCES:
 				chips.append([{"relaxed": "RELAX"}.get(v, v.to_upper()), "sq:crew_stance:%s:%s" % [n, v], v == cur])
 	elif n == "Ines" and not main.ines_chips().is_empty():
@@ -2174,7 +2217,6 @@ func _draw_you(c: Control) -> void:
 			rows.append({"id": "w_back", "label": "Tap again to go back" if pl.testing.asks("back") else "Back to my game", "value": pl.testing.kept_line(), "icon": "back"})
 	if AppBuild.on():
 		rows.append({"id": "t_health", "label": "How the app runs", "icon": "bolt"})
-		rows.append({"id": "t_rover", "label": "Rover check", "icon": "wrench"})
 	for it in rows:
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
 		y += V3Style.pt(41)

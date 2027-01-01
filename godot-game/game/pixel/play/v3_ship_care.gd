@@ -198,7 +198,7 @@ func busy_with(id: String) -> bool:
 func _engineer(dt: float) -> void:
 	var w := sys()
 	for f in w.faults:                          # first of all what has gone wrong
-		if busy_with(f) or play.kit.working == "repair_" + f:
+		if busy_with(f) or play.kit.working == "repair_" + f or w.bench.working(f):
 			continue
 		var n := worker("engineer")
 		if n == "":                                # drop the less urgent
@@ -216,7 +216,7 @@ func _engineer(dt: float) -> void:
 		queue.pop_front()
 	if not queue.is_empty():
 		var id: String = queue.pop_front()
-		if play.kit.working == "repair_" + id:
+		if play.kit.working == "repair_" + id or w.bench.working(id):
 			queue.append(id)
 			return
 		_send(n, "repair" if _have(id) > 0 else "service", id, REPAIR_S if _have(id) > 0 else SERVICE_S)
@@ -284,8 +284,8 @@ func _ask(n: String, id: String) -> void:
 	_asked[id] = true
 	var w := sys()
 	var t := "The %s is down to %d%%. " % [String(w.by[id]["name"]).to_lower(), int(round(w.eff(id) * 100.0))]
-	if id == "battery":
-		t = "The batteries are down to %d%%. " % int(round(w.eff(id) * 100.0))
+	if String(w.by[id]["name"]).ends_with("s"):
+		t = t.replace(" is down", " are down")
 	var part := Items.name_of(_spare(id)).to_lower()
 	t += "I have a %s for it. Say so and I'll fit it." % part if _have(id) > 0 else "I'm out of parts for it. We need a %s from town." % part
 	tell(n, t)
@@ -349,14 +349,17 @@ func open_list() -> String:
 	return ""
 
 
-## on a system's own mark
-func sys_items(id: String) -> Array:
-	var n := hand()
-	if n == "" or play.kit.working == "repair_" + id:
-		return []
-	if busy_with(id) or queue.has(id):
-		return [["%s: ON IT" % n.to_upper(), "care:do:" + id, false]]
-	return [["%s: DO IT" % n.to_upper(), "care:do:" + id, false]] if wants(id) else []
+## he takes it out of the engineer's hands
+func hand_back(id: String) -> void:
+	queue.erase(id)
+	for n in jobs.keys():
+		if jobs[n]["id"] == id:
+			jobs.erase(n)
+
+
+func done_by_him(id: String) -> void:
+	hand_back(id)
+	_asked.erase(id)
 
 
 # ------------------------------------------------------------------ the crew's health

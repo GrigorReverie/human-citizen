@@ -244,9 +244,9 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 			if t < -0.4 and slope > 0.2:
 				rocks = RED_WALL
 			if roll < 0.12:
-				p.add(s._pick(rng, rocks), Vector3(x, g.height_at(x, z), z), rng.randf_range(0.7, 1.3), rng.randf() < 0.5)
+				s.lay(roads, s._pick(rng, rocks), Vector3(x, g.height_at(x, z), z), rng.randf_range(0.7, 1.3), rng.randf() < 0.5)
 		elif roll < (0.004 if dune else 0.02):
-			p.add(s._pick(rng, rocks), Vector3(x, g.height_at(x, z), z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
+			s.lay(roads, s._pick(rng, rocks), Vector3(x, g.height_at(x, z), z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
 		elif not dune and not high and k.r < 0.3 and roll < 0.028:
 			p.add(LONE[rng.randi() % LONE.size()], Vector3(x, g.height_at(x, z), z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
 	if small:
@@ -269,7 +269,7 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 			if k.r > 0.4:
 				if roll < 0.55 * k.r:
 					at.y = g.height_at(x, z)
-					p.add(s._pick(rng, ValleyScatter.UNDER), at, rng.randf_range(0.75, 1.25), rng.randf() < 0.5)
+					s.lay(roads, s._pick(rng, ValleyScatter.UNDER), at, rng.randf_range(0.75, 1.25), rng.randf() < 0.5)
 			elif roll < dens:
 				at.y = g.height_at(x, z)
 				p.add(s._pick(rng, table), at, rng.randf_range(0.7, 1.2), rng.randf() < 0.5)

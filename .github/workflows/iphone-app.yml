@@ -1,13 +1,13 @@
 # Version 3 as an iPhone app. A push that changes godot-game/app/release.txt builds it, starts it on a simulated iPhone and,
 # once the three APPLE_ secrets and the app's entry exist, sends it to TestFlight (internal testing only).
 # This repository is public: nothing private may reach the log or the release.
-# (a change to this file starts it too: checks without touching the release line)
+# Only the app thread's branch sends: the same line merged into the game's branch would send Grigor the same app twice.
 name: iPhone app
 
 on:
   push:
-    branches: [claude/project-thread-t4r0tt, claude/project-thread-wrwg6j]
-    paths: ['godot-game/app/release.txt', '.github/workflows/iphone-app.yml']
+    branches: [claude/project-thread-wrwg6j]
+    paths: ['godot-game/app/release.txt']
 
 concurrency:
   group: iphone-app-${{ github.ref_name }}
@@ -65,6 +65,8 @@ jobs:
           # (what the game prints is kept in its own log, so the simulated phone can be asked what went wrong)
           printf '\n[debug]\n\nfile_logging/enable_file_logging=true\nfile_logging/enable_file_logging.mobile=true\n' >> project.godot
           printf 'app %s %s\n' "$(date -u '+%m-%d %H:%MZ')" "${GITHUB_SHA:0:7}" > pixel/build.txt
+          echo "LINE=$(tail -1 ../app/release.txt)" >> "$GITHUB_ENV"
+          python3 ../app/check_shaders.py .
           "$GODOT" --headless --import > "$RUNNER_TEMP/import.log" 2>&1 || true
           mkdir -p ../app/build "$RUNNER_TEMP/packs"
           "$GODOT" --headless --export-release "iPhone" ../app/build/HaldenFlats.ipa 2>&1 | tail -30
@@ -121,15 +123,17 @@ jobs:
             -authenticationKeyID "$APPLE_KEY_ID" -authenticationKeyIssuerID "$APPLE_ISSUER_ID" 2>&1 | tail -30
           "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py testers
 
+      # (only when asked for with the word "simulator" in the release line: it takes 6 minutes, and the next app waits for it)
       - name: Start it on a simulated iPhone
         id: sim
+        if: contains(env.LINE, 'simulator')
         continue-on-error: true
         timeout-minutes: 25
         working-directory: godot-game/app/build
         run: bash ../simulate.sh
 
       - name: Pictures of the simulated iPhone
-        if: always()
+        if: always() && contains(env.LINE, 'simulator')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
