@@ -13,6 +13,7 @@ var g: PixelGround
 var p: PixelPieces
 var roads_clear: Callable              # (x, z, room) -> bool: nothing else stands or runs there
 var _gone: Array = []                  # the atlases that are not here while this square is set out: their things wait
+var _lava := false                     # its rivers and streams of lava may run through this square
 var late := {}                         # squares set out while a land's pictures were still on their way
 
 
@@ -71,6 +72,7 @@ func dress(key: Vector2i, small: bool) -> void:
 		if p.has(e[0]) and not missing.has(p.piece(e[0])["atlas"]) and not p.art_here(p.piece(e[0])["atlas"]):
 			missing.append(p.piece(e[0])["atlas"])
 	_gone = missing
+	_lava = here.has(PlanetRecipe.land_ix("lava"))
 	if missing.is_empty():
 		late.erase(key)
 	else:
@@ -189,7 +191,7 @@ func _big(id: String, x: float, z: float, w: Vector4, rng: RandomNumberGenerator
 		var d := maxf(room, q.z) if gap > 3.0 else room * 0.5 + q.z * 0.4
 		if (q.x - x) * (q.x - x) + (q.y - z) * (q.y - z) < d * d:
 			return
-	if not roads_clear.call(x, z, 5.0):
+	if not roads_clear.call(x, z, 5.0) or _lava and g.planet.sights.lava(x, z).x > -2.0:
 		return
 	stood.append(Vector3(x, z, room))
 	if not _gone.is_empty() and _gone.has(p.piece(id)["atlas"]):
@@ -200,7 +202,7 @@ func _big(id: String, x: float, z: float, w: Vector4, rng: RandomNumberGenerator
 func _small(id: String, x: float, z: float, w: Vector4, rng: RandomNumberGenerator, whole: bool) -> void:
 	var k := rng.randf_range(0.75, 1.2)
 	var flip := rng.randf() < 0.5
-	if id != "" and p.has(id) and roads_clear.call(x, z, -4.0) and not (not _gone.is_empty() and _gone.has(p.piece(id)["atlas"])):
+	if id != "" and p.has(id) and not (_lava and g.planet.sights.lava(x, z).x > -1.2) and roads_clear.call(x, z, -4.0) and not (not _gone.is_empty() and _gone.has(p.piece(id)["atlas"])):
 		p.add(id, Vector3(x, w.x if whole else g.height_at(x, z), z), k, flip)
 
 

@@ -58,6 +58,7 @@ var scan: V3Scan                    # what he scans for, echoes, the forecast (2
 var ore: V3Ore                      # ore in the land, what he carries of it, what the ship makes of it
 var mine: V3Mine                    # cutting a rock
 var surface: V3Surface         ## water, mud, wet and cold for everyone (12-29)
+var lava: V3Lava               ## what lava does to people and the rover (01-01)
 var moves: V3Moves                    # the earlier versions' moves, one set of rules for everyone
 var black_box: V3BlackBox
 var testing: V3Testing                # the test menu's switches (YOU, Testing)
@@ -187,6 +188,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	surface = V3Surface.new()
 	add_child(surface)
 	surface.setup(m, self)
+	lava = V3Lava.new()
+	add_child(lava)
+	lava.setup(m, self)
 	moves = V3Moves.new()
 	add_child(moves)
 	moves.setup(m, self)
@@ -835,7 +839,7 @@ func _press(id: String) -> String:
 	if id.begins_with("role_"):
 		return roles.press(id)
 	var head := id.split(":")[0]
-	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample", "buy", "sell"]:
+	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "murk", "forage", "scrap", "sample", "buy", "sell"]:
 		return body.press(id)
 	if head in ["camp_cook", "camp_charge", "camp_go"]:
 		return camp.press(id)

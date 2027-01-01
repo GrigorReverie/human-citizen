@@ -36,6 +36,7 @@ const DEEP := 2
 const WET := 4
 const DECK := 8
 const CAVE := 16
+const HOT := 64                  ## a thin lava stream, or the burning edge of a wide one
 const SHIP := 32                 ## up her ramp or in her hold: only stepped onto where the floors meet
 
 var swim := false                ## set round a swimmer's own steps (V3Crew): deep water is open to them
@@ -219,8 +220,13 @@ func _ask(t: Tile, i: int, x: float, z: float) -> int:
 			v |= DEEP | WET if w - main.scatter.cave_floor_dy(x, z) > 1.2 else WET
 	if t.ask and main.in_ship(Vector3(x, h, z)) != "":
 		v |= SHIP
-	if main.land.past_edge(Vector3(x, h, z)) or g > 0.0 and main.ground.planet != null and main.ground.planet.sights.barred(x, z):
+	if main.land.past_edge(Vector3(x, h, z)):
 		v |= SOLID
+	if main.ground.planet != null and main.ground.planet_w(x, z) >= 1.0:
+		if main.ground.planet.sights.barred(x, z):
+			v |= SOLID                       # deep lava, boiling mud
+		elif main.ground.planet.sights.heat(x, z) > 0.6:
+			v |= HOT                         # a red stream, or too near a wide one: only when there is no way round
 	t.f[i] = v
 	t.h[i] = h
 	return v
@@ -271,7 +277,7 @@ func sight(a: Vector2, b: Vector2, sw := false, cap := false, wide := false, dry
 		if ix == lx and iz == lz:
 			continue
 		var f := _at(ix, iz)
-		if f & no or (not wet_ok and f & WET):
+		if f & no or (not wet_ok and f & WET) or f & HOT and not lf & HOT:
 			return false
 		if wide and i < n and (_at(cell(q.x + side.x), cell(q.y + side.y)) & no or _at(cell(q.x - side.x), cell(q.y - side.y)) & no):
 			return false
@@ -461,6 +467,8 @@ class Search:
 					cost += 3.0
 				elif f2 & 4:
 					cost += 0.8
+				if f2 & 64:
+					cost += 9.0              # lava: a long way round is better
 				if sides != 0:
 					cost += 0.7              # keep off the wall where there is room to
 				if not bad.is_empty() and bad.has(Vector2i(wx + DX[i], wz + DZ[i])):

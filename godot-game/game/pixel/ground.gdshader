@@ -411,6 +411,101 @@ vec3 sward(vec3 gr, vec3 own, bool planet, vec2 sv, vec2 mq, float g, float lush
 	return gpx;
 }
 
+// how dirty the water is, 0..1 (WaterKind.at in pixel/library/water_kind.gd: change both), and y how still it stands.
+// lv = the water's level
+vec2 water_murk(vec2 xz, vec4 riv, float swamp, float sight, float lv) {
+	if (land_planet(xz) < 0.5) {
+		float pool = 1.0 - smoothstep(44.0, 56.0, length(xz - vec2(-560.0, 250.0)));
+		return vec2(max(pool, smoothstep(0.35, 0.65, mud_soak)), pool);
+	}
+	if (sight > 0.5 || lv <= PL_SEA + 0.05) {
+		return vec2(0.0, 1.0);                // (the sea is salt, not brown; a fall's water is clear)
+	}
+	float still = 1.0 - (1.0 - smoothstep(riv.y * 1.2 + 1.5, riv.y * 1.2 + 4.0, abs(riv.x))) * step(0.5, riv.y);
+	return vec2(max(still, smoothstep(0.55, 0.75, swamp)), still);
+}
+
+// how each ground takes a boot (01-01, Grigor: "I want the footprints, the effect of footprints ... to be more distinguishable
+// between biomes and especially between different surfaces"). b: trail_prints_at (x pressed in, y pushed up, zw slope), who: its
+// kind, load, the stirred patch and age. A print is 30 cm: from where he is mostly seen only its colour and the patch round it
+// tell, so each kind has its own.
+void step_look(inout vec3 c, inout vec3 n, vec4 b, vec4 who, vec2 xz, float wet, float mudk) {
+	int kd = int(who.x + 0.5);
+	vec2 hq = floor(xz / 0.06);
+	float gr = px_hash(hq - floor(hq / 512.0) * 512.0);
+	float lean = 0.017;                  // how much the print's walls catch the sun
+	float dry = 1.0 - wet;
+	if (kd == 3) {
+		// ash: a deep soft hole down to the black clinker, and the pale dust it blew out lying round it
+		c = mix(c, vec3(0.50, 0.47, 0.475) * (0.88 + 0.24 * gr), who.z * (1.0 - b.x) * 0.62 * step(0.16, gr));
+		c = mix(c, vec3(0.135, 0.115, 0.125) * (0.9 + 0.3 * gr), b.x * 0.86);
+		c *= 1.0 + b.y * 0.22;
+		lean = 0.030;
+	} else if (kd == 2) {
+		// salt: the white crust broken through to damp grey, its plates standing up round the hole, cracks running off
+		float split = step(abs(fract(atan(b.z + 1e-4, b.w + 2e-4) * 1.6) - 0.5), 0.07) * step(0.001, abs(b.z) + abs(b.w));
+		c = mix(c, c * vec3(0.72, 0.71, 0.72), who.z * max(split, step(0.80, gr)) * 0.7);
+		c = mix(c, vec3(0.50, 0.45, 0.41) * (0.92 + 0.16 * gr), b.x * 0.80);
+		c = mix(c, vec3(0.99, 0.975, 0.95), b.y * step(0.35, gr) * 0.75);
+		lean = 0.026;
+	} else if (kd == 4) {
+		// leaves and needles: kicked aside, the dark damp soil bare in a ragged patch, a few leaves thrown on the edge
+		float bare = smoothstep(0.25, 0.65, who.z + (gr - 0.5) * 0.35);
+		c = mix(c, vec3(0.205, 0.150, 0.100) * (0.85 + 0.35 * gr), bare * 0.88);
+		c = mix(c, c * 0.72, b.x * 0.6);
+		c = mix(c, vec3(0.62, 0.42, 0.20) * (0.8 + 0.5 * gr), step(0.88, gr) * step(0.05, who.z) * (1.0 - bare) * 0.9);
+		lean = 0.006;
+	} else if (kd == 5) {
+		// grass: no hole, the blades lie flat the way he went, paler in the middle, a dark edge where the others stand
+		float laid = smoothstep(0.22, 0.5, who.z);
+		c *= 1.0 - smoothstep(0.02, 0.15, who.z) * (1.0 - laid) * 0.42;
+		c = mix(c, c * mix(vec3(1.22, 1.18, 1.00), vec3(1.58, 1.48, 1.16), step(0.45, gr)) + vec3(0.018, 0.016, 0.0), laid * 0.9);
+		c *= 1.0 - b.x * 0.30 * step(gr, 0.35);
+		lean = 0.0;
+	} else if (kd == 6) {
+		// mud: deep and clean-edged, a ridge squeezed up all round
+		c *= 1.0 - b.x * vec3(0.46, 0.45, 0.42);
+		c *= 1.0 + b.y * 0.34;
+		lean = 0.044;
+	} else if (kd == 7) {
+		// snow: packed down, blue in the hole
+		c = mix(c, c * vec3(0.66, 0.77, 0.94), b.x * 0.85);
+		c *= 1.0 + b.y * 0.05;
+		lean = 0.030;
+	} else if (kd == 8) {
+		// concrete, paving, rock: no print, only what was on the soles, thinner with each step
+		int w = int(who.y + 0.5);
+		float st = b.x * step(0.18, gr + b.x * 0.3);
+		if (w == 6) {
+			c *= 1.0 - st * 0.42;
+		} else {
+			vec3 dirt = w == 1 ? vec3(0.80, 0.585, 0.395) : (w == 2 ? vec3(0.66, 0.35, 0.23) : (w == 3 ? vec3(0.93, 0.91, 0.87)
+					: (w == 4 ? vec3(0.30, 0.285, 0.29) : (w == 5 ? vec3(0.33, 0.24, 0.165) : vec3(0.25, 0.19, 0.13)))));
+			c = mix(c, dirt * (0.92 + 0.16 * gr), st * 0.95);
+		}
+		lean = 0.0;
+	} else if (kd == 9) {
+		// red sand, a thin skin over stone: a clean dark sole, hardly any edge
+		c *= 1.0 - b.x * vec3(0.30, 0.36, 0.38);
+		c *= 1.0 + b.y * 0.06;
+		lean = 0.014;
+	} else if (kd == 1) {
+		// trodden earth: a faint clean sole, a little of its dust scuffed off
+		c *= 1.0 - b.x * mix(vec3(0.17, 0.17, 0.15), vec3(0.30), wet);
+		c *= 1.0 + who.z * (1.0 - b.x) * 0.05 * step(0.5, gr);
+		lean = 0.008;
+	} else {
+		// loose sand: a slumped dish, its rim dry and pale
+		c *= 1.0 - b.x * (vec3(0.29, 0.31, 0.28) * dry + vec3(0.32, 0.32, 0.30) * wet);
+		c *= 1.0 + b.y * 0.15 * dry;
+		lean = 0.021;
+	}
+	if (mudk > 0.0 && kd != 6) {
+		c *= 1.0 - b.x * 0.20 * mudk;
+	}
+	n = normalize(n - vec3(b.z, 0.0, b.w) * lean);
+}
+
 // The tall grass hides the ground it stands on (01-01, Grigor's Grassland: 14 pictures a second). Painting that ground in
 // full took a third of the ground's time out there, so it isn't: only where the tufts stand close and high (thick in
 // grass.gdshader over 0.3), nothing has trodden them down, they are not kept clear there, and no lamp shines in.
@@ -915,21 +1010,20 @@ void fragment() {
 	// the wet bank keeps a crisp dark print, grass is pressed flat (no rim), rock barely shows one
 	float own = 0.0;
 	vec4 bp = vec4(0.0);
+	vec4 pw = vec4(0.0);             // what the nearest print is pressed into (trail_prints_at: who)
 	float b_grass = green;
 	if (mk > 0.0) {
 		b_grass = max(b_grass, mk);
 	}
 	bool tracked = trail_near(xz);
 	if (sand_v2 > 0.5 && tracked) {
-		float soft = mix(0.4, 0.22, max(max(wear_v.g, s_crust), s_grav));
-		soft = mix(soft, 0.12, wet);
-		soft = mix(soft, 0.35, b_grass);
-		bp = trail_prints_at(xz, soft, own) * (1.0 - rk * 0.8) * (1.0 - in_water);
+		bp = trail_prints_at(xz, max(wet, smoothstep(0.25, 0.7, mud_soak) * 0.8), own, pw) * (1.0 - in_water);
+		pw.z *= 1.0 - in_water;
 	}
 	// Grigor 12-24 ("footprints hard to see zoomed out"): zoomed out, the pressed texel under each print darkens too,
 	// so a walked line still reads when a print is smaller than an art pixel
 	float zf = smoothstep(48.0, 95.0, px_lod.y) * ruts;
-	float trk = !tracked ? 0.0 : trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * 0.75)) * (1.0 - padk);
+	float trk = !tracked ? 0.0 : trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * (pw.x > 7.5 && pw.x < 8.5 ? 0.0 : (pw.x > 4.5 && pw.x < 5.5 ? 0.3 : 0.75)))) * (1.0 - padk);
 	float rut_water = 0.0;
 	vec4 ty;
 	vec3 ld;
@@ -1008,18 +1102,8 @@ void fragment() {
 	if (trk > 0.0) {
 		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30) * (1.0 + mudk * 0.7);
 	}
-	if (bp.x + bp.y > 0.0) {
-		float dry = (1.0 - wet) * (1.0 - b_grass);
-		// the floor of the print: pressed sand a shade darker (a damp bank much darker, pressed blades darker still)
-		base *= 1.0 - bp.x * (vec3(0.20, 0.21, 0.18) * dry + vec3(0.30, 0.30, 0.28) * wet + vec3(0.40, 0.34, 0.36) * b_grass * (1.0 - wet));
-		// the ground it pushed aside: loose dry sand paler, nothing in grass
-		base *= 1.0 + bp.y * 0.05 * dry * (1.0 - b_grass);
-		// and the print is real relief: its walls take the sun (one wall lit, the other in shade)
-		n = normalize(n - vec3(bp.z, 0.0, bp.w) * 0.017 * (1.0 - b_grass * 0.6) * (1.0 + mudk * 1.6));
-		if (mudk > 0.0) {
-			base *= 1.0 - bp.x * 0.22 * mudk;
-			base *= 1.0 + bp.y * 0.24 * mudk;                 // the ridge squeezed up round the boot
-		}
+	if (bp.x + bp.y + pw.z > 0.0) {
+		step_look(base, n, bp, pw, xz, wet, mudk);
 	}
 	// out on the planet a slope shows which way it leans: hills, cones and banks read as shapes, not as flat colour
 	if (plw > 0.5) {
@@ -1163,10 +1247,24 @@ void fragment() {
 		}
 		// caustics: a moving light net on the sunny bed, strongest in the shallows
 		float cn = abs(px_noise(xz * 1.4 + vec2(t * 0.35, t * 0.2)) - px_noise(xz * 1.9 - vec2(t * 0.25, -t * 0.3)));
-		bed *= 1.0 + (1.0 - smoothstep(0.0, 0.07, cn)) * 0.55 * vis * (1.0 - band) * detail;
+		bed *= 1.0 + (1.0 - smoothstep(0.0, 0.07, cn)) * 0.55 * vis * (1.0 - band) * detail;      // (none in murky water: it is covered below)
 		vec3 teal = vec3(0.17, 0.42, 0.40);
 		vec3 deep = vec3(0.06, 0.18, 0.22);
 		vec3 body = mix(mix(bed, teal, 0.22 + 0.5 * band), deep, band * band);
+		// 01-01 (Grigor: "clear water, yes, but if it is dirty water or things like that, I shouldn't be able to drink it"):
+		// running water is clear to the bed, standing water is brown, thick and has a scum on it (WaterKind.at: the same rule)
+		vec2 mk2 = water_murk(xz, riv, feel.y, ink.w, wpos.y + sink);
+		float murk = mk2.x;
+		float scum = 0.0;
+		if (murk > 0.0) {
+			vec2 mq = nz - floor(nz / 512.0) * 512.0;
+			float cl = px_noise(mq / 2.3 + vec2(t * 0.02, 0.0)) * 0.65 + px_noise(mq / 0.7 + 5.0) * 0.35;
+			vec3 silt = mix(vec3(0.34, 0.27, 0.14), vec3(0.17, 0.145, 0.075), band) * (0.86 + 0.28 * px_noise(mq / 5.0 + 9.0));
+			body = mix(body, silt, murk * smoothstep(0.03, 0.14, wd) * 0.94);
+			// rafts of it, thickest along the bank, with ragged edges; a bubble here and there
+			scum = murk * mk2.y * step(0.60 + 0.16 * smoothstep(0.2, 1.1, wd), cl + 0.10 * px_hash(floor(mq / 0.16))) * step(0.05, wd);
+			body = mix(body, vec3(0.43, 0.45, 0.17) * (0.80 + 0.35 * px_hash(floor(mq / 0.16) + 3.0)), scum * 0.85);
+		}
 		vec3 lit_body = body * (sun_color.rgb * mix(0.35, 1.0, vis) * max(sun_dir.y, 0.15) * 1.3 + sky_color.rgb * 0.45);
 		// the mirror: march the bounced view ray up the bank
 		vec3 fwd = -normalize(INV_VIEW_MATRIX[2].xyz);
@@ -1211,12 +1309,12 @@ void fragment() {
 		vec3 bank = mix(base * 0.85, vec3(0.30, 0.36, 0.26) * (0.6 + 0.4 * max(sun_dir.y, 0.0)), hit_obj);
 		bank *= mix(sun_color.rgb * 0.8 + sky_color.rgb * 0.3, vec3(1.0), 0.4);
 		vec3 refl = mix(skyr, bank * 0.75, hit * (1.0 - smoothstep(14.0, 24.0, hit_d)));
-		float fres = mix(0.14, 0.5, band) + 0.2 * low_sun;
+		float fres = (mix(0.14, 0.5, band) + 0.2 * low_sun) * (1.0 - murk * (0.55 + 0.4 * scum));
 		vec3 wc = mix(lit_body, refl, fres);
 		// streaks drifting downstream (sky-bright), broken up so they read as moving water, not stripes
 		float st = px_noise(mod(vec2(fs.x * 0.22 - t * 0.9, fs.y * 2.2), vec2(256.0)));
 		if (plw < 0.5) {
-			wc = mix(wc, skyr * 1.15 + vec3(0.04), step(0.885, st) * step(0.3, depth) * 0.42 * detail);
+			wc = mix(wc, skyr * 1.15 + vec3(0.04), step(0.885, st) * step(0.3, depth) * 0.42 * detail * (1.0 - mk2.y));
 		} else {
 			vec3 wh = (sun_color.rgb * mix(0.25, 0.62, mix(vis, 0.72, ink.w)) * max(sun_dir.y + 0.35, 0.3) + sky_color.rgb * 0.62) * vec3(0.93, 0.98, 1.0);
 			wc = mix(wc, wh * vec3(0.56, 0.74, 0.80), fall_k * 0.85);

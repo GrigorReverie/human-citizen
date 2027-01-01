@@ -1,100 +1,47 @@
-extends MultiMeshInstance3D
+extends GroundSpray
 ## What the rover's tyres throw up, by the ground each side rolls on (12-30). Grigor: "The lift off of dust or whatever
 ## behind the tires should also be adaptive like that" (as her tracks are); 12-29: "more and finer sand", the heavy
 ## clods only for "actual mud"; 12-25: "speckles of pixels" that lift and drift with the wind.
 ##   sand       many fine grains, as he liked them        packed earth  thinner, lower, paler, a few small stones
+##   ash        a grey cloud that hangs, black cinders      snow   powder and lumps
 ##   red land   red dust      salt  fine white powder that hangs a little longer, and flakes of crust
 ##   forest     no cloud: needles, leaf bits and dark crumbs      meadow  torn blades of grass, hardly any dust
 ##   mud        heavy clods      rain-soaked ground  no dust: small dark flecks and a little water
 ##   water      spray off all six wheels, and drips for a while after
 ##   pad, rock  nothing off clean tyres; what they carry (sand, mud, water) flies off and runs out; a hard stop smokes
-## One MultiMesh, one draw, hidden when nothing flies. A grain is written once and flown by rover_spray.gdshader.
+## The pool of grains and their colours: pixel/fx/ground_spray.gd.
 
 const CAP := 760
-const GRAIN := 0
-const CLOD := 1
-const BLADE := 2
-const DROP := 3
-const SMOKE := 4
-# (dust in the air is a shade paler than the ground it left, or it reads as grit lying there)
-const SAND := Color(1.0, 0.76, 0.50)
-const EARTH := Color(0.96, 0.78, 0.58)
-const SALT := Color(1.06, 1.12, 1.22)       # over 1: the warm sun takes the blue back out, and it reads white
-const RED := Color(0.98, 0.58, 0.40)
-const SOIL := Color(0.30, 0.24, 0.17)
-const MUD := Color(0.45, 0.315, 0.215)
-const STONE := Color(0.52, 0.47, 0.42)
-const GRASS := [Color(0.52, 0.70, 0.26), Color(0.70, 0.82, 0.36), Color(0.27, 0.42, 0.16), Color(0.86, 0.84, 0.48)]
-const LITTER := [Color(0.50, 0.33, 0.17), Color(0.74, 0.50, 0.24), Color(0.26, 0.19, 0.13), Color(0.84, 0.64, 0.34)]
-const WATER := [Color(0.82, 1.00, 1.16), Color(0.62, 0.84, 1.02), Color(0.98, 1.10, 1.22)]
 
 var main
 var rv
-var flying := 0                 # grains in the air or lying where they fell (tests)
-var thrown := {}                # how many of each kind since the start (tests)
 var last := [{}, {}]            # the ground under the left and right rear wheels
-var _t := 0.0
-var _until := 0.0               # when the last of them is gone
-var _head := 0
 var _seen := Vector2(INF, INF)
-var _mat := ShaderMaterial.new()
-var _rng := RandomNumberGenerator.new()
 
 
 func setup(m, rover) -> void:
 	main = m
 	rv = rover
-	top_level = true
-	global_transform = Transform3D.IDENTITY
-	_rng.seed = 1230
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.use_custom_data = true
-	multimesh.mesh = q
-	multimesh.instance_count = CAP
-	multimesh.visible_instance_count = 0
-	_mat.shader = load("res://pixel/burro/rover_spray.gdshader")
-	material_override = _mat
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-1e5, -1e3, -1e5), Vector3(2e5, 3e3, 2e5))      # the grains are where the shader puts them
-	visible = false
+	start(CAP)
 
 
 ## the ground a wheel rolls on, in shares 0..1
 func ground_at(p: Vector3, wet: bool, bog: float) -> Dictionary:
 	var k: Color = main.ground.kinds_at(p.x, p.z)
-	var hard: float = rv.hard_at(p, k)
-	var tint: float = main.ground.tint_at(p.x, p.z) if main.ground.has_method("tint_at") else 0.0
+	var g := GroundKind.at(main, p.x, p.z)
+	var hard: float = maxf(rv.hard_at(p, k), 0.0)
 	var give := 1.0 - hard
-	var lawn := smoothstep(ValleyMap.CLEARING_R + 6.0, ValleyMap.CLEARING_R - 10.0, Vector2(p.x, p.z).distance_to(ValleyMap.CLEARING))
-	var town := Rect2(ValleyMap.OUTPOST).grow(6.0)
-	var soak := 0.0
-	var play = main.get("play")
-	if play != null and play.on("surface"):
-		soak = smoothstep(0.25, 0.7, float(play.surface._soaked))
 	var muddy := smoothstep(0.2, 0.5, bog) * give
 	give *= 1.0 - muddy                      # mud hides the grass or needles it lies in
+	# (the valley's forest floor has always thrown needles by its green; out on the planet the leaves say so)
 	return {"hard": hard, "pad": 1.0 if hard >= 1.0 and k.b < 0.8 else 0.0, "wet": 1.0 if wet else 0.0,
-		"mud": muddy, "lawn": lawn * give, "forest": smoothstep(0.25, 0.75, k.r) * (1.0 - lawn) * give,
-		"pack": maxf(k.a * 0.9, 0.7 if town.has_point(Vector2(p.x, p.z)) else 0.0) * give,
-		"salt": maxf(tint, 0.0) * give, "red": maxf(-tint, 0.0), "soak": soak * (1.0 - hard)}
+		"mud": muddy, "lawn": g.grass * give, "forest": g.litter * give, "pack": g.pack * give, "ash": g.ash * give, "snow": g.snow * give,
+		"salt": g.salt * give, "red": g.red, "soak": g.soak * (1.0 - hard), "dust": g.dust}
 
 
 ## one frame of driving. load = what each side's tyres carry (x sand, y mud, z water), skid 0..1
 func step(delta: float, spd: float, wet: bool, bog: float, load: Array, skid: float, drip: float) -> void:
-	if flying > 0:
-		_t += delta
-		_mat.set_shader_parameter("now", _t)
-		if _t > _until:
-			flying = 0
-			_t = 0.0
-			_until = 0.0
-			_head = 0
-			multimesh.visible_instance_count = 0
-			visible = false
+	tick(delta)
 	if delta <= 0.0:
 		return
 	var a := absf(spd)
@@ -133,12 +80,20 @@ func _side(d: float, a: float, back: float, go: float, bt: Basis, sz: float, g: 
 		return
 	var dry: float = 1.0 - maxf(g.mud, g.soak)
 	var open: float = (1.0 - g.hard) * (1.0 - g.forest) * (1.0 - g.lawn)
+	var ash: float = g.ash * dry
+	dry *= 1.0 - g.snow
 	# dust: how much, what colour, how high and how long it hangs
-	var ground := SAND.lerp(EARTH, g.pack).lerp(RED, g.red).lerp(SALT, g.salt).lerp(SOIL, g.forest).lerp(SOIL.lightened(0.12), g.lawn)
+	var ground: Color = (g.dust as Color).lerp(SOIL, g.forest).lerp(SOIL.lightened(0.12), g.lawn)
 	var much: float = 220.0 * dry * (open * (1.0 - 0.45 * g.pack) + 0.08 * g.forest + 0.04 * g.lawn) * (1.0 + 0.7 * skid * open)
 	var low: float = maxf(0.45 * g.pack, 0.4 * maxf(g.forest, g.lawn))
-	for i in _count(much * go, d):
-		_dust(at, bt, back, sz, a, ground, low, g.salt)
+	for i in _count(much * (1.0 + 0.35 * ash) * go, d):
+		_dust(at, bt, back, sz, a, ground if ash < 0.3 else _of(ASH), low, maxf(g.salt, ash))
+	for i in _count(26.0 * ash * go, d):                       # black cinders out of the ash
+		_bit(CLOD, at, bt, back, sz, a, 0.85, float(1 + _rng.randi() % 3), CINDER.lightened(_rng.randf() * 0.08), 1.0)
+	for i in _count(170.0 * g.snow * go, d):                   # powder off the snow, and lumps of it
+		_dust(at, bt, back, sz, a, SNOW, 0.35, 0.5)
+	for i in _count(18.0 * g.snow * go, d):
+		_bit(CLOD, at, bt, back, sz, a, 0.8, float(2 + _rng.randi() % 3), SNOW, 0.9)
 	# hard ground: what the tyres still carry
 	if g.hard > 0.05:
 		for i in _count(80.0 * g.hard * smoothstep(0.05, 0.9, l.x) * go, d):
@@ -176,7 +131,7 @@ func _side(d: float, a: float, back: float, go: float, bt: Basis, sz: float, g: 
 			_bit(BLADE, at, bt, back, sz, a, 1.0, 3.0 if _rng.randf() < 0.6 else 5.0, _of(LITTER), 1.0, 6.0, 1.6)
 		else:
 			_bit(CLOD, at, bt, back, sz, a, 0.75, float(1 + _rng.randi() % 3), SOIL.lightened(_rng.randf() * 0.12), 0.9)
-	for i in _count((3.0 + 6.0 * g.pack) * open * (1.0 - g.salt) * dry * go, d):
+	for i in _count((3.0 + 6.0 * g.pack) * open * (1.0 - g.salt) * (1.0 - g.ash) * dry * go, d):
 		_bit(CLOD, at, bt, back, sz, a, 0.9, float(1 + _rng.randi() % 2), STONE.lerp(ground, 0.4 + 0.4 * g.red), 1.1)
 	for i in _count(16.0 * g.salt * dry * go, d):
 		_bit(CLOD, at, bt, back, sz, a, 0.75, float(1 + _rng.randi() % 3), SALT, 1.1)
@@ -205,39 +160,3 @@ func _bit(kind: int, at: Vector3, bt: Basis, back: float, sz: float, a: float, h
 	var yaw := _rng.randf_range(-0.5, 0.5)
 	_throw(kind, at + bt * Vector3(0, 0.12, _rng.randf_range(-0.2, 0.2)), bt * Vector3(back * cos(an) * cos(yaw), sin(an), cos(an) * sin(yaw)) * s,
 		life * _rng.randf_range(0.75, 1.0), pull, drag, px, c, at.y)
-
-
-## n this frame for a rate a second (the fraction by chance, so slow rates still come)
-func _count(rate: float, d: float) -> int:
-	return int(rate * minf(d, 0.1) + _rng.randf()) if rate > 0.01 else 0
-
-
-func _of(a: Array) -> Color:
-	return a[_rng.randi() % a.size()]
-
-
-func _throw(kind: int, p: Vector3, v: Vector3, life: float, pull: float, drag: float, px: float, c: Color, floor_y: float) -> void:
-	# seconds until it lands (Newton, from the arc without air)
-	var h := maxf(p.y - floor_y, 0.0)
-	var land := life
-	if pull > 0.0:
-		var t := (v.y + sqrt(v.y * v.y + 2.0 * pull * h)) / pull
-		for i in 4:
-			var e := exp(-drag * t)
-			var y := h + (v.y + pull / drag) * (1.0 - e) / drag - pull * t / drag
-			var vy := (v.y + pull / drag) * e - pull / drag
-			if vy > -0.05:
-				break
-			t = maxf(t - y / vy, 0.0)
-		land = minf(t, life)
-	if kind == DROP or kind == GRAIN:
-		life = land                      # water is gone when it lands, and dust is ground again
-	multimesh.set_instance_transform(_head, Transform3D(Basis(v, Vector3(_t, life, land), Vector3(pull, drag, px)), p))
-	multimesh.set_instance_color(_head, c)
-	multimesh.set_instance_custom_data(_head, Color(kind, _rng.randf(), 0, 0))
-	_head = (_head + 1) % CAP
-	flying = mini(flying + 1, CAP)
-	multimesh.visible_instance_count = flying
-	_until = maxf(_until, _t + life)
-	thrown[kind] = int(thrown.get(kind, 0)) + 1
-	visible = true

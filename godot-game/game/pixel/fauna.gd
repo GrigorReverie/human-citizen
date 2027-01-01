@@ -67,8 +67,8 @@ func land(p: Vector2) -> Vector4:
 	var g: PixelGround = main.ground
 	if g.planet != null and g.planet_w(p.x, p.y) > 0.5:
 		var w: Vector4 = g.planet.ground(p.x, p.y)
-		if g.planet.sights.barred(p.x, p.y):
-			return Vector4(w.x, -1.0, 9.0, 0.0)                  # lava, boiling mud: no water to drink at, no ground to step on
+		if g.planet.sights.barred(p.x, p.y) or g.planet.sights.heat(p.x, p.y) > 0.5:
+			return Vector4(w.x, -1.0, 9.0, 0.0)                  # lava and its burning edge, boiling mud: no water to drink at, no ground to step on
 		var d := w.w
 		return Vector4(w.x - maxf(d, 0.0), d, sqrt(w.y * w.y + w.z * w.z), 1.0 if w.x + minf(d, 0.0) <= PlanetRecipe.SEA_Y + 0.02 else 0.0)
 	var h := g.height_at(p.x, p.y)
