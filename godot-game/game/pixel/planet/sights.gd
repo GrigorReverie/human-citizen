@@ -311,6 +311,8 @@ func at(x: float, z: float) -> Array:
 		return []
 	var cx := floori(x / CELL)
 	var cz := floori(z / CELL)
+	if maxi(absi(cx - _mid.x), absi(cz - _mid.y)) > 3 and _mid.x < 1 << 30 and _late(cx, cz):
+		return []
 	var e := cell(cx, cz)
 	if e.is_empty():
 		return []
@@ -318,6 +320,21 @@ func at(x: float, z: float) -> Array:
 	if t.length_squared() > e["size"] * e["size"] * 0.25:
 		return []
 	return [e, Vector2(-t.y, -t.x) if e["mirror"] else t, t]
+
+
+## a far square nobody has asked about yet, and this picture's time for such is used up: plain for now (a far jump at
+## height asked for 150 of them at once, 30 ms)
+var _far_f := -1
+var _far_n := 0
+func _late(cx: int, cz: int) -> bool:
+	if _cells.has(Vector2i(posmod(cx + pl.origin.x / 512, ROUND), posmod(cz + pl.origin.y / 512, ROUND))):
+		return false
+	var f := Engine.get_process_frames()
+	if f != _far_f:
+		_far_f = f
+		_far_n = 0
+	_far_n += 1
+	return _far_n > 12
 
 
 func _tile(id: String) -> PackedByteArray:
