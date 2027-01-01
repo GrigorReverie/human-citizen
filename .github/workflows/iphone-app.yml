@@ -55,6 +55,14 @@ jobs:
           # (the working name on the phone; the game's own name is not settled)
           sed -i '' 's|^config/name=.*|config/name="Halden Flats"|; s|^config/description=.*|config/description=""|' project.godot
           sed -i '' "s|^application/version=.*|application/version=\"$GITHUB_RUN_NUMBER\"|" export_presets.cfg
+          # (while it loads: the icon on its own ground, not the engine's logo)
+          python3 -c "
+          f='project.godot'; s=open(f).read()
+          s=s.replace('[application]\n', '[application]\n\nboot_splash/image=\"res://app_splash.png\"\nboot_splash/bg_color=Color(0.0863, 0.0784, 0.0588, 1)', 1)
+          open(f,'w').write(s)"
+          grep -c boot_splash project.godot
+          # (what the game prints is kept in its own log, so the simulated phone can be asked what went wrong)
+          printf '\n[debug]\n\nfile_logging/enable_file_logging=true\nfile_logging/enable_file_logging.mobile=true\n' >> project.godot
           printf 'app %s %s\n' "$(date -u '+%m-%d %H:%MZ')" "${GITHUB_SHA:0:7}" > pixel/build.txt
           "$GODOT" --headless --import > "$RUNNER_TEMP/import.log" 2>&1 || true
           mkdir -p ../app/build "$RUNNER_TEMP/packs"
@@ -92,6 +100,7 @@ jobs:
           ls "$RUNNER_TEMP"/sim/* >/dev/null 2>&1 || exit 0
           gh release view iphone-app >/dev/null 2>&1 || gh release create iphone-app --prerelease --target "$GITHUB_SHA" \
             --title "iPhone app checks" --notes "Pictures from the simulated iPhone, newest build."
+          gh release view iphone-app --json assets --jq '.assets[].name' | while read -r n; do gh release delete-asset iphone-app "$n" -y; done
           gh release upload iphone-app "$RUNNER_TEMP"/sim/* --clobber
 
       - name: Apple, ready?
