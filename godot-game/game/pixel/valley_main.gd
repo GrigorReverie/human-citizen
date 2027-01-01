@@ -1645,6 +1645,7 @@ func numbers_shift(d: Vector2) -> void:
 	if play != null and play.world != null:
 		play.world.shift(d)
 		play.scan.shift(d)
+		storm.shift(d)
 		if play.surface != null:
 			play.surface.snow.shift(d)
 		if play.mine != null:
