@@ -11,7 +11,14 @@ permissions:
   contents: write
 jobs:
   check:
-    runs-on: macos-26
+    # any Arm Mac will do (Godot has no Metal on Intel ones); they are often all taken, so it asks for several kinds, and a
+    # kind that never comes is no failure
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15, macos-14]
+    continue-on-error: true
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -30,5 +37,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           find "$RUNNER_TEMP/shots" -type f -empty -delete
+          for f in "$RUNNER_TEMP"/shots/*; do mv "$f" "$(dirname "$f")/${{ matrix.mac }}_$(basename "$f")"; done
           gh release view metal-trial >/dev/null 2>&1 || gh release create metal-trial --prerelease --target "$GITHUB_SHA" --title "Metal checks" --notes "Places drawn with OpenGL and with Metal on a Mac."
           gh release upload metal-trial "$RUNNER_TEMP"/shots/* --clobber
