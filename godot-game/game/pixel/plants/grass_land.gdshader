@@ -29,6 +29,7 @@ void fragment() {
 		vec4 feel = land_feel_w(xz, wob);
 		float m = land_long(feel.x, gro) * (feel.x > 0.0 ? step(land_snow_w(xz, wob), 0.15) : 0.0);      // (none stands up through snow)
 		m *= step(land_mud(feel.y, pg.w, gro.y), 0.4);
+		m *= 1.0 - smoothstep(0.50, 0.80, length(pg.yz));      // (nor on a wall of rock)
 		COLOR = vec4(land_paint_w(xz, wob).rgb, m);
 	} else {
 		COLOR = vec4(two((pg.x - base) / 256.0), two((pg.w + 32.0) / 64.0));

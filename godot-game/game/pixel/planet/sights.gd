@@ -37,6 +37,8 @@ var wonders := []                                # [{id, name, at (latitude, lon
 var wonder := {}                                 # the one that is near ({} = none): plus x, z, foot
 var on := true
 var ready := false
+var wild := false                                # he is out on the planet: the pictures are kept ready
+const HOME_R := 6000.0                           # metres from home within which no sight can be seen
 var changed: Array = []                          # [middle, radius] of land that looks different now: set out again
 var _rv := PackedByteArray()                     # rivers, creeks: RG each, N x N
 var _ck := PackedByteArray()
@@ -89,15 +91,28 @@ func _init(planet: Planet) -> void:
 			_by_land[l].append([id, float(book[id]["lands"][l])])
 	for c in PlanetRecipe.WORLDS[pl.id].get("cities", []):
 		_city.append(c["at"])
+	_book_shelf(false)
+
+
+## room for the pictures: all of it (9 MB) out in the wild, only the rivers' while he is at home, where no sight stands
+func _book_shelf(full: bool) -> void:
+	wild = full
 	var ims: Array[Image] = []
-	for i in LAYERS:
+	for i in LAYERS if full else WONDER_L:
 		ims.append(Image.create(N, N, false, Image.FORMAT_RGBA8))
-	ims[1] = _layer2(_rv)
-	ims[2] = _layer2(_ck)
+	ims[1] = _rgba(_rv)
+	ims[2] = _rgba(_ck)
 	tex = Texture2DArray.new()
 	tex.create_from_images(ims)
 	RenderingServer.global_shader_parameter_set("smap", tex)
 	RenderingServer.global_shader_parameter_set("wonder_at", Vector4.ZERO)
+	_slot.clear()
+	_tab_has.clear()
+	_tab.fill(0)
+	wonder = {}
+	_wt = PackedByteArray()
+	_tiles.clear()
+	_mid = Vector2i(1 << 30, 0)
 
 
 static func _near(t: PackedByteArray) -> PackedByteArray:
@@ -110,10 +125,6 @@ static func _near(t: PackedByteArray) -> PackedByteArray:
 					for a in range(-2, 2):
 						out[((j + b) & 255) * N + ((i + a) & 255)] = 1
 	return out
-
-
-static func _layer2(t: PackedByteArray) -> Image:
-	return Image.create_from_data(N, N, false, Image.FORMAT_RG8, t).duplicate() if false else _rgba(t)
 
 
 static func _rgba(t: PackedByteArray) -> Image:
@@ -493,6 +504,16 @@ static func _wet(b: PackedByteArray, n: int, t: Vector2, size: float) -> float:
 func step(c: Vector2, hurry := false) -> void:
 	if not on:
 		return
+	var off := c - pl.home_at()
+	var far := maxf(absf(off.x), absf(off.y))
+	if far < HOME_R:
+		if wild:
+			_book_shelf(false)
+		return
+	if not wild:
+		if far < HOME_R + 600.0:
+			return
+		_book_shelf(true)
 	if not ready:
 		if book.is_empty() or not OutfitPack.fetch(PACK, DIR + "here.tres"):
 			return
