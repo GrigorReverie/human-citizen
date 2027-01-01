@@ -2184,6 +2184,9 @@ func _walk(delta: float) -> void:
 	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 	# stick up (v.y > 0, a drag up the screen) walks him UP the screen (Grigor 12-19: it walked him down)
 	var dir := (r * v.x + u * v.y)
+	if play != null and play.lava.leap_dir() != Vector3.ZERO:       # in the air over a lava stream
+		dir = play.lava.leap_dir()
+		spd = maxf(spd, 3.0)
 	if city != null and city.level != "":                   # in a house with storeys (CityStreet)
 		if dir.length() > 0.01:
 			dir = dir.normalized()
