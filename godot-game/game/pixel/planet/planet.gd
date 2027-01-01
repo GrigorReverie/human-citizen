@@ -59,11 +59,18 @@ func _init(planet := "tessaly") -> void:
 		h[i] = PlanetRecipe.H0 + (b[i * 3] * 256 + b[i * 3 + 1]) * PlanetRecipe.HQ
 		ix[i] = b[i * 3 + 2]
 	for l in PlanetRecipe.LANDS:
-		var s: Array = l["shape"]
+		# (in whole 255ths, as the ground's picture holds them: with the exact numbers people stood up to 0.45 m over the
+		# ground that is drawn, and their shadows began away from their feet, Grigor 01-01: "the character seems to be floating")
+		var s: Array = (l["shape"] as Array).map(func(v): return _byte(v / PlanetRecipe.SHAPE_M) / 255.0 * PlanetRecipe.SHAPE_M)
 		_sh.append(Vector4(s[0], s[1], s[2], s[3]))
-		var e: Array = l["feel"]
+		var e: Array = (l["feel"] as Array).map(func(v): return _byte(v) / 255.0)
 		_feel.append(Vector4(e[0], e[1], e[2], e[3]))
 	_tiles()
+
+
+## a share of one as the ground's picture keeps it
+static func _byte(v: float) -> int:
+	return int(v * 255.0)
 
 
 ## the relief: four patterns that repeat without a seam, made once at the start (the same on every planet; the shapes differ)
@@ -131,7 +138,7 @@ func into(ah: Image, ak: Image) -> void:
 		var c := Color(String(l["col"]))
 		var k: Array = l["kinds"]
 		lk.append([[int(k[0] * 255.0), 255 if l["id"] == "snow" else 0, int(k[1] * 255.0), int((k[2] * 0.5 + 0.5) * 250.0) + 5], [c.r8, c.g8, c.b8, int(float(l["paint"]) * 255.0)],
-			(l["shape"] as Array).map(func(v): return int(v / PlanetRecipe.SHAPE_M * 255.0)), (l["feel"] as Array).map(func(v): return int(v * 255.0))])
+			(l["shape"] as Array).map(func(v): return _byte(v / PlanetRecipe.SHAPE_M)), (l["feel"] as Array).map(func(v): return _byte(v))])
 	for i in ix.size():
 		var e: Array = lk[ix[i]]
 		kinds.append_array(e[0])

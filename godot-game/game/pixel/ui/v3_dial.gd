@@ -91,8 +91,6 @@ func _map_ready() -> void:
 	_mat.set_shader_parameter("hmap", main.ground.tex_h)
 	_mat.set_shader_parameter("kmap", main.ground.tex_k)
 	_mat.set_shader_parameter("wide_on", 1.0 if main.ground.wide_on else 0.0)
-	_mat.set_shader_parameter("seen_tex", hud.device._seen_tex)
-	_mat.set_shader_parameter("seen_wide_tex", hud.device._seen_wide_tex)
 	_mat.set_shader_parameter("axes", Vector4(ValleyMap.EAST.x, ValleyMap.EAST.y, ValleyMap.NORTH.x, ValleyMap.NORTH.y))
 	_map.material = _mat
 
@@ -295,7 +293,6 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("round_r", r)
 		_mat.set_shader_parameter("px", hud.device._map_px())
 		_mat.set_shader_parameter("m_per_px", FOOT_M / maxf(r, 1.0))
-		_mat.set_shader_parameter("fog", 0.0)                  # this near, the land is what he can walk up to and see
 		var lr: Rect2 = main.land.rect
 		_mat.set_shader_parameter("charted", Vector4(lr.position.x, lr.position.y, lr.size.x, lr.size.y))
 	# folded it is drawn again only when it says something new

@@ -21,12 +21,7 @@ var span := 900.0                   # metres across the map
 var follow := true
 var waypoint = null                 # Vector2 or null
 var waypoint_name := ""
-var _seen: Image
-var _seen_tex: ImageTexture
-var _seen_dirty := false
-var _seen_wide_tex: ImageTexture
-var _seen_t := 0.0
-const SEEN_CELL := 16.0
+var _look_t := 0.0                    # until it looks round for places again (without the gameplay)
 var places := [
 	{"id": "pad", "name": "Sennet pad", "at": ValleyMap.PAD, "icon": "pad", "known": true},
 	{"id": "halden", "name": "Halden Flats", "at": Vector2(108, -30), "icon": "town", "known": true},
@@ -82,15 +77,6 @@ func setup() -> void:
 	_front.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_front.draw.connect(_draw_front)
 	add_child(_front)
-	_seen = Image.create(int(ValleyMap.W / SEEN_CELL), int(ValleyMap.D / SEEN_CELL), false, Image.FORMAT_L8)
-	_seen.fill(Color(0, 0, 0))
-	_reveal(ValleyMap.PAD, 150.0)
-	_reveal(Vector2(108, -30), 120.0)
-	_seen_tex = ImageTexture.create_from_image(_seen)
-	_mat.set_shader_parameter("seen_tex", _seen_tex)
-	var sw := Image.create(V3World.WN, V3World.WN, false, Image.FORMAT_L8)
-	_seen_wide_tex = ImageTexture.create_from_image(sw)
-	_mat.set_shader_parameter("seen_wide_tex", _seen_wide_tex)
 	visible = false
 
 
@@ -330,29 +316,20 @@ func _map_rect() -> Rect2:
 func _process(delta: float) -> void:
 	open_t = move_toward(open_t, 1.0 if _open else 0.0, delta * 5.5)
 	visible = open_t > 0.0
-	_seen_t -= delta
+	_look_t -= delta
 	var w = _world()
 	if w != null:
-		if w.seen_dirty or _seen_t <= -5.0:
-			w.seen_dirty = false
-			_seen_t = 0.0
-			_seen_tex.update(w.seen_image())
-			_seen_wide_tex.update(w.seen_wide_image())
 		waypoint = w.waypoint
 		waypoint_name = w.waypoint_name
-	elif _seen_t <= 0.0 and main:
-		_seen_t = 0.5
+	elif _look_t <= 0.0 and main:
+		_look_t = 0.5
 		var p := _you()
 		var r := 110.0
 		if main.in_air():
 			r = 180.0 + main.flight.alt * 1.6
-		_reveal(p, r)
 		for pl in places:
 			if not pl["known"] and p.distance_to(pl["at"]) < r * 0.9:
 				_find(pl)
-		if _seen_dirty:
-			_seen_dirty = false
-			_seen_tex.update(_seen)
 	if w == null and waypoint != null and _you().distance_to(waypoint) < 25.0 and not main.in_air():
 		hud.toast("Arrived: " + (waypoint_name if waypoint_name != "" else "waypoint"))
 		waypoint = null
@@ -438,21 +415,6 @@ func shift(d: Vector2) -> void:
 		waypoint = (waypoint as Vector2) + d
 
 
-func _reveal(p: Vector2, r: float) -> void:
-	var cx := (p.x - ValleyMap.X0) / SEEN_CELL
-	var cz := (p.y - ValleyMap.Z0) / SEEN_CELL
-	var rr := r / SEEN_CELL
-	for j in range(int(cz - rr - 1), int(cz + rr + 2)):
-		for i in range(int(cx - rr - 1), int(cx + rr + 2)):
-			if i < 0 or j < 0 or i >= _seen.get_width() or j >= _seen.get_height():
-				continue
-			var d := Vector2(i + 0.5 - cx, j + 0.5 - cz).length()
-			var v := clampf((rr - d) / 1.5, 0.0, 1.0)
-			if v > _seen.get_pixel(i, j).r + 0.01:
-				_seen.set_pixel(i, j, Color(v, v, v))
-				_seen_dirty = true
-
-
 func _find(pl: Dictionary) -> void:
 	pl["known"] = true
 	_news = true
@@ -477,15 +439,12 @@ func scan() -> void:
 		var t: String = gp.press("scan")
 		if t != "":
 			gp.note(t)
-		_seen_tex.update(gp.world.seen_image())
-		_seen_wide_tex.update(gp.world.seen_wide_image())
 		return
 	if hud._t - _scan_t < 5.0:
 		return
 	_scan_t = hud._t
 	_scan_at = p
 	var r := V3World.SCAN_R
-	_reveal(p, r)
 	var found := []
 	for pl in places:
 		if not pl["known"] and p.distance_to(pl["at"]) < r:
@@ -495,7 +454,6 @@ func scan() -> void:
 		hud.toast("Scan: nothing new within %d m" % int(r))
 	else:
 		hud.toast("Scan: " + "; ".join(found), 4.5)
-	_seen_tex.update(_seen)
 
 
 static func _dir_word(d: Vector2) -> String:
@@ -931,7 +889,7 @@ func _draw_map(c: Control) -> void:
 	if st < 1.6:
 		var rr := (st / 1.6) * _scan_r * mr.size.x / span
 		c.draw_arc(_w2m(_scan_at), rr, 0, TAU, 64, V3Style.a(_play().scan.info()["col"] if _play() != null else V3Style.TEAL, 1.0 - st / 1.6), maxf(1.0, V3Style.pt(1.5)), true)
-	# worn roads, as much of them as he has seen (his land outside those stretches stays dark)
+	# worn roads, as much of them as he has seen (the land itself is charted from orbit, all of it)
 	if main.land != null and main.land.roads != null and _world() != null:
 		var wd = _world()
 		for r in main.land.roads.list:
