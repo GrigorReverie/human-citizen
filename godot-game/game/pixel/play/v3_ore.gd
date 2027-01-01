@@ -44,7 +44,8 @@ const LANDS := {"": {"iron": 4.0, "copper": 3.0, "crystal": 1.4, "salt": 0.5}, "
 	"snow": {"crystal": 3.0, "iron": 3.0, "salt": 1.0}, "coast": {"salt": 3.0, "iron": 2.0, "copper": 1.0},
 	"high": {"copper": 3.0, "crystal": 2.5, "iron": 2.0}, "dunes": {"salt": 2.0, "iron": 2.0, "crystal": 1.0}}
 ## the first ones lie round Halden's pad, so there is something of each to try. [ore, size, grade, x, z, known from the start]
-const FIRST := [["iron", "s", 1, -52.0, 30.0, true], ["copper", "m", 1, -72.0, -34.0, true], ["crystal", "s", 2, -98.0, 12.0, false],
+## (none on the way the parked rover drives off, (-70, 58) to (-104, -3), nor where the squad forms up round (-60, 40))
+const FIRST := [["iron", "s", 1, -42.0, 22.0, true], ["copper", "m", 1, -72.0, -34.0, true], ["crystal", "s", 2, -120.0, 16.0, false],
 	["salt", "s", 1, -40.0, -78.0, false], ["iron", "b", 2, -128.0, -22.0, false], ["copper", "b", 3, -150.0, 62.0, false],
 	["salt", "b", 1, -262.0, -96.0, false], ["crystal", "m", 3, -196.0, 24.0, false], ["iron", "m", 3, -24.0, 92.0, false], ["salt", "m", 2, -228.0, -62.0, false]]
 ## what can still be cut off the crashed hauler: [piece, from ValleyMap.WRECK, mirrored, name] (as ValleyScatter sets them out)
