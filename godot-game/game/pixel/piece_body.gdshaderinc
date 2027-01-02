@@ -425,6 +425,9 @@ void fragment() {
 		DEPTH = clamp(round((FRAGCOORD.z + dz * DEPTH_K) * 65536.0) / 65536.0, 0.0, 1.0);
 	}
 	float rig_h = base.y + rig_y0 + rig_dh + texture(nh, uv).b * hgt;      // this pixel's height in the world
+	if (front > 0.004 && rig_h - base.y < front + 0.05 * (px_noise(qpos.xz * 9.0) - 0.5)) {
+		discard;          // a wheel that has sunk in: the ground hides its foot (`front` is free here: how deep, OutriderSprite._cut)
+	}
 	float rig_over = rig_water.y > 0.5 ? rig_h - rig_line(qpos) : 9.0;      // ... and over the water
 	if (rig_over < -rig_water.w) {
 		discard;

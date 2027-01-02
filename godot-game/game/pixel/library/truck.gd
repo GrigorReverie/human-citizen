@@ -146,7 +146,8 @@ func carry(b: DriveBody, dt: float, ride: WaterRide = null) -> void:
 	var deep := 0.8 if WR < 0.5 else 0.55
 	for i in y.size():
 		var w := b.wheels[i]
-		y[i] += hop * 0.75 - minf(0.34, w.dig * 0.42) * WR / 0.33 * deep         # the wheels stand in what they have sunk into, the body rides on them
+		sprite.sinks[i] = minf(0.34, w.dig * 0.42) * WR / 0.33 * deep if hop <= 0.0 else 0.0
+		y[i] += hop * 0.75 - sprite.sinks[i]         # the wheels stand in what they have sunk into, the body rides on them
 		sprite.rolls[i] = w.rolled / WR
 	var want := _lean(y)
 	if ride != null and ride.on:          # the water carries her, as far as it does
