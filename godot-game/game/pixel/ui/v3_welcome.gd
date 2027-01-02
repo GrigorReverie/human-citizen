@@ -649,7 +649,10 @@ func _load_cfg() -> void:
 		volume = clampi(int(c.get_value("s", "volume", 2)), 0, 2)
 		tips = bool(c.get_value("s", "tips", true))
 		cool = bool(c.get_value("s", "cool", false))
-		fast = AppBuild.on() and bool(c.get_value("s", "fast", false)) and not cool
+		# 01-01: the app aims at 60 unless he picks 30 himself (an older file's "fast" = false only meant the old default)
+		fast = AppBuild.on() and not cool and (int(c.get_value("s", "pace", 2)) == 2)
+	else:
+		fast = AppBuild.on()
 
 
 func _save_cfg() -> void:
@@ -658,6 +661,7 @@ func _save_cfg() -> void:
 	c.set_value("s", "tips", tips)
 	c.set_value("s", "cool", cool)
 	c.set_value("s", "fast", fast)
+	c.set_value("s", "pace", 0 if cool else 2 if fast else 1)
 	c.save(CFG)
 	_apply_cfg()
 

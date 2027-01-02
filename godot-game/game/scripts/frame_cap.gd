@@ -32,6 +32,56 @@ static func picture_fps() -> float:
 	if cap_fps <= 0.0:
 		return Engine.get_frames_per_second()
 	return 1.0 / maxf(_smooth_dt, 0.001)
+
+## 01-01 (Grigor: "consistently have at least 30 FPS, if not even 60 FPS"): the app aims at 60. A phone that can't hold that
+## (a heavy place, a hot phone slowing itself down) would show an uneven 40 to 50, which looks worse than an even 30: two bad
+## stretches in a row (5 s) bring it down to 30 for a while, then it tries again, each time after a longer wait.
+const STEADY := 30.0
+const WAIT := 45.0
+static var held := false           # true while it stays at 30 for that reason
+var tends := false                 # does it step back at all: the app, tests
+var _bad := 0
+var _good := 0
+var _new := 0
+var _held_t := 0.0
+var _wait := WAIT
+
+
+## pictures a second it aims at now
+static func rate() -> float:
+	return minf(cap_fps, STEADY) if held else cap_fps
+
+
+## after each 150 pictures: how many of them came late
+func judge(late: float) -> void:
+	if not tends or held or cap_fps <= STEADY + 10.0:
+		_bad = 0
+		return
+	if late > 0.25:
+		_good = 0
+		_bad += 1
+		if _bad >= 2:
+			_bad = 0
+			held = true
+			_held_t = _wait
+			_wait = minf(_wait * 2.0, 360.0)
+			_gaps.clear()
+	else:
+		_bad = 0
+		_good += 1
+		if _good >= 24:                # (a minute of an even 60: the next wait is a short one again)
+			_wait = WAIT
+
+
+func rest(delta: float) -> void:
+	if held:
+		_held_t -= delta
+		if _held_t <= 0.0 or cap_fps <= STEADY:
+			held = false
+			_gaps.clear()
+			_awake = 0.0
+
+
 var _acc := 0.0
 var _last_draw_t := 0.0
 
@@ -39,6 +89,8 @@ var _last_draw_t := 0.0
 func setup(opt: String, phone: bool, m: Node = null, idle_opt := "") -> void:
 	main = m
 	idle = false
+	held = false
+	tends = OS.has_feature("ios")
 	if AppBuild.on():
 		idle_fps = 30.0                # 01-01 the app: standing still is as smooth as walking (settings "Cooler phone" still rests)
 	if idle_opt != "" and idle_opt.is_valid_float():
@@ -72,7 +124,7 @@ func _wake() -> void:
 
 ## calm = nothing he would see move by a whole art pixel: no touch, camera still, captain still, not flying
 func _tend_idle(delta: float) -> void:
-	if idle_fps <= 0.0 or idle_fps >= cap_fps or main == null:
+	if idle_fps <= 0.0 or idle_fps >= rate() or main == null:
 		idle = false
 		return
 	var moving := Input.is_anything_pressed()
@@ -123,6 +175,10 @@ func _watch() -> void:
 	else:
 		_gaps[_gap_i] = ms
 		_gap_i = (_gap_i + 1) % 150
+	_new += 1
+	if _new >= 150:
+		_new = 0
+		judge(late_share())
 
 
 func worst_ms() -> float:
@@ -135,7 +191,7 @@ func worst_ms() -> float:
 func late_share() -> float:
 	var n := 0
 	for g in _gaps:
-		if g > 1500.0 / maxf(cap_fps, 1.0):
+		if g > 1500.0 / maxf(rate(), 1.0):
 			n += 1
 	return float(n) / maxf(_gaps.size(), 1.0)
 
@@ -147,8 +203,9 @@ func _process(delta: float) -> void:
 	delta /= maxf(Engine.time_scale, 0.01)
 	_last_draw_t += delta
 	_acc += delta
+	rest(delta)
 	_tend_idle(delta)
-	var want := idle_fps if idle else cap_fps
+	var want := idle_fps if idle else rate()
 	if (OS.has_feature("web") or OS.has_feature("ios")) and Engine.max_fps != int(want):
 		Engine.max_fps = int(want)
 	var step := 1.0 / want

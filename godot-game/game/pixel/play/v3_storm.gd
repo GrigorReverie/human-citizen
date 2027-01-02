@@ -45,6 +45,10 @@ var _clock := 0.0
 var _tint: MeshInstance3D
 var _dust: MeshInstance3D
 var _said := {}
+var _sand := Vector4(1, 0, 0, 0)     # how much of the sand's country lies round him, and how it changes along x and z
+var _sand_now := Vector4.ZERO
+var _sand_at := Vector2.ZERO
+var _sand_t := 0.0
 var _grit := 0.0
 var _lee := 0.0
 var _lee_t := 0.0
@@ -86,7 +90,7 @@ func now_name() -> String:
 func pick() -> String:
 	if _in_snow():
 		return "blizzard" if _rng.randf() < 0.28 and _last != "blizzard" else "snow" if _rng.randf() < 0.85 else "fog"
-	var dry: bool = focus().x < EAST.x - 80.0 and rain_node.soak < 0.05
+	var dry: bool = _sand_land() and rain_node.soak < 0.05
 	var early: bool = main.hour > 3.0 and main.hour < 9.0
 	var w := {"sand": 0.45 if dry else 0.0, "rain": 0.28, "pour": 0.12, "fog": 0.6 if early else 0.35 if rain_node.soak > 0.05 else 0.1}
 	if count > 0 and _last != "" and w.has(_last):
@@ -111,7 +115,7 @@ func _in_snow() -> bool:
 ## the one that comes next, settled once anybody asks (the weather scan), so what it says is what comes
 var due := ""
 func next_kind() -> String:
-	if due == "" or (due in ["snow", "blizzard"]) != _in_snow() and due != "fog" or due == "sand" and focus().x >= EAST.x - 80.0:
+	if due == "" or (due in ["snow", "blizzard"]) != _in_snow() and due != "fog" or due == "sand" and not _sand_land():
 		due = pick()
 	return due
 
@@ -199,7 +203,33 @@ func hazy() -> bool:
 func dust_at(x: float, z: float) -> float:
 	if not on:
 		return 0.0
-	return amt * smoothstep(-3.0, 12.0, front - z) * (1.0 - smoothstep(EAST.x, EAST.y, x))
+	var k := amt * smoothstep(-3.0, 12.0, front - z)
+	return k * sandy(x, z) if k > 0.0 else 0.0
+
+
+## how much of the sand's own country a place is, 0..1: out on the planet the bare dry lands (sand_k in
+## storm_common.gdshaderinc carries it to the picture), on the first map everything up to its forest
+func sandy(x: float, z: float) -> float:
+	var g = main.ground
+	var w: float = g.planet_w(x, z)
+	var old := 1.0 - smoothstep(EAST.x, EAST.y, x) if w < 1.0 else 0.0
+	if w <= 0.0:
+		return old
+	var f: Vector4 = g.planet.feel(x, z)
+	return lerpf(old, (1.0 - smoothstep(0.13, 0.29, f.x + f.y + f.z)) * (1.0 - smoothstep(0.05, 0.4, g.planet.snow_at(x, z))), w)
+
+
+## is he in it, well inside
+func _sand_land() -> bool:
+	var p := focus()
+	return sandy(p.x, p.z) > 0.5 if main.ground.planet_w(p.x, p.z) > 0.5 else p.x < EAST.x - 80.0
+
+
+## the game's x, z were moved by d (Planet's jumps)
+func shift(d: Vector2) -> void:
+	front += d.y
+	_f0 += d.y
+	_sand_at += d
 
 
 ## where the picture's middle is: him, the rover he drives, the ship he flies
@@ -328,7 +358,7 @@ func _process(delta: float) -> void:
 		return
 	t += delta
 	_clock += delta
-	if t < _end and _in_snow():
+	if t < _end and _in_snow() or t < _end and main.ground.planet_w(focus().x, focus().z) > 0.5 and not _sand_land():
 		stop()                                 # (he flew out of the sand's country)
 	_state(delta)
 	var d := here()
@@ -535,7 +565,10 @@ func _make() -> void:
 		m.shader = load(["res://pixel/fx/storm_tint.gdshader", "res://pixel/fx/storm_dust.gdshader"][i])
 		m.render_priority = 109 + i            # over everything drawn, his ghost (107) too
 		m.set_shader_parameter("noise_tex", NOISE)
-		m.set_shader_parameter("hmap", g.mat.get_shader_parameter("hmap"))
+		# (01-01, Grigor: "There is a square after which the dust storm is generated". Without kmap the planet's land was
+		# worked out wrong here, metres off; only the square round him that the height buffer covers was right)
+		for k in ["hmap", "kmap"]:
+			m.set_shader_parameter(k, g.mat.get_shader_parameter(k))
 		m.set_shader_parameter("wide_on", 1.0 if g.wide_on else 0.0)
 		m.set_shader_parameter("east", EAST)
 		n.material_override = m
@@ -557,7 +590,7 @@ func _draw() -> void:
 	var c: Vector3 = main.captain.global_position
 	var f := focus()
 	var on_foot: bool = main.captain.visible
-	var showing: bool = (on or laid > 0.0) and f.x < EAST.y + 400.0 and not main.aloft.on
+	var showing: bool = (on or laid > 0.0) and (f.x < EAST.y + 400.0 or main.ground.planet_w(f.x, f.z) > 0.0) and not main.aloft.on
 	_dust.visible = showing
 	_tint.visible = showing and on
 	if not showing:
@@ -569,8 +602,23 @@ func _draw() -> void:
 	else:
 		see *= clampf(main.rig.camera.size / 50.0, 1.0, 5.0)
 	var sun: float = 1.0 - 0.62 * float(main.night)
+	# the sand's country round him, for the passes: worked out every half second, and it glides
+	_sand_t -= get_process_delta_time()
+	if _sand_t <= 0.0:
+		_sand_t = 0.5
+		const R := 150.0
+		var e := sandy(f.x + R, f.z)
+		var w := sandy(f.x - R, f.z)
+		var s := sandy(f.x, f.z + R)
+		var n := sandy(f.x, f.z - R)
+		_sand = Vector4((e + w + s + n) * 0.25, (e - w) / (2.0 * R), (s - n) / (2.0 * R), 0.0)
+		_sand_at = Vector2(f.x, f.z)
+	var here_k := Vector4(clampf(_sand.x + (Vector2(f.x, f.z) - _sand_at).dot(Vector2(_sand.y, _sand.z)), 0.0, 1.0), _sand.y, _sand.z, 1.0)
+	_sand_now = here_k if _sand_now.w == 0.0 else _sand_now.lerp(here_k, 1.0 - exp(-get_process_delta_time() * 1.5))
 	for n in [_tint, _dust]:
 		var m: ShaderMaterial = n.material_override
+		m.set_shader_parameter("sand_k", _sand_now)
+		m.set_shader_parameter("sand_at", Vector2(f.x, f.z))
 		phone_view(m)
 		m.set_shader_parameter("st", _clock)
 		m.set_shader_parameter("front", front if on else -9999.0)
@@ -581,6 +629,7 @@ func _draw() -> void:
 		m.set_shader_parameter("topm", L["top"])
 		m.set_shader_parameter("laid", laid)
 		m.set_shader_parameter("day_k", Vector3(sun, sun, lerpf(sun, 1.0, 0.12 * float(main.night))))
+	(_tint.material_override as ShaderMaterial).set_shader_parameter("him_y", f.y)
 	var d := _dust.material_override as ShaderMaterial
 	d.set_shader_parameter("him", (c + Vector3(0, 1.1, 0)) if on_foot else f + Vector3(0, 1.5, 0))
 	d.set_shader_parameter("see", see)
