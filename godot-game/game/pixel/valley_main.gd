@@ -423,6 +423,7 @@ func _unstick_late() -> void:
 	_unstick()
 	_wire_play()
 	_warm_shaders()
+	ChipPictures.watch(self)
 
 
 ## Grigor 12-30 NOTE ("I just landed and I'm lagging a lot", 6 fps, a frame of 847 ms): a game that starts in the air drew

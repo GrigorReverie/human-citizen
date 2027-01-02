@@ -145,7 +145,7 @@ func _notification(what: int) -> void:
 
 
 func text() -> String:
-	var l := ["HOW THE APP RUNS", String(book["build"]), "This time: %d min, drawn with %s" % [roundi(_up / 60.0), "Metal" if MetalLook.on() else "the graphics before"], "", "SLOWEST PLACES (usual / lowest speed, slowest picture, memory)"]
+	var l := ["HOW THE APP RUNS", String(book["build"]), "This time: %d min, drawn with %s" % [roundi(_up / 60.0), "Metal" if MetalLook.on() else "the graphics before"] + (", %d shadow pictures checked" % ChipPictures.looked if ChipPictures.looked > 0 else ""), "", "SLOWEST PLACES (usual / lowest speed, slowest picture, memory)"]
 	var s: Dictionary = book["spots"]
 	var ks := s.keys().filter(func(k): return int(s[k]["n"]) >= 3)
 	ks.sort_custom(func(a, b): return float(s[a]["sum"]) / int(s[a]["n"]) < float(s[b]["sum"]) / int(s[b]["n"]))
@@ -159,9 +159,11 @@ func text() -> String:
 		l += ["", "SPEED CHECKS (ms a picture, with each part left out)"]
 		l.append_array(book["speed"])
 	l += ["", "WHAT BROKE"]
+	if ChipPictures.mended > 0:
+		l.append(ChipPictures.says())
 	for e in book["errs"]:
 		l.append("%s%s" % [e, "  x%d" % int(book["errs"][e]) if int(book["errs"][e]) > 1 else ""])
-	if book["errs"].is_empty():
+	if book["errs"].is_empty() and ChipPictures.mended == 0:
 		l.append("Nothing.")
 	l += ["", "HOW EARLIER GAMES ENDED"]
 	for i in range(book["ends"].size() - 1, -1, -1):

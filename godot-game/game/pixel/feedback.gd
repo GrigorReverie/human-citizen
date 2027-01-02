@@ -141,6 +141,8 @@ func report_facts() -> Dictionary:
 	d["cap"] = FrameCap.cap_fps
 	d["held_at_30"] = FrameCap.held
 	d["graphics"] = AppGraphics.way()
+	if ChipPictures.looked > 0:
+		d["shadow_pictures"] = ChipPictures.says()
 	d["code_ms"] = snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1)      # (the worst of the last second)
 	if main and main.get("_clock_b") != null:
 		d["script_ms"] = snappedf(float(main._clock_b.ms), 0.1)      # (usual, the last 30 frames)
