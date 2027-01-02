@@ -40,6 +40,8 @@ func _initialize():
 		o.merge({"go": only.substr(5), "zoom": "33", "t": "10"})
 	elif only.begins_with("storm"):                   # the middle of a sandstorm in the red canyon, where Grigor stood on 01-01
 		o.merge({"at": "-26300,-34700", "zoom": "40", "t": "14.5", "storm": "1", "stormt": "32" if only == "stormwall" else "90"})
+	elif only == "dryship":                            # the same without rain
+		o.merge({"at": "60,-10", "zoom": "40", "t": "13", "fly": "1"})
 	elif only == "rainship":                           # hovering over Halden in a downpour: the ship is cut out of rain and puddles
 		o.merge({"at": "60,-10", "zoom": "40", "t": "13", "fly": "1"})
 	elif only == "drive":                              # over the land at 60 m/s while it is set out and its pictures come in
