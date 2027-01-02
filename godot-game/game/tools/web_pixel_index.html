@@ -173,7 +173,7 @@ try { if ((window.devicePixelRatio || 1) > 2 && !/[?&]dpr=3/.test(location.searc
 </script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 26204908,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 28200744,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -320,7 +320,9 @@ const engine = new Engine(GODOT_CONFIG);
  var shot = null, state = {}, frames = 1, busy = false, recTimer = 0, recTick = 0, recOn = false, recT0 = 0;
  var recBtn = $('hcfb-rec'), talkBtn = $('hcfb-talk'), live = $('hcfb-live');
  var caps = {db: null, assets: null, comments: null};
- window.hcFb = { ready: function(){ btn.style.display = 'flex'; } };
+ window.hcFb = { ready: function(){ btn.style.display = 'flex'; },
+  // bugs the game reports by itself (pixel/play/bug_reports.gd): only kept, nobody is told
+  report: function(s){ try { if (caps.db) caps.db.doc('reports/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)).set(JSON.parse(s)).catch(function(){}); } catch (e) {} } };
  function useCaps(){
   if (!window.claude || !window.claude.use) return;
   ['db', 'assets', 'comments'].forEach(function(n){ window.claude.use(n).then(function(x){ caps[n] = x; }, function(){}); });
