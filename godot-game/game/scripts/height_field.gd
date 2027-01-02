@@ -133,6 +133,11 @@ func _build_mask() -> void:
 	hr.texture = soft_vp.get_texture()
 	hr.size = Vector2(px, px)
 	hr.stretch_mode = TextureRect.STRETCH_SCALE
+	# 01-02 (Grigor's recording from the ship at 123 m over the forest: "Something weird going on with shadows"): a
+	# TextureRect will not be smaller than its picture, so after the wide flying square halved the maps (_set_px) the
+	# copy kept its old 1024 size and held a quarter of the shade, twice too big: at every sun step the shadows swelled
+	# into wrong shapes and slid back over 1.6 s. Its size is only ever the one given here
+	hr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hold_vp.add_child(hr)
 	_hold_rect = hr
 	RenderingServer.global_shader_parameter_set("hf_mask_prev", hold_vp.get_texture())
