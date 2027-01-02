@@ -188,6 +188,13 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			way.aim = 0.0
 			way.step(dt)
 			continue
+		# soft and slippery ground slows whoever drives on it, rain on an earth road as much as sand
+		r["feel"] = r.get("feel", 0.0) - dt
+		if r["feel"] <= 0.0:
+			var p := way.place()
+			r["feel"] = 0.7
+			r["pace"] = GoingKind.pace(GoingKind.at(main, p.x, p.y))
+		way.ground = move_toward(way.ground, r["pace"], dt * 0.4)
 		var who := _who(r)
 		_steer(r, who)
 		if way.held > 7.0 and _clear_behind(r, who):

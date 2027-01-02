@@ -12,6 +12,7 @@ var length := 0.0
 var s := 0.0                          # how far round it is
 var speed := 6.0
 var cruise := 11.0                    # m/s on the open road
+var ground := 1.0                     # and the share of that the ground leaves (GoingKind.pace: Traffic asks it where somebody sees her)
 var slow := []                        # [from, to, m/s]: towns
 var stops := []                       # [s, seconds, how far it pulls over to the right]
 var kerb := 0.0                       # and how far it is pulling over now
@@ -209,7 +210,7 @@ func bend(ahead := 0.0) -> float:
 
 ## how fast it wants to go here: towns, bends, its next stop, what stands before it
 func wish(free := 999.0, most := 99.0) -> float:
-	var want := minf(cruise, most)
+	var want := minf(cruise * ground, most)
 	for q in slow:
 		if s > q[0] and s < q[1]:
 			want = minf(want, q[2])
