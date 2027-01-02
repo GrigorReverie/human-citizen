@@ -65,6 +65,8 @@ var ghost := false
 var hd_pack := "rover_hd"
 var body_xf := Transform3D.IDENTITY # her body now, in the world (seats, lamps, muzzle)
 var _hd := false
+var water := Vector4.ZERO            # in water (WaterRide): the surface's height, 1, how white it froths, the skirt that shows below it
+var wet := Vector2.ZERO              # wet up to this height (world), how wet
 var lift := 0.0                      # the turret rides up on its neck (the mining arm, V3MineFx)
 var _js := {}
 var _mat := ShaderMaterial.new()
@@ -202,6 +204,15 @@ func ramp_angle() -> float:
 	return smooth(ramp) * (PI * 0.5 + asin(clampf((HINGE.y + LIFT - LOW - 0.05) / RAMP_L, 0.0, 1.0)))
 
 
+## the water she stands in, for her pictures; what sorts her against the land is the water's top, not the bed she stands on
+func _water(at: Vector3) -> Vector3:
+	for m in [_mat, _gmat]:
+		if m != null:
+			m.set_shader_parameter("rig_water", water)
+			m.set_shader_parameter("rig_wet", wet)
+	return Vector3(at.x, maxf(at.y, water.x), at.z) if water.y > 0.5 else at
+
+
 func pose() -> void:
 	if not is_visible_in_tree() or _mm == null:
 		return
@@ -215,11 +226,12 @@ func pose() -> void:
 	var lean := b0 * Basis(Vector3(0, 0, 1), pitch + rd.y) * Basis(Vector3(1, 0, 0), -roll) * b0.inverse()
 	var bb := lean * b0
 	body_xf = Transform3D(bb, at + Vector3(0, rd.x + bob, 0))
-	_mat.set_shader_parameter("rig_at", at)
+	var on := _water(at)
+	_mat.set_shader_parameter("rig_at", on)
 	_mat.set_shader_parameter("lamp_k", lamps)
 	_mat.set_shader_parameter("in_room", hold)
 	if _gmat:
-		_gmat.set_shader_parameter("rig_at", at)
+		_gmat.set_shader_parameter("rig_at", on)
 	# the body
 	_put("body", 0, i32, true, body_xf.origin, lean, false)
 	if _gm:

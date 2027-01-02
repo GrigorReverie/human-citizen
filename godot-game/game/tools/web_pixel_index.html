@@ -115,19 +115,42 @@ body {
 		</div>
 
 <script>
-// The engine (gzipped) and the game pack are shipped as base64 text pieces; hand them to the engine as if fetched whole.
+// Packs are shipped as text (tools/text7.js: seven bits a character, a control character as one of two bytes with six bits more).
+// <text7>
+function hcBytes(t){
+  var i = 0, len = 0, bad = [], c, v;
+  for (c = 0; c < 32; c++) if (c !== 9 && c !== 10 && c !== 12) bad.push(c);
+  while ((c = t[i++]) !== 10) len = len * 10 + c - 48;
+  var a = new Uint8Array(len), o = 0, acc = 0, n = 0;
+  while (o < len) {
+    c = t[i++];
+    if (c === undefined) throw new Error('cut short');
+    if (c < 128) { acc = (acc << 7 | c) & 0xfffff; n += 7; }
+    else { v = ((c & 31) << 6 | t[i++] & 63) - 160; acc = (acc << 13 | bad[v >> 6] << 6 | v & 63) & 0xfffff; n += 13; }
+    while (n >= 8 && o < len) { n -= 8; a[o++] = acc >> n; }
+  }
+  return a;
+}
+// </text7>
+// one pack by its name; an older page's base64 text is still read where the new one is not there
+async function hcGet(name){
+  var r = await window.fetch(name + '.t7.txt');
+  if (r.ok) return hcBytes(new Uint8Array(await r.arrayBuffer()));
+  r = await window.fetch(name + '.b64.txt');
+  if (!r.ok) throw new Error(name + ' ' + r.status);
+  var s = atob(await r.text()), a = new Uint8Array(s.length);
+  for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  return a;
+}
+// The engine (gzipped) and the game pack: handed to the engine as if fetched whole.
 (function(){
   var cache = {};
-  function bytes(t){ var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
-  async function text(u){ var r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return await r.text(); }
   async function wasm(){
-    var bin = bytes(await text('wasm.gz.b64.txt'));
-    var ds = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));
+    var ds = new Blob([await hcGet('wasm.gz')]).stream().pipeThrough(new DecompressionStream('gzip'));
     return await new Response(ds).arrayBuffer();
   }
   async function pck(){
-    var parts = await Promise.all(['pck0.b64.txt', 'pck1.b64.txt'].map(text));
-    return await new Blob(parts.map(bytes)).arrayBuffer();
+    return await new Blob(await Promise.all(['pck0', 'pck1'].map(hcGet))).arrayBuffer();
   }
   var of = window.fetch;
   window.fetch = function(input, init){
@@ -150,7 +173,7 @@ try { if ((window.devicePixelRatio || 1) > 2 && !/[?&]dpr=3/.test(location.searc
 </script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 26204908,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 28200744,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -297,7 +320,9 @@ const engine = new Engine(GODOT_CONFIG);
  var shot = null, state = {}, frames = 1, busy = false, recTimer = 0, recTick = 0, recOn = false, recT0 = 0;
  var recBtn = $('hcfb-rec'), talkBtn = $('hcfb-talk'), live = $('hcfb-live');
  var caps = {db: null, assets: null, comments: null};
- window.hcFb = { ready: function(){ btn.style.display = 'flex'; } };
+ window.hcFb = { ready: function(){ btn.style.display = 'flex'; },
+  // bugs the game reports by itself (pixel/play/bug_reports.gd): only kept, nobody is told
+  report: function(s){ try { if (caps.db) caps.db.doc('reports/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)).set(JSON.parse(s)).catch(function(){}); } catch (e) {} } };
  function useCaps(){
   if (!window.claude || !window.claude.use) return;
   ['db', 'assets', 'comments'].forEach(function(n){ window.claude.use(n).then(function(x){ caps[n] = x; }, function(){}); });
