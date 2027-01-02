@@ -1,5 +1,5 @@
 extends SceneTree
-## Stills of the live body's trial in Halden. Run: godot --fixed-fps 60 --script tests/trial_look.gd -- out=DIR "do=steps@90,shove@20" [zoom=]
+## Stills of the live body's trial in Halden. Run: godot --fixed-fps 60 --script tests/trial_look.gd -- out=DIR "do=steps@90,shove@20" [zoom=] [noui=1]
 ## Each step of do= is a button's id, "open:tab" or "-" and the frames to wait before the still.
 var given := {"out": "/tmp", "do": "-@20"}
 func _initialize() -> void:
@@ -18,6 +18,7 @@ func _go() -> void:
 	for i in 50:
 		RenderingServer.render_loop_enabled = i < 2 or i > 34
 		await process_frame
+	main.trial.ui.visible = given.get("noui", "0") == "0"
 	var n := 0
 	for s in str(given["do"]).split(","):
 		var id := s.get_slice("@", 0)
