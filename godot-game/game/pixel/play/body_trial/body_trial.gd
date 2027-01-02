@@ -78,6 +78,7 @@ func _person(look: String, path: Array, v: float) -> Dictionary:
 	var s := CaptainSprite.new()
 	n.add_child(s)
 	s.camera = main.rig.camera
+	s.ghost_on = false
 	s.go_live(true, Wardrobe.LOOKS[look])
 	_wire(s, n)
 	var a: Vector2 = path[0]

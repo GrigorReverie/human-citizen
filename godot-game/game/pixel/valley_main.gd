@@ -260,7 +260,6 @@ func _ready() -> void:
 	cs._gmat.set_shader_parameter("strength", 0.42)
 	cs._gmat.set_shader_parameter("cave_keep", 0.6)
 	if opts.get("trial", "0") == "1":
-		opts.merge({"hud": "0", "save": "0", "wx": "0", "welcome": "0", "traffic": "0", "time_run": "0", "t": "9.5", "blow": "0.3"}, true)
 		rig.zoom_min = 5.5
 		if not opts.has("zoom"):
 			rig._goal = 11.0
@@ -542,6 +541,8 @@ func _read_opts() -> void:
 			opts[kv[0]] = kv[1].uri_decode()
 	if has_meta("opts"):
 		opts.merge(get_meta("opts"), true)
+	if opts.get("trial", "0") == "1":
+		opts.merge({"hud": "0", "save": "0", "new": "1", "wx": "0", "welcome": "0", "traffic": "0", "time_run": "0", "t": "9.5", "blow": "0.3", "fps": "60", "idle": "0"}, true)
 	CityStreet.opts_for(opts)
 	# flight steps by hand (default); scripted test runs keep the old automatic flow unless they ask for steps=1
 	steps = opts.get("steps", "0" if get_tree().get_script() != null else "1") == "1"
