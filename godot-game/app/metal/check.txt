@@ -10,3 +10,4 @@ pictures read beside the game while driving
 are the shadow cards' pictures on the chip what the files say, the app as it is in version 42
 which shadow cards stamp a whole square on Apple's chip, and what cures them
 the app looks at its shadow pictures on the chip while it loads and mends the damaged ones
+the lamps' shadow pictures that come and go, from the code health thread (PR 347)

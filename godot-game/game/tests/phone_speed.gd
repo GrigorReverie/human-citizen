@@ -40,6 +40,8 @@ func _initialize():
 		o.merge({"go": only.substr(5), "zoom": "33", "t": "10"})
 	elif only.begins_with("storm"):                   # the middle of a sandstorm in the red canyon, where Grigor stood on 01-01
 		o.merge({"at": "-26300,-34700", "zoom": "40", "t": "14.5", "storm": "1", "stormt": "32" if only == "stormwall" else "90"})
+	elif only in ["duskon", "dawnoff"]:                 # Halden while its lamps go on, and while they go out (the lamps' shadow pictures come and go)
+		o.merge({"at": "75,-26", "zoom": "33", "t": "14" if only == "duskon" else "21"})
 	elif only == "dryship":                            # the same without rain
 		o.merge({"at": "60,-10", "zoom": "40", "t": "13", "fly": "1"})
 	elif only == "rainship":                           # hovering over Halden in a downpour: the ship is cut out of rain and puddles
@@ -68,6 +70,10 @@ func _process(_d):
 	if name_ == "rainship" and f in range(21, 61):
 		for i in 30:
 			main.storm._process(0.1)             # (two minutes of rain: the land is soaked)
+	if name_ == "duskon" and f == 72:
+		main.hour = 21.0
+	if name_ == "dawnoff" and f == 72:
+		main.hour = 14.0
 	if name_ == "drive" and f > 20:
 		var p: Vector3 = main.captain.position + Vector3(2.0, 0.0, 0.3)
 		p.y = main.ground.height_at(p.x, p.z)

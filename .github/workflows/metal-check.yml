@@ -40,7 +40,7 @@ jobs:
       - name: Draw
         working-directory: godot-game/game
         env:
-          PLACES: dryship
+          PLACES: halden33n duskon dawnoff halden26
           CARDS: rainship
         run: bash ../app/metal/check.sh "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" "$RUNNER_TEMP/shots"
       - name: Keep
