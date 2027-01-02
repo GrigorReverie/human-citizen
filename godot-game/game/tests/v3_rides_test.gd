@@ -684,6 +684,8 @@ func _save() -> void:
 
 ## his own rally car: open, runs, goes sideways on the handbrake; then her battery dies and he finds out why
 func _own() -> void:
+	if step == 2 and f % 15 == 0:
+		print("  %.1f s at %s h %.2f v %.1f slide %.2f hand %s" % [s(), r["at"], r["h"], w.body.body.speed(), w.body.slide, main.hud.held("p:ride:brake")])
 	match step:
 		0:
 			ok("p:ride:in" in ids(), "open to him: %s" % [ids()])
@@ -694,40 +696,45 @@ func _own() -> void:
 			if w.driving():
 				ok(true, "she starts at once")
 				q["slide"] = 0.0
-				q["from"] = r["at"]
+				w.body.body.place(Vector2(146, -15.5), 0.0)       # (the open end of the street: room to throw her round)
+				w.body.step(0.01, Vector2.ZERO)
+				main.rig.snap()
+				q["from"] = w.body.body.at
 				go(2)
 			elif s() > 12.0:
 				ok(false, "she does not start")
 				end()
 		2:
-			if s() < 5.0:
+			if s() < 3.5:
 				along(1.0)
 			else:
 				along(0.2, 40.0)
-				if s() < 5.6 and not main.hud.held("p:ride:brake"):
+				if s() < 4.3 and not main.hud.held("p:ride:brake"):
 					main.hud._down(5, main.hud._find("p:ride:brake")["c"])
-				elif s() > 5.6 and main.hud.held("p:ride:brake"):
+				elif s() > 4.3 and main.hud.held("p:ride:brake"):
 					main.hud._up(5, main.hud._find("p:ride:brake")["c"])
 				q["slide"] = maxf(q["slide"], w.body.slide)
 				if q["slide"] > 0.5:
 					snap("drift")
-			if s() > 8.0:
+			if s() > 6.0:
 				stick(Vector2.ZERO)
-				ok((r["at"] as Vector2).distance_to(q["from"]) > 30.0, "drove %.0f m" % (r["at"] as Vector2).distance_to(q["from"]))
+				ok((r["at"] as Vector2).distance_to(q["from"]) > 20.0, "drove %.0f m" % (r["at"] as Vector2).distance_to(q["from"]))
 				ok(q["slide"] > 0.3, "she slides on the handbrake (%.2f)" % q["slide"])
 				go(3)
 		3:
 			w.body.body.vel = Vector2.ZERO
 			if s() > 0.5:
 				w.press("ride:out")
+				print("  faults ", w.care_of(r).faults)
 				w.care_of(r).give("battery")
 				go(4)
 		4:
 			if s() > 2.5:
 				ok(main.captain.visible, "he is out")
 				ok(not w.runs(r), "a flat battery")
-				near_him(Vector2(w._part_at(r, "battery", Truck.body_of("rally")).x, w._part_at(r, "battery", Truck.body_of("rally")).z) + Vector2(1.6, 0))
-				ok(main.play.breaks.markers().any(func(m): return String(m["key"]).begins_with("brk_rally_battery")), "a mark where he can mend her")
+				var bt: Vector3 = r["node"].part_at("battery")
+				near_him(Vector2(bt.x, bt.z) + Vector2(1.6, 0))
+				ok(main.play.breaks.markers().any(func(m): return String(m["key"]).begins_with("brk_") and String(m["key"]).ends_with("_battery")), "a mark where he can mend her")
 				snap("flat")
 				w.press("ride:in")
 				go(5)

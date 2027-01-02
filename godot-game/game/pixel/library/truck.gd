@@ -29,6 +29,7 @@ var _spray: MultiMeshInstance3D
 var _roll := [Vector2.INF, Vector2.INF]
 var _odo := 0.0
 var _y := []                         # eased: height, pitch, roll
+var care: VehicleCare                # what is worn and broken on her, once somebody has driven her: cared()
 
 
 ## the truck that fits what a place lives from
@@ -135,6 +136,29 @@ func drive(at: Vector2, h: float, v: float, steer: float, dt: float) -> void:
 
 
 ## a hand-driven one: everything as her DriveBody says, `sunk` and all (abilities/drive_vehicle.gd calls it every frame)
+## what she is made of and what has given up. The word when something gives, the steam, the marks and his hands on it are V3Breakdowns'
+func cared() -> VehicleCare:
+	if care == null:
+		care = VehicleCare.new(VehicleCare.kit(body["axles"].size() * 2))
+		if main.get("play") != null and main.play != null and main.play.breaks != null:
+			var who := "kit_%d" % get_instance_id()
+			main.play.breaks.join({"who": who, "care": care, "name": recipe["name"], "paint": VehicleKit.colours(recipe)[0], "at": part_at, "still": func(): return absf(speed) < 0.3})
+			tree_exiting.connect(func(): main.play.breaks.leave(who))
+	return care
+
+
+## where one of her parts is in the world
+func part_at(p: String) -> Vector3:
+	var half: Vector2 = body["half"]
+	var i := VehicleCare.wheel_of(p)
+	var on := Vector2(half.x * {"radiator": 0.95, "battery": 0.7, "belt": 0.75, "fuel": -0.8, "brakes": 0.55, "spring": -0.55, "body": 0.6}.get(p, 0.6), 0.0)
+	if i >= 0:
+		on = Vector2(body["axles"][i >> 1], float(body["track"]) * (1.0 if i % 2 == 0 else -1.0))
+	var f := Vector2(cos(heading), -sin(heading))
+	var q := Vector2(position.x, position.z) + f * on.x + Vector2(f.y, -f.x) * on.y
+	return Vector3(q.x, position.y + (0.35 if i >= 0 else 0.85), q.y)
+
+
 func carry(b: DriveBody, dt: float, ride: WaterRide = null) -> void:
 	speed = b.fwd()
 	heading = b.heading
@@ -148,7 +172,8 @@ func carry(b: DriveBody, dt: float, ride: WaterRide = null) -> void:
 	var deep := 0.8 if WR < 0.5 else 0.55
 	for i in y.size():
 		var w := b.wheels[i]
-		y[i] += hop * 0.75 - minf(0.34, w.dig * 0.42) * WR / 0.33 * deep         # the wheels stand in what they have sunk into, the body rides on them
+		sprite.sinks[i] = minf(0.34, w.dig * 0.42) * WR / 0.33 * deep if hop <= 0.0 else 0.0
+		y[i] += hop * 0.75 - sprite.sinks[i]         # the wheels stand in what they have sunk into, the body rides on them
 		sprite.rolls[i] = w.rolled / WR
 	var want := _lean(y)
 	if ride != null and ride.on:          # the water carries her, as far as it does

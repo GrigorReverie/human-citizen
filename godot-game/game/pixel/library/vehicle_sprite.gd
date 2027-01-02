@@ -11,6 +11,7 @@ extends OutriderSprite
 var recipe: Dictionary
 var frame: Dictionary
 var rolls := PackedFloat32Array()     # how far each wheel has turned (rad), front left, front right, and so on back
+var sinks := PackedFloat32Array()     # m each wheel stands in the ground: that much of it is out of sight
 var dust := 0.3
 var dirt := Color(0.78, 0.58, 0.36)
 var brake := 0.0
@@ -27,6 +28,7 @@ func _init(r: Dictionary) -> void:
 	dirt = r["dirt"]
 	dents = r["dents"].duplicate()
 	rolls.resize(frame["axles"].size() * 2)
+	sinks.resize(rolls.size())
 
 
 ## true once the pictures of everything on her are here (the browser fetches them, a pack for each sheet)
@@ -193,7 +195,9 @@ func _wheels(_i32: int, at: Vector3) -> void:
 		var wi := posmod(roundi((rad_to_deg(heading + st) - 45.0) / STEP), 32)
 		var hub := at + b * Vector3(ax[k / 2], 0, -tr if left else tr)
 		var f := posmod(int(floor(rolls[k] / (TAU / n) * 3.0)), 3)
+		_cut = sinks[k]
 		_put(id, f, posmod(-wi, 32) if left else wi, false, Vector3(hub.x, at.y + wheel_y[k], hub.z), Basis.IDENTITY, left)
+		_cut = 0.0
 		_before(-0.003)
 
 

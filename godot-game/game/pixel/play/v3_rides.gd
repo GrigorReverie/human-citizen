@@ -150,9 +150,14 @@ func lamps() -> Array:
 	return [[p, Color(1.0, 0.80, 0.55) * main.night, 12.0, -1.0]]
 
 
-## what wears and gives on her (VehicleCare), made when it is first asked for
+## what wears and gives on her: her Truck's while she stands there (Truck.cared, which also tells V3Breakdowns), kept here while not
 func care_of(r: Dictionary) -> VehicleCare:
-	if r["care"] == null:
+	if r["node"] != null:
+		var c: VehicleCare = r["node"].cared()
+		if r["care"] != null and r["care"] != c:
+			c.load_state(r["care"].state())
+		r["care"] = c
+	elif r["care"] == null:
 		r["care"] = VehicleCare.new(VehicleCare.kit(Truck.body_of(r["kind"])["axles"].size() * 2))
 	return r["care"]
 
@@ -160,32 +165,6 @@ func care_of(r: Dictionary) -> VehicleCare:
 ## would she start? (a flat battery: then the wires only click; V3Breakdowns has the part he can put right)
 func runs(r: Dictionary) -> bool:
 	return r["care"] == null or bool(care_of(r).drive()["runs"])
-
-
-## the repairs' word for her: her news, her steam and the marks where he can put his hands come from V3Breakdowns
-func _join(r: Dictionary) -> void:
-	if play.breaks == null or play.breaks.rides.has(r["id"]):
-		return
-	var b := Truck.body_of(r["kind"])
-	play.breaks.join({"who": r["id"], "care": care_of(r), "name": "The " + noun(r), "paint": VehicleKit.colours((r["node"] as Truck).recipe)[0],
-		"at": func(part: String) -> Vector3: return _part_at(r, part, b), "still": func() -> bool: return not (driving() and cur == r)})
-
-
-func _part_at(r: Dictionary, part: String, b: Dictionary) -> Vector3:
-	var hf: Vector2 = b["half"]
-	var q := Vector2(hf.x * 0.92, 0.0)                        # most of it is under the hood
-	var high: float = b["top"] * 0.5
-	var i := VehicleCare.wheel_of(part)
-	if i >= 0:
-		q = Vector2(b["axles"][i / 2], hf.y * (1.0 if i % 2 else -1.0))
-		high = b["wr"]
-	elif part in ["fuel", "spring"]:
-		q = Vector2(-hf.x * 0.5, hf.y)
-	elif part in ["body", "brakes"]:
-		q = Vector2(b["axles"][0], -hf.y)
-	var f := Vector2(cos(r["h"]), -sin(r["h"]))
-	var p: Vector2 = r["at"] + f * q.x + Vector2(-f.y, f.x) * q.y
-	return Vector3(p.x, main.ground.height_at(p.x, p.y) + high, p.y)
 
 
 func sound(n: String, vol := 1.0) -> void:
@@ -235,18 +214,16 @@ func _stream() -> void:
 func _show(r: Dictionary) -> void:
 	var t := Truck.new()
 	t.setup(main, r["kind"], r["at"], r["h"], r["look"])
-	t.set_meta("care", care_of(r))
 	main.add_child(t)
 	r["node"] = t
-	_join(r)
+	if r["care"] != null:
+		care_of(r)
 	_ground(r, true)
 	main._hf_added = true
 
 
 func _gone_from(r: Dictionary) -> void:
 	_ground(r, false)
-	if play.breaks != null:
-		play.breaks.leave(r["id"])
 	r["node"].queue_free()
 	r["node"] = null
 
@@ -346,7 +323,7 @@ func seat_actions() -> Array:
 		return out
 	if body == null:
 		return [{"id": "p:ride:out", "label": "Get out", "icon": "exit", "main": true}]
-	return [{"id": "p:ride:brake", "label": "Handbrake", "icon": "stop", "main": true},          # (held, not tapped: _roll)
+	return [{"id": "p:ride:brake", "label": "Handbrake", "icon": "brake", "main": true},          # (held, not tapped: _roll)
 		{"id": "p:ride:out", "label": "Get out", "icon": "exit", "off": body.body.speed() > 4.0}, {"id": "p:ride:horn", "label": "Horn", "icon": "ping"}]
 
 
@@ -493,7 +470,7 @@ func _hide_him(n: Node3D) -> void:
 func _start(r: Dictionary) -> void:
 	sound("rover_on", 1.0)
 	_ground(r, false)
-	_join(r)
+	care_of(r)
 	body = DriveVehicle.new()
 	main.add_child(body)
 	body.start(main, r["node"])

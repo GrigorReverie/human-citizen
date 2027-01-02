@@ -78,10 +78,21 @@ var seats := ["", "", "", "", "", ""]     # who sits where ("captain", "Rook", .
 var crew := {}                 # name -> {node, cs, state: "out"/"walk"/"in", seat}
 var _wz := {}                  # wheel name -> smoothed suspension offset
 var _spin := 0.0
-var _body_y := 0.0
-var _pitch := 0.0
-var _roll := 0.0
-var _vy := 0.0
+var steady := SteadyDrive.new()     # how she drives, as a part of the library: gas, brakes, springs, soft ground
+var _body_y: float:
+	get: return steady.y
+	set(v): steady.y = v
+var _pitch: float:
+	get: return steady.pitch
+	set(v): steady.pitch = v
+var _roll: float:
+	get: return steady.roll
+	set(v): steady.roll = v
+var _vy: float:
+	get: return steady.vy
+	set(v): steady.vy = v
+var _gas := 0.0                      # what was asked of her a moment ago
+var _sat := false                    # fast in the mud: somebody has said so
 var lights_on := false         # his ring: headlights + mast work light on, whatever the hour (false = auto)
 var _mast := 0.0               # 0 stowed .. 1 up
 var _turret := 0.0
@@ -665,6 +676,24 @@ func _lock() -> float:
 	return STEER_MAX
 
 
+## the ground takes its share of her pull and her brakes, and holds her when she stops in deep mud
+func _on_soft(delta: float) -> void:
+	var g := GoingKind.row("hard")
+	if main.rover_zone() == "" and not (ride != null and ride.afloat()):
+		g = GoingKind.at(main, position.x, position.z)
+	steady.acc = ACC
+	steady.brake = BRAKE
+	steady.careful = not driving                # (Rook keeps her rolling)
+	steady.ground(delta, g, speed, _gas)
+	ACC = steady.acc
+	BRAKE = steady.brake
+	if steady.stuck > 0.9 and not _sat:
+		_sat = true
+		_say("Rook: We're stuck. Rock her, back and forth." if seats.has("Rook") else "Stuck in the mud. Rock her back and forth.")
+	elif _sat and steady.stuck <= 0.0:
+		_sat = false
+
+
 var _far_t := 0.0
 func _process(delta: float) -> void:
 	# 12-24 speed in flight: parked, nobody at the wheel or walking to her, and far from what the camera follows, she
@@ -681,6 +710,7 @@ func _process(delta: float) -> void:
 	# in water her wheels hold on with what weight is left on them (WaterRide): afloat they only paddle
 	ACC = ride.hold(kind.acc) if ride != null else kind.acc
 	BRAKE = maxf(ride.hold(kind.brake), 0.35) if ride != null else kind.brake
+	_on_soft(delta)
 	var throttle := 0.0
 	var want_steer := 0.0
 	var cruise := -1.0          # driving forward: the speed the stick asks for (m/s)
@@ -907,30 +937,16 @@ func _process(delta: float) -> void:
 		speed = move_toward(speed, 0.0, BRAKE * delta)
 	steer = move_toward(steer, clampf(want_steer, -_lock(), _lock()), delta * 1.8)
 	# throttle / brake
-	if cruise >= 0.0 and throttle > 0.05 and speed > -0.3:
-		if speed < cruise:
-			speed = minf(speed + throttle * ACC * delta, cruise)
-		else:
-			speed = move_toward(speed, cruise, BRAKE * 0.45 * delta)
-	elif absf(throttle) > 0.05:
-		if signf(throttle) != signf(speed) and absf(speed) > 0.3:
-			speed = move_toward(speed, 0.0, BRAKE * delta)
-		else:
-			speed += throttle * ACC * delta
-	elif not driving and auto_to == null:
-		speed = move_toward(speed, 0.0, BRAKE * 0.7 * delta)      # nobody driving: Rook pulls up / handbrake
-	elif driving and directional:
-		# thumb off = she slows to a stop, like the ship holding (slice polish 12-21: was BRAKE x0.6, a 33 m coast
-		# from full speed, so she rolled on past the cave slot he let go at; now ~20 m)
-		speed = move_toward(speed, 0.0, BRAKE * 0.9 * delta)
-	else:
-		speed = move_toward(speed, 0.0, (1.2 + absf(speed) * 0.12) * delta)
+	# (nobody driving: Rook pulls up / handbrake. Thumb off: she slows to a stop, like the ship holding (slice polish 12-21: was BRAKE x0.6,
+	# a 33 m coast from full speed, so she rolled on past the cave slot he let go at; now ~20 m))
+	speed = steady.pull(speed, throttle, cruise, 0.7 if not driving and auto_to == null else 0.9 if driving and directional else -1.0, delta)
+	_gas = throttle
 	# ground: slope along the nose, water depth
 	var fwd3 := Vector3(cos(heading), 0, -sin(heading))
 	var hf_: float = main.ground.height_at(position.x + fwd3.x * 2.5, position.z + fwd3.z * 2.5)
 	var hb: float = main.ground.height_at(position.x - fwd3.x * 2.5, position.z - fwd3.z * 2.5)
 	var grade: float = (hf_ - hb) / 5.0 * signf(speed if absf(speed) > 0.1 else 1.0)
-	speed -= 9.8 * clampf(grade, -0.6, 0.9) * 0.35 * delta * signf(speed) * (ride.grip if ride != null and ride.on else 1.0)
+	speed = steady.slope(speed, grade, ride.grip if ride != null and ride.on else 1.0, delta)
 	var k: Color = main.ground.kinds_at(position.x, position.z)
 	var depth := k.g * 2.0
 	var vmax := VMAX * (1.0 - 0.45 * k.r)                 # forest floor is slower
@@ -940,7 +956,7 @@ func _process(delta: float) -> void:
 		vmax *= main.play.lava.tyre_pace()                # tyres gone soft on lava
 	if depth > 0.15 and ride == null:
 		vmax = minf(vmax, 4.5)                            # fording
-	speed = clampf(speed, -minf(VREV, _top()), vmax)
+	speed = steady.hold(clampf(speed, -minf(VREV, _top()), vmax), delta)
 	if speed > _top():
 		speed = move_toward(speed, _top(), BRAKE * 0.4 * delta)      # just lowered: she eases down to it
 	if driving and directional and not lever_mode and speed > 0.0:
@@ -1015,14 +1031,14 @@ func _process(delta: float) -> void:
 					if not np.is_empty():
 						_path = np            # a fresh look at the way from where she's got to
 	if ride == null:
-		heading += speed * tan(steer) / WHEELBASE * delta
+		heading += steady.turn(speed, steer, WHEELBASE) * delta
 		position += fwd3 * speed * delta
 	else:
 		# what pushes her off the bottom is what pushes her along: as hard as he asks, no harder than he wants to go
 		var go := throttle
 		if cruise >= 0.0 and throttle > 0.0:
 			go = throttle * clampf((cruise - speed) * 1.5, 0.0, 1.0)
-		ride.step(delta, speed, go, steer / maxf(_lock(), 0.01), speed * tan(steer) / WHEELBASE, [_body_y, _pitch, _roll, _vy])
+		ride.step(delta, speed, go, steer / maxf(_lock(), 0.01), steady.turn(speed, steer, WHEELBASE), [_body_y, _pitch, _roll, _vy])
 		heading += ride.spin * delta
 		if absf(ride.side) > 0.02 and _side_hits(signf(ride.side)):
 			ride.move -= ride.move.project(Vector2(sin(heading), cos(heading)))
@@ -1075,7 +1091,7 @@ func _place(delta: float) -> void:
 	for w in WHEELS:
 		var o: Vector2 = WHEELS[w]
 		var p := position + b * Vector3(o.x, 0, o.y)
-		var h: float = main.rover_ground(p.x, p.z)
+		var h: float = main.rover_ground(p.x, p.z) - steady.dig          # (she stands in what her wheels have sunk into)
 		hs[w] = h
 		all += h
 		if o.y < 0:
@@ -1100,17 +1116,8 @@ func _place(delta: float) -> void:
 	var pitch := atan2(fsum / 2.0 - bsum / 2.0, AXLE_F - AXLE_R)
 	var roll := atan2(rsum / 3.0 - lsum / 3.0, TRACK * 2.0)
 	# body on springs: it lags the land a little, squats under throttle and leans out in turns
-	var yaw_rate := speed * tan(steer) / WHEELBASE
-	var lean := clampf(-speed * yaw_rate * 0.012, -0.08, 0.08)
-	var k := 1.0 - exp(-delta * 9.0) if delta > 0.0 else 1.0
 	if ride == null or not ride.on:
-		_pitch = lerpf(_pitch, pitch, k)
-		_roll = lerpf(_roll, roll + lean, k)
-		var ty := gy
-		_vy += ((ty - _body_y) * 120.0 - _vy * 16.0) * delta
-		_body_y = ty if delta == 0.0 else _body_y + _vy * delta
-		if absf(_body_y - ty) > 0.4:
-			_body_y = ty + signf(_body_y - ty) * 0.4
+		steady.ride(delta, gy, pitch, roll, speed, steady.turn(speed, steer, WHEELBASE))
 	position.y = _body_y
 	model.basis = Basis.IDENTITY
 	rotation = Vector3(0, heading, 0)

@@ -39,6 +39,8 @@ def make(out, game, lib, items, atl, cells=(), styled=None):
     S = 132
     for k, v in lib["kits"].items():
         ids = sorted(v["items"])
+        if not ids:
+            continue                              # (a style whose pieces are only drawn, when their cells are not given)
         cols = 6
         rows = -(-len(ids) // cols)
         sh = Image.new("RGBA", (cols * S, rows * S))

@@ -46,6 +46,10 @@ var _hit_t := 0.0
 var _slow := 0.0
 var _bog := 0.0
 var _wet := 0.0
+var _gs: Array = []                  # each wheel's ground: [where it was asked, what it is]
+var _gi := 0
+var _asked := 0
+var _turn := 0
 
 
 func start(m, t: Truck) -> void:
@@ -65,10 +69,7 @@ func start(m, t: Truck) -> void:
 		truck.sprite.show_ghost(true)
 	if not truck.driven:
 		truck.start()
-	care = truck.get_meta("care") if truck.has_meta("care") else null
-	if care == null:
-		care = VehicleCare.new(VehicleCare.kit(body.wheels.size()))
-		truck.set_meta("care", care)
+	care = truck.cared()
 	ride = WaterRide.new(main, self, String(VehicleKind.of(kind)["frame"]))
 	_solids(false)
 	now = self
@@ -133,7 +134,7 @@ func step(delta: float, stick: Vector2, hand := false) -> void:
 	_ground_marks(delta)
 	_hit_t -= delta
 	if care != null and body.speed() > 0.3:
-		care.roll(body.speed() * delta, float(body.wheels[0].g.get("rough", 0.0)), clampf(absf(ask[0]) + body.cargo / 14000.0, 0.0, 1.0), delta)
+		care.roll(body.speed() * delta, float(body.wheels[0].g.get("rough", 0.0)), clampf(absf(ask[0]) * 0.5 + body.speed() / float(body.k["top"]) * 0.5, 0.0, 1.0), delta)
 
 
 ## the water takes its share of her weight, holds her back and carries her along
@@ -148,8 +149,20 @@ func _in_water(delta: float, ask: Array) -> void:
 	body.on_ground = maxf(ride.grip, 0.02)
 
 
+## what each wheel stands on. Asked again when the wheel has moved on, two wheels a frame at most (asking costs a fifth of a millisecond)
 func _ground(x: float, z: float) -> Dictionary:
-	return GoingKind.at(main, x, z)
+	var i := _gi
+	_gi = (_gi + 1) % body.wheels.size()
+	if i == 0:
+		_asked = 0
+		_turn = (_turn + 1) % body.wheels.size()
+	var p := Vector2(x, z)
+	if _gs.size() <= i:
+		_gs.append([p, GoingKind.at(main, x, z)])
+	elif (_asked < 2 and (i - _turn + body.wheels.size()) % body.wheels.size() < 2 and p.distance_squared_to(_gs[i][0]) > 0.06):
+		_asked += 1
+		_gs[i] = [p, GoingKind.at(main, x, z)]
+	return _gs[i][1]
 
 
 func _high(x: float, z: float) -> float:

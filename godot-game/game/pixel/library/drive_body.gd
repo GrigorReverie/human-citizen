@@ -55,7 +55,7 @@ var cargo := 0.0:                    # kg on top of her own
 	set(v):
 		cargo = v
 		fit()
-var care := {"power": 1.0, "top": 1.0, "brake": 1.0, "steer_pull": 0.0, "grip": [], "drag": [], "runs": true}      # what wear leaves her (VehicleCare.drive)
+var care := {"power": 1.0, "top": 1.0, "brake": 1.0, "steer_pull": 0.0, "grip": [], "drag": [], "runs": true}      # what wear leaves her (VehicleCare.drive: steer_pull + = to her right; grip and drag = times her own, a wheel each)
 var push := Vector2.ZERO
 var twist := 0.0
 var on_ground := 1.0
@@ -171,7 +171,7 @@ func step(dt: float, gas: float, brake: float, hand: float, want: float, ground:
 	var centre_e := exp(-t * float(k["centre"]))
 	var grips: Array = care["grip"]
 	var drags: Array = care["drag"]
-	want = clampf(want + float(care["steer_pull"]), -lock, lock)
+	want = clampf(want - float(care["steer_pull"]), -lock, lock)
 	if not care["runs"]:
 		gas = 0.0
 	for w in wheels:

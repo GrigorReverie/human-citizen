@@ -74,15 +74,15 @@ func _init() -> void:
 		_pack("storm_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.STORM)
 	# the rover's close-up turns (12-24): only fetched when he zooms in on it
 	_pack("rover_hd", "res://pixel/rover/", out, func(f: String): return f.begins_with("outrider_hd_"))      # (12-30: the Outrider; it was the Burro)
-	# work trucks (12-31): one small pack each, fetched when he comes near a place that has one (Truck)
-	for k in Truck.KINDS:
+	# cars, pickups and trucks (01-02): one small pack for each sheet of parts, fetched when somebody who wears it comes near (VehicleSprite)
+	for k in VehicleKit.all_sheets():
 		var tpk := PCKPacker.new()
-		tpk.pck_start(out.path_join("outfit_truck_%s.pck" % k))
-		var tn := _add(tpk, "res://pixel/trucks/", func(f: String): return f in [k + "_col.png.import", k + "_nh.png.import", k + "_hd_col.png.import", k + "_hd_nh.png.import"])
+		tpk.pck_start(out.path_join("outfit_veh_%s.pck" % k))
+		var tn := _add(tpk, "res://pixel/vehicles/", func(f: String): return f in [k + "_col.png.import", k + "_nh.png.import", k + "_hd_col.png.import", k + "_hd_nh.png.import"])
 		for j in [k + ".json", k + "_hd.json"]:
-			tpk.add_file("res://pixel/trucks/" + j, ProjectSettings.globalize_path("res://pixel/trucks/" + j))
+			tpk.add_file("res://pixel/vehicles/" + j, ProjectSettings.globalize_path("res://pixel/vehicles/" + j))
 		tpk.flush()
-		print("OUTFITS PACKED truck_", k, " ", tn + 2)
+		print("OUTFITS PACKED veh_", k, " ", tn + 2)
 	# building styles (12-31, blender/pixel_town/layers.py): one pack each, fetched on the way to a place built like that
 	var lk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/looks/looks.json"))
 	for a in lk["atlases"]:
