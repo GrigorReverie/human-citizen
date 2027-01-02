@@ -133,7 +133,7 @@ func drive(at: Vector2, h: float, v: float, steer: float, dt: float) -> void:
 
 
 ## a hand-driven one: everything as her DriveBody says, `sunk` and all (abilities/drive_vehicle.gd calls it every frame)
-func carry(b: DriveBody, dt: float) -> void:
+func carry(b: DriveBody, dt: float, ride: WaterRide = null) -> void:
 	speed = b.fwd()
 	heading = b.heading
 	position = Vector3(b.at.x, main.ground.height_at(b.at.x, b.at.y), b.at.y)
@@ -149,6 +149,10 @@ func carry(b: DriveBody, dt: float) -> void:
 		y[i] += hop * 0.75 - minf(0.34, w.dig * 0.42) * WR / 0.33 * deep         # the wheels stand in what they have sunk into, the body rides on them
 		sprite.rolls[i] = w.rolled / WR
 	var want := _lean(y)
+	if ride != null and ride.on:          # the water carries her, as far as it does
+		for i in y.size():
+			y[i] = maxf(y[i], ride.body.y - position.y - 0.12)
+		want = [ride.body.y - position.y, ride.body.pitch, ride.body.roll]
 	if _y.is_empty():
 		_y = want
 	for i in 3:
@@ -163,6 +167,9 @@ func carry(b: DriveBody, dt: float) -> void:
 	sprite.roll = _y[2] + b.roll * LEAN + shake * 0.5 * sin(_odo * 4.1 + 1.0)
 	sprite.steer = b.steer
 	sprite.lamps = maxf(main.night, 0.0)
+	if ride != null:
+		ride.paint(sprite)
+		_shadow.faint = 0.45 if ride.on and ride.body.sunk > 0.4 else 1.0
 	sprite.pose()
 	_shadow.step(heading, body["top"], func(bb, run): return BodyShadow.boxes(position, body["shape"], bb, run))
 

@@ -162,6 +162,7 @@ uniform vec4 kit_wear = vec4(0.0);      // rust 0..1, dirt 0..1, her own pattern
 uniform vec3 kit_dirt = vec3(0.78, 0.58, 0.36);
 uniform vec4 kit_dent[6];               // where on her (along, up, to her right) and how deep 0..1
 uniform vec2 kit_head = vec2(1.0, 0.0); // cos, sin of her heading
+uniform vec3 kit_at = vec3(0.0);        // where she stands (rig_at lies on the water's top while she floats)
 uniform float kit_wheel = 0.0;          // 1 = this sheet is wheels
 float kit_n3(vec3 a) {
 	return px_noise(a.xy + a.z * 1.7) * 0.5 + px_noise(a.zy * 1.1 + a.x * 1.3 + 11.0) * 0.5;
@@ -585,7 +586,7 @@ void fragment() {
 #ifdef RIG
 #ifdef KIT
 	{
-		vec3 kd = wp - vec3(0.0, 0.15, 0.0) - rig_at;
+		vec3 kd = wp - vec3(0.0, 0.15, 0.0) - kit_at;
 		vec3 ka = vec3(kd.x * kit_head.x - kd.z * kit_head.y, kd.y, kd.x * kit_head.y + kd.z * kit_head.x);
 		int cls = int((1.0 - texelFetch(col, ivec2(uv * vec2(textureSize(col, 0))), 0).a) * 255.0 / 32.0 + 0.5);
 		c.rgb = kit_look(c.rgb, cls, kit_wheel > 0.5 ? ka * 3.0 : ka, n.y);

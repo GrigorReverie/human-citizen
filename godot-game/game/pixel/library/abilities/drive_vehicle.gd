@@ -14,7 +14,6 @@ extends Node3D
 signal crashed(dv: float, at: Vector3)
 
 const HURT := 2.2                    # m/s into something before it leaves a dent
-const WADE := 0.55                   # m of water over the hubs she goes into, no further (floating has its own rules)
 const CLIMB := 0.9                   # steeper than this is a wall to her
 
 static var now: DriveVehicle         # the one he drives, null = none (V3Sound listens)
@@ -24,6 +23,7 @@ var truck: Truck
 var body: DriveBody
 var thumb := DriveThumb.new()
 var kind := ""
+var ride: WaterRide                  # she in water: sinks in, floats a little, drowns (HullKind "car", "pickup", "truck")
 var care = null                      # VehicleCare: what wears and breaks on her, when the game has it
 var heading := 0.0
 var speed := 0.0
@@ -69,6 +69,7 @@ func start(m, t: Truck) -> void:
 	if care == null and ResourceLoader.exists("res://pixel/library/vehicle_care.gd"):
 		care = load("res://pixel/library/vehicle_care.gd").new(truck.recipe)
 		truck.set_meta("care", care)
+	ride = WaterRide.new(main, self, String(VehicleKind.of(kind)["frame"]))
 	_solids(false)
 	now = self
 
@@ -112,10 +113,14 @@ func step(delta: float, stick: Vector2, hand := false) -> void:
 	delta = minf(delta, 0.05)
 	if care != null:
 		body.care = care.drive()
+	if ride.stalled():
+		body.care = body.care.duplicate()
+		body.care["runs"] = false
 	var ask := thumb.ask(body, stick, delta, hand)
 	var was := body.at
 	body.step(delta, ask[0], ask[1], 1.0 if hand else 0.0, ask[2], _ground, _high)
 	_run_into(was)
+	_in_water(delta, ask)
 	_vy = body._vy
 	lever = ask[0]
 	speed = body.fwd()
@@ -124,11 +129,23 @@ func step(delta: float, stick: Vector2, hand := false) -> void:
 	_state(delta, absf(ask[0]))
 	if truck.sprite != null:
 		truck.sprite.brake = move_toward(truck.sprite.brake, 1.0 if ask[1] > 0.15 and body.speed() > 0.5 or hand else 0.0, delta * 8.0)
-	truck.carry(body, delta)
+	truck.carry(body, delta, ride)
 	_ground_marks(delta)
 	_hit_t -= delta
 	if care != null and body.speed() > 0.3:
 		care.roll(body.speed() * delta, float(body.wheels[0].g.get("rough", 0.0)), body.cargo, delta)
+
+
+## the water takes its share of her weight, holds her back and carries her along
+func _in_water(delta: float, ask: Array) -> void:
+	position = Vector3(body.at.x, main.ground.height_at(body.at.x, body.at.y), body.at.y)
+	heading = body.heading
+	ride.step(delta, body.fwd(), ask[0], clampf(ask[2] / float(body.k["lock"]), -1.0, 1.0), body.spin, [position.y, 0.0, 0.0, 0.0])
+	if ride.on:
+		body.vel = ride.move
+		body.spin = ride.spin
+		body.y = NAN
+	body.on_ground = maxf(ride.grip, 0.02)
 
 
 func _ground(x: float, z: float) -> Dictionary:
@@ -153,11 +170,11 @@ func _state(delta: float, asks: float) -> void:
 
 
 # ------------------------------------------------------------------ what stands in her way
-## can she not be here? (soft = water and slopes: they stop her without hurting)
+## can she not be here? (soft = a bank too steep: it stops her without hurting)
 func _shut(p: Vector2, soft := false) -> bool:
 	var h: float = main.ground.height_at(p.x, p.y)
 	if soft:
-		return main.ground.kinds_at(p.x, p.y).g * 2.0 > WADE + float(body.k["wr"]) or (h - position.y) / maxf(0.8, p.distance_to(Vector2(position.x, position.z))) > CLIMB
+		return (h - position.y) / maxf(0.8, p.distance_to(Vector2(position.x, position.z))) > CLIMB
 	var q := Vector3(p.x, h + 0.5, p.y)
 	if main.get("rover") != null and main.rover != null:
 		main.rover._checking = true             # (as the rover sees it: brush gives way, trunks and rocks do not)

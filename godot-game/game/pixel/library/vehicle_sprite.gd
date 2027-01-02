@@ -149,9 +149,13 @@ func pose() -> void:
 	body_xf = Transform3D(bb, at + Vector3(0, bob, 0))
 	var w := Vector4(recipe["rust"], dust, recipe["seed"], brake)
 	var hd := Vector2(cos(heading), sin(heading))
+	var on := Vector3(at.x, maxf(at.y, water.x), at.z) if water.y > 0.5 else at          # (in water its top sorts her against the land)
 	for s in _set:
 		var m: ShaderMaterial = s["mat"]
-		m.set_shader_parameter("rig_at", at)
+		m.set_shader_parameter("rig_at", on)
+		m.set_shader_parameter("rig_water", water)
+		m.set_shader_parameter("rig_wet", wet)
+		m.set_shader_parameter("kit_at", at)
 		m.set_shader_parameter("lamp_k", lamps)
 		m.set_shader_parameter("kit_wear", w)
 		m.set_shader_parameter("kit_head", hd)
@@ -170,7 +174,8 @@ func pose() -> void:
 		_mm.visible_instance_count = _n
 	if ghost and _gm != null:
 		var m0: MultiMesh = _set[0]["mm"]
-		_gmat.set_shader_parameter("rig_at", at)
+		_gmat.set_shader_parameter("rig_at", on)
+		_gmat.set_shader_parameter("rig_water", water)
 		_gm.set_instance_transform(0, m0.get_instance_transform(0))
 		_gm.set_instance_color(0, m0.get_instance_color(0))
 		_gm.set_instance_custom_data(0, m0.get_instance_custom_data(0))
