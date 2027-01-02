@@ -83,7 +83,12 @@ func _init() -> void:
 		for i in 180:
 			d.step(1.0 / 30.0, 1.0 if i < 90 else 0.0, 0.0 if i < 90 else 1.0, 0.0, 0.0, func(_x, _z): return GoingKind.row("grass"))
 		ways.append(d.at)
-	ok(ways[2].y < -2.0, "a bent wheel pulls her to her left (%.1f m)" % -ways[2].y)
+	ok(ways[2].y > 2.0, "a bent wheel pulls her to her right (%.1f m)" % ways[2].y)
+	# what VehicleCare says of her goes straight in: sound she drives as ever, with a flat front right tyre she drags to it and is slow
+	var sound := _with_care([])
+	var flat := _with_care(["tyre_1"])
+	ok(sound.distance_to(ways[0]) < 0.05, "a sound vehicle drives as one without care (%.2f m apart)" % sound.distance_to(ways[0]))
+	ok(flat.x < sound.x * 0.8 and flat.y > 1.0, "a flat front right tyre: %.0f m instead of %.0f, %.1f m to the right" % [flat.x, sound.x, flat.y])
 
 	# a push from outside (water, wind) moves her while her wheels carry nothing
 	var f := DriveBody.new(VehicleKind.drive("outrider"))
@@ -111,3 +116,16 @@ func _init() -> void:
 			print("note: ", k, " drives on ", d["axles"], " and is drawn on ", VehicleKind.frame(k)["axles"])
 	print("DRIVE BODY ", "ALL PASS" if fails == 0 else "%d FAILED" % fails)
 	quit(fails)
+
+
+## six seconds of a saloon as VehicleCare has her, with these parts gone
+func _with_care(gone: Array) -> Vector2:
+	var c := VehicleCare.new(VehicleCare.kit(4))
+	for id in gone:
+		c.faults[id] = 0.0
+	var d := DriveBody.new(VehicleKind.drive("saloon"))
+	d.place(Vector2.ZERO, 0.0)
+	for i in 180:
+		d.care = c.drive()
+		d.step(1.0 / 30.0, 1.0 if i < 90 else 0.0, 0.0 if i < 90 else 1.0, 0.0, 0.0, func(_x, _z): return GoingKind.row("grass"))
+	return d.at

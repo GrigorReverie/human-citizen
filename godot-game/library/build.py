@@ -35,7 +35,8 @@ KITS = {
     "salt": ["Salt flats", ["sf"], "Crust, crystals and pools"],
     "creek": ["Creek", ["ck", "crk", "reeds"], "Banks, reeds and wet stones"],
     "forest": ["Forest", ["fn", "wd", "spruce", "pine", "birch", "fern", "moss", "mossy", "meadow", "clover", "root"], "Trees, logs and undergrowth"],
-    "trucks": ["Work trucks", ["truck"], "A chassis, a cab, a back and the colours of a land. They can be drawn from every side"],
+    "trucks": ["Cars, pickups and trucks", ["truck"], "Each is a frame, a body, wheels, whatever is bolted on, twelve paints, rust, dust and dents. All of them can be driven"],
+    "vparts": ["Vehicle parts", ["part"], "What they are put together from. Cars, pickups and trucks each have their own set"],
     "great": ["Great rocks", [], "Mesa, arch, balanced rock, cliff. One drawing each, worn in any stone with moss, snow or sand on top"],
     "extras": ["Roof and wall extras", [], "Laid over a building or tank, as many as one likes"],
     "l_desert": ["Red desert plants", ["de"], "Ironwood, creosote, stacked stones"],
@@ -54,6 +55,7 @@ KITS = {
 }
 # a style: the layer that turns a plain building or item into one that belongs to a land -> [kit name, what it is for]
 TRUCKS = {"logger": ["forest", "timber hauling"], "tanker": ["desert", "water hauling"], "crane": ["desert", "salvage and mining"], "trader": ["salt", "trade"],
+          "rally": ["desert", "driving fast"], "saloon": ["desert", "getting about"], "estate": ["desert", "getting about with a load"],
           "p_crates": ["desert", "carrying goods"], "p_drums": ["salt", "selling water"], "p_wool": ["fell", "herding"], "p_tools": ["desert", "repairs"]}
 STYLES = {
     "forest": ["In weathered timber", "Fieldstone feet, split boards, mossy shingles. Tarrow Mill is made of these"],
@@ -80,10 +82,11 @@ LOOKS = "pixel/looks/looks.json"
 LAND = "desert"      # an unlisted natural piece belongs here
 # id, name, what it is made of (module ids), the picture (file, atlas or json, rect), what is missing for it to be a real build
 BUILDS = [
-    ["outrider", "Outrider", ["drive", "turret", "lower", "mast", "seats", "paint", "camp"], "Everything she can do is a part another vehicle can carry"],
-    ["burro", "Burro", ["drive", "mast", "seats", "paint"], "Could borrow the Outrider's lowering"],
-    ["truck", "Work truck", ["truckkit", "followroad", "traffic", "drive", "bodyshadow", "paint"], "Four big ones, nine rounds between Halden and the five generated places"],
-    ["pickup", "Pickup", ["truckkit", "followroad", "traffic", "drive", "bodyshadow", "paint", "encounters"], "Four small ones, each with a driver of their own who can break down and be helped"],
+    ["outrider", "Outrider", ["drive", "steadydrive", "ground_kinds", "floating", "vehiclecare", "turret", "lower", "mast", "seats", "paint", "camp"], "Everything she can do is a part another vehicle can carry"],
+    ["burro", "Burro", ["drive", "steadydrive", "mast", "seats", "paint"], "Could borrow the Outrider's lowering"],
+    ["rally", "Rally car", ["truckkit", "drivebody", "ground_kinds", "drivehand", "drivethumb", "floating", "vehiclecare", "bodyshadow"], "Four doors, all four wheels driven, a handbrake for slides. The first car to drive by hand"],
+    ["truck", "Work truck", ["truckkit", "drivebody", "drivehand", "followroad", "traffic", "floating", "vehiclecare", "bodyshadow"], "Four big ones, nine rounds between Halden and the five generated places"],
+    ["pickup", "Pickup", ["truckkit", "drivebody", "drivehand", "followroad", "traffic", "floating", "vehiclecare", "bodyshadow", "encounters"], "Four small ones, each with a driver of their own who can break down and be helped"],
     ["mule", "Mule", ["flight", "shipkind", "shipsys", "shipinside", "autoland", "paint", "repair"], "Already the model for the next ship"],
     ["brask", "Brask", ["flight", "shipkind", "autoland", "paint", "repair"], "Needs its own list of ship systems"],
     ["captain", "The captain", ["walk", "body", "gear", "pack", "fight", "talk", "scan"], "About ninety moves and four outfits"],
@@ -101,7 +104,8 @@ RECIPES = [
     ["town", "Town or camp", "now", "A place from its size, purpose and who runs it"],
     ["job", "Job", "now", "Who asks, what is lost, where it is and what it pays"],
     ["person", "Person", "now", "Name, work, home, clothes and daily life"],
-    ["vehicle", "Vehicle or ship", "next", "A body plus the abilities you pick"],
+    ["vehicle", "Car, pickup or truck", "now", "One more of a kind from a number: its parts, wheels, paint, rust and old knocks"],
+    ["ship", "Ship", "next", "A body plus the abilities you pick"],
     ["cave", "Cave", "now", "Halls, drops, flooded ways, a hidden room and what lies there, from a number and a land"],
     ["rock", "Great rock or cliff", "now", "A mesa, arch or cliff from a shape and a number, then any stone and cover"],
     ["biome", "Biome", "later", "Land, plants, weather, buildings and clothes in one pack"],
@@ -113,6 +117,14 @@ def styled(i, names, items, uses, wide, tall, f):
     base, style = i.split("+")
     return {"name": names.get(base, ""), "kit": "in_" + style, "kind": "styled", "biomes": [style], "tech": "frontier", "uses": uses, "wear": "worn",
             "wide_m": round(wide, 1), "tall_m": round(tall, 1), "walk_in": False, "file": f, "style": style, "base": base}
+
+
+def put_vehicle(Image, items, atl, names, i, f, kit, lands, uses, wide, tall):
+    f = "../library/vehicles/%s.png" % f
+    w, h = Image.open(os.path.join(GAME, f)).size
+    items[i] = {"name": names.get(i, ""), "kit": kit, "kind": "vehicle" if wide else "part", "biomes": lands, "tech": "frontier", "uses": uses, "wear": "worn", "wide_m": round(wide or w * .03, 1),
+                "tall_m": round(tall or h * .03, 1), "walk_in": False, "file": f, "_a": i, "_r": [0, 0, w, h], "_n": [w // 2, h]}
+    atl[i] = f
 
 
 def load():
@@ -147,12 +159,16 @@ def load():
         items[i] = styled(i, names, items, p["mechanics"], p["rect"][2] * p["m_per_px"], p["real_height_m"], LOOKS)
         items[i].update(_a=p["atlas"], _r=p["rect"], _n=p["anchor"])
     from PIL import Image
-    for t, (land, use) in TRUCKS.items():
-        f = "../library/trucks/%s.png" % t
-        w, h = Image.open(os.path.join(GAME, f)).size
-        items["truck_" + t] = {"name": names.get("truck_" + t, ""), "kit": "trucks", "kind": "vehicle", "biomes": [land], "tech": "frontier", "uses": [use], "wear": "worn", "wide_m": 4.8 if t[:2] == "p_" else 8.2,
-                               "tall_m": 1.95 if t[:2] == "p_" else 4.0, "walk_in": False, "file": f, "_a": "truck_" + t, "_r": [0, 0, w, h], "_n": [w // 2, h]}
-        atl["truck_" + t] = f
+    import vehicles
+    for t, k in vehicles.KINDS.items():
+        land, use = TRUCKS[t]
+        fr = vehicles.FRAMES[k["frame"]]
+        put_vehicle(Image, items, atl, names, "truck_" + t, t, "trucks", [land], [use], fr["half"][0] * 2, fr["top"])
+        items["truck_" + t]["parts"] = ["part_" + p for p in k["parts"] + [k["wheel"]]]
+        items["truck_" + t]["layers"] = ["paint", "wear"]
+    for p in sorted(vehicles.PARTS):
+        size = {"car": "cars", "pic": "pickups", "bed": "pickups", "tru": "trucks"}.get(p[:3], "trucks" if p[:7] == "wheel_t" else "pickups" if p[:7] == "wheel_p" else "cars")
+        put_vehicle(Image, items, atl, names, "part_" + p, "part_" + p, "vparts", ["any"], ["for " + size], 0, 0)
     mods = []
     for l in open(os.path.join(HERE, "modules.txt")):
         if l[0] == "#" or "|" not in l:

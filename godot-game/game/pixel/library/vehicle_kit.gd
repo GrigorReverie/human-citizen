@@ -45,6 +45,10 @@ static func sheet(part: String) -> String:
 	return part.get_slice("_", 0) + "_bits"
 
 
+static func all_sheets() -> Array:
+	return OWN + ["car_bits", "pick_bits", "truck_bits", "car_wheels", "pick_wheels", "truck_wheels"]
+
+
 ## the sheets a recipe draws from, the body's first
 static func sheets(r: Dictionary) -> Array:
 	var out := []
