@@ -49,7 +49,7 @@ func setup(m, r: Roads) -> void:
 	for e in ROUNDS:
 		var way := FollowRoad.circuit(roads, e[2], _street)
 		way.s = way.length * float(e[3])
-		if Truck.KINDS[e[1]].get("body", "") == "pickup":
+		if Truck.KINDS[e[1]]["frame"] == "pickup":
 			way.cruise = 15.0
 			way.pull = 2.4
 			way.grip = 2.6
@@ -152,6 +152,9 @@ func drive_on(r: Dictionary, over: float) -> Array:
 		var v := w.place() - way.at()
 		if v.length() < 150.0 and v.dot(f) > -8.0 and Vector2(cos(w.facing()), -sin(w.facing())).dot(f) < -0.3 and not o["broken"]:
 			way.kerb = over
+		# one that stands at its stop right before him drives on when it sees him wait
+		elif w.waiting > 1.5 and way.held > 3.0 and v.dot(f) > 0.0 and v.length() < 30.0 and absf(angle_difference(w.facing(), h)) < 0.8:
+			w.waiting = 1.5
 	_steer(r, who)
 	return [_room(r, who, way.off()), _care(r, who)]
 
@@ -159,6 +162,11 @@ func drive_on(r: Dictionary, over: float) -> Array:
 ## one of them is within r of there
 func busy(p: Vector2, r: float) -> bool:
 	return rounds.any(func(o): return o["truck"] != null and not o["broken"] and o["way"].waiting <= 0.0 and o["way"].place().distance_to(p) < r)
+
+
+## nobody close behind a guest: he may back off a little
+func back_free(r: Dictionary) -> bool:
+	return _clear_behind(r, _who(r))
 
 
 func round_of(id: String) -> Dictionary:
@@ -188,11 +196,26 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			way.aim = 0.0
 			way.step(dt)
 			continue
+		# soft and slippery ground slows whoever drives on it, rain on an earth road as much as sand
+		r["feel"] = r.get("feel", 0.0) - dt
+		if r["feel"] <= 0.0:
+			var p := way.place()
+			r["feel"] = 0.7
+			r["pace"] = GoingKind.pace(GoingKind.at(main, p.x, p.y))
+		way.ground = move_toward(way.ground, r["pace"], dt * 0.4)
 		var who := _who(r)
 		_steer(r, who)
 		if way.held > 7.0 and _clear_behind(r, who):
 			way.back = 5.0
-		way.step(dt, _room(r, who, way.off()), _care(r, who))
+			if way.aim != 0.0 and _room(r, who, 0.0, -_half(r).x - 8.0) > 0.5:      # out to pass and nose to nose with somebody: it is he who goes back into his lane
+				way.aim = 0.0
+		# somebody asked the driver to stop (V3Rides): he draws to the side and stands
+		if r.get("halt", false):
+			way.aim = 1.2
+		way.step(dt, _room(r, who, way.off()), 0.0 if r.get("halt", false) else _care(r, who))
+		if r.get("halt", false) and way.speed < 0.15:
+			r["broken"] = true
+			way.aim = 0.0
 		_put(r, dt)
 		r["honk"] = maxf(0.0, r["honk"] - dt)
 		if r["honk"] <= 0.0 and (way.held > 1.6 or (way.aim != 0.0 and _round_him(r))):
@@ -220,7 +243,7 @@ func _round_him(r: Dictionary) -> bool:
 func show(r: Dictionary) -> void:
 	var way: FollowRoad = r["way"]
 	var t := Truck.new()
-	t.setup(main, r["kind"], way.place(), way.facing())
+	t.setup(main, r["kind"], way.place(), way.facing(), 0 if r["id"] == r["kind"] else int(hash(r["id"]) % 9973) + 1)          # (the first of a kind is the plain one, every other its own)
 	t.start()
 	main.add_child(t)
 	r["truck"] = t
@@ -362,6 +385,8 @@ func _who(r: Dictionary) -> Array:
 		for q in main.folk.folk:
 			if (q["p"] as Vector2).distance_squared_to(near) < 3600.0 and not q.has("bld"):
 				out.append([q["p"], 0.5, Vector2.ZERO])
+	if main.play != null and main.play.get("rides") != null:
+		out.append_array(main.play.rides.in_road())
 	for o in rounds:
 		if o != r and o["truck"] != null:
 			var w: FollowRoad = o["way"]

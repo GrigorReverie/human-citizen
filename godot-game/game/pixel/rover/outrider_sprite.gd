@@ -67,6 +67,8 @@ var body_xf := Transform3D.IDENTITY # her body now, in the world (seats, lamps, 
 var _hd := false
 var water := Vector4.ZERO            # in water (WaterRide): the surface's height, 1, how white it froths, the skirt that shows below it
 var wet := Vector2.ZERO              # wet up to this height (world), how wet
+var sunk := 0.0                      # m her wheels stand in the ground (mud, soft sand): that much of them is out of sight
+var _cut := 0.0
 var lift := 0.0                      # the turret rides up on its neck (the mining arm, V3MineFx)
 var _js := {}
 var _mat := ShaderMaterial.new()
@@ -252,7 +254,9 @@ func pose() -> void:
 		var wi := posmod(roundi((rad_to_deg(hq + st) - 45.0) / STEP), 32)
 		# (a left wheel is the right one seen from the mirrored side, and rolls the other way round in the picture)
 		var left: bool = float(a[1]) < 0.0
+		_cut = sunk
 		_put("wheel", sf, posmod(-wi, 32) if left else wi, false, Vector3(hub.x, at.y + wheel_y[k], hub.z), Basis.IDENTITY, left)
+		_cut = 0.0
 		# the arm: the nearest of its drawn angles, turned the rest of the way in its own plane
 		var ang := rad_to_deg(atan2(dy, absf(dx)))
 		var af := 0
@@ -315,7 +319,7 @@ func _put(part: String, f: int, i: int, half: bool, o: Vector3, lean: Basis, fli
 			var d0 := _hb * (mid * CP / SP) + Vector3.UP * mid
 			o += lean * d0 - d0
 	o += _at_screen(cx * ex.dot(_rv), cx * ex.dot(_up), cx * dx)
-	var t := Transform3D(Basis(Vector3(w * ex.dot(_rv), w * ex.dot(_up), w * dx), Vector3(h * eu.dot(_rv), h * eu.dot(_up), h * du), Vector3(0, 0, -1.0 if flip else 1.0)), o)
+	var t := Transform3D(Basis(Vector3(w * ex.dot(_rv), w * ex.dot(_up), w * dx), Vector3(h * eu.dot(_rv), h * eu.dot(_up), h * du), Vector3(0, 0, (-1.0 if flip else 1.0) * (1.0 + _cut))), o)          # (its length: how much of its foot the ground hides)
 	_mm.set_instance_transform(_n, t)
 	_mm.set_instance_color(_n, Color(0.0, float(p["y0"]), anchor, float(p["range"]) / 64.0))
 	_mm.set_instance_custom_data(_n, Color(float(r[0]) / _sz.x, float(r[1]) / _sz.y, float(r[2]) / _sz.x, float(r[3]) / _sz.y))

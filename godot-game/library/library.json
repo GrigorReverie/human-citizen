@@ -6783,6 +6783,805 @@
 "walk_in": false,
 "file": "pixel/atlas/pieces.json"
 },
+"part_bed_crates": {
+"name": "Crates for the bed",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "../library/vehicles/part_bed_crates.png"
+},
+"part_bed_drums": {
+"name": "Water drums for the bed",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "../library/vehicles/part_bed_drums.png"
+},
+"part_bed_tools": {
+"name": "Tools and ladder for the bed",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "../library/vehicles/part_bed_tools.png"
+},
+"part_bed_wool": {
+"name": "Wool under canvas",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "../library/vehicles/part_bed_wool.png"
+},
+"part_car_bull": {
+"name": "Bull bar",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "../library/vehicles/part_car_bull.png"
+},
+"part_car_bumper": {
+"name": "Bumpers",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 2.6,
+"walk_in": false,
+"file": "../library/vehicles/part_car_bumper.png"
+},
+"part_car_cage": {
+"name": "Skid plate and cage",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "../library/vehicles/part_car_cage.png"
+},
+"part_car_estate": {
+"name": "Estate body",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 2.8,
+"walk_in": false,
+"file": "../library/vehicles/part_car_estate.png"
+},
+"part_car_flaps": {
+"name": "Mud flaps",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 2.6,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "../library/vehicles/part_car_flaps.png"
+},
+"part_car_lamps": {
+"name": "Front lamps",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 0.4,
+"walk_in": false,
+"file": "../library/vehicles/part_car_lamps.png"
+},
+"part_car_load": {
+"name": "Roof load",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "../library/vehicles/part_car_load.png"
+},
+"part_car_number": {
+"name": "Race numbers",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "../library/vehicles/part_car_number.png"
+},
+"part_car_rack": {
+"name": "Roof rack",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "../library/vehicles/part_car_rack.png"
+},
+"part_car_roof_lamps": {
+"name": "Roof lamps",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 0.3,
+"walk_in": false,
+"file": "../library/vehicles/part_car_roof_lamps.png"
+},
+"part_car_scoop": {
+"name": "Roof scoop",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 0.4,
+"tall_m": 0.3,
+"walk_in": false,
+"file": "../library/vehicles/part_car_scoop.png"
+},
+"part_car_sedan": {
+"name": "Four-door body",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 2.8,
+"walk_in": false,
+"file": "../library/vehicles/part_car_sedan.png"
+},
+"part_car_snorkel": {
+"name": "Snorkel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 0.3,
+"tall_m": 0.2,
+"walk_in": false,
+"file": "../library/vehicles/part_car_snorkel.png"
+},
+"part_car_spare": {
+"name": "Spare wheel on the back",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "../library/vehicles/part_car_spare.png"
+},
+"part_car_wing": {
+"name": "Rear wing",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "../library/vehicles/part_car_wing.png"
+},
+"part_pick_bumper": {
+"name": "Pickup bumper",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_bumper.png"
+},
+"part_pick_flat": {
+"name": "Flat-nosed cab",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 3.5,
+"tall_m": 3.8,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_flat.png"
+},
+"part_pick_flat_load": {
+"name": "Roof load, flat cab",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_flat_load.png"
+},
+"part_pick_flat_top": {
+"name": "Rails and lamps, flat cab",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_flat_top.png"
+},
+"part_pick_hoops": {
+"name": "Hoops for a cover",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_hoops.png"
+},
+"part_pick_nose": {
+"name": "Cab with a bonnet",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_nose.png"
+},
+"part_pick_nose_load": {
+"name": "Roof load, bonnet cab",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_nose_load.png"
+},
+"part_pick_nose_top": {
+"name": "Rails and lamps, bonnet cab",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_nose_top.png"
+},
+"part_pick_spare": {
+"name": "Spare wheel and can",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 1.2,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "../library/vehicles/part_pick_spare.png"
+},
+"part_truck_bull": {
+"name": "Truck bull bar",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_bull.png"
+},
+"part_truck_cab": {
+"name": "Truck cab and chassis",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 6.1,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_cab.png"
+},
+"part_truck_cover": {
+"name": "Covered back",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 4.6,
+"tall_m": 5.3,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_cover.png"
+},
+"part_truck_crane": {
+"name": "Crane back",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 5.2,
+"tall_m": 4.9,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_crane.png"
+},
+"part_truck_lamps": {
+"name": "Truck roof lamps",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_lamps.png"
+},
+"part_truck_load": {
+"name": "Truck roof load",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 2.6,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_load.png"
+},
+"part_truck_logs": {
+"name": "Log back",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 4.6,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_logs.png"
+},
+"part_truck_rack": {
+"name": "Truck roof rack",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 2.6,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_rack.png"
+},
+"part_truck_spare": {
+"name": "Truck spare wheel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_spare.png"
+},
+"part_truck_stack": {
+"name": "Exhaust stack",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 0.3,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_stack.png"
+},
+"part_truck_tank": {
+"name": "Water tank back",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 4.6,
+"tall_m": 4.9,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_tank.png"
+},
+"part_truck_visor": {
+"name": "Sun visor",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "../library/vehicles/part_truck_visor.png"
+},
+"part_wheel_knob": {
+"name": "Knobbly wheel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 0.5,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "../library/vehicles/part_wheel_knob.png"
+},
+"part_wheel_p_spoke": {
+"name": "Spoked pickup wheel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 0.6,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "../library/vehicles/part_wheel_p_spoke.png"
+},
+"part_wheel_p_steel": {
+"name": "Steel pickup wheel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for pickups"
+],
+"wear": "worn",
+"wide_m": 0.6,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "../library/vehicles/part_wheel_p_steel.png"
+},
+"part_wheel_rally": {
+"name": "Rally wheel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 0.4,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "../library/vehicles/part_wheel_rally.png"
+},
+"part_wheel_steel": {
+"name": "Steel car wheel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for cars"
+],
+"wear": "worn",
+"wide_m": 0.4,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "../library/vehicles/part_wheel_steel.png"
+},
+"part_wheel_t_plate": {
+"name": "Painted truck wheel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "../library/vehicles/part_wheel_t_plate.png"
+},
+"part_wheel_t_steel": {
+"name": "Steel truck wheel",
+"kit": "vparts",
+"kind": "part",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"for trucks"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "../library/vehicles/part_wheel_t_steel.png"
+},
 "pd2_bowser": {
 "name": "Fuel trailer, white",
 "kit": "pad",
@@ -11244,10 +12043,49 @@
 "salvage and mining"
 ],
 "wear": "worn",
-"wide_m": 8.2,
-"tall_m": 4.0,
+"wide_m": 8.7,
+"tall_m": 3.4,
 "walk_in": false,
-"file": "../library/trucks/crane.png"
+"file": "../library/vehicles/crane.png",
+"parts": [
+"part_truck_cab",
+"part_truck_crane",
+"part_truck_lamps",
+"part_truck_bull",
+"part_truck_stack",
+"part_wheel_t_plate"
+],
+"layers": [
+"paint",
+"wear"
+]
+},
+"truck_estate": {
+"name": "Estate",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"desert"
+],
+"tech": "frontier",
+"uses": [
+"getting about with a load"
+],
+"wear": "worn",
+"wide_m": 4.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "../library/vehicles/estate.png",
+"parts": [
+"part_car_estate",
+"part_car_bumper",
+"part_car_load",
+"part_wheel_steel"
+],
+"layers": [
+"paint",
+"wear"
+]
 },
 "truck_logger": {
 "name": "Log hauler",
@@ -11261,10 +12099,24 @@
 "timber hauling"
 ],
 "wear": "worn",
-"wide_m": 8.2,
-"tall_m": 4.0,
+"wide_m": 8.7,
+"tall_m": 3.4,
 "walk_in": false,
-"file": "../library/trucks/logger.png"
+"file": "../library/vehicles/logger.png",
+"parts": [
+"part_truck_cab",
+"part_truck_logs",
+"part_truck_rack",
+"part_truck_lamps",
+"part_truck_visor",
+"part_truck_stack",
+"part_truck_spare",
+"part_wheel_t_plate"
+],
+"layers": [
+"paint",
+"wear"
+]
 },
 "truck_p_crates": {
 "name": "Pickup with crates",
@@ -11278,10 +12130,21 @@
 "carrying goods"
 ],
 "wear": "worn",
-"wide_m": 4.8,
-"tall_m": 1.95,
+"wide_m": 5.0,
+"tall_m": 1.9,
 "walk_in": false,
-"file": "../library/trucks/p_crates.png"
+"file": "../library/vehicles/p_crates.png",
+"parts": [
+"part_pick_nose",
+"part_bed_crates",
+"part_pick_bumper",
+"part_pick_nose_top",
+"part_wheel_p_steel"
+],
+"layers": [
+"paint",
+"wear"
+]
 },
 "truck_p_drums": {
 "name": "Water pickup",
@@ -11295,10 +12158,21 @@
 "selling water"
 ],
 "wear": "worn",
-"wide_m": 4.8,
-"tall_m": 1.95,
+"wide_m": 5.0,
+"tall_m": 1.9,
 "walk_in": false,
-"file": "../library/trucks/p_drums.png"
+"file": "../library/vehicles/p_drums.png",
+"parts": [
+"part_pick_flat",
+"part_bed_drums",
+"part_pick_bumper",
+"part_pick_flat_top",
+"part_wheel_p_steel"
+],
+"layers": [
+"paint",
+"wear"
+]
 },
 "truck_p_tools": {
 "name": "Mender's pickup",
@@ -11312,10 +12186,21 @@
 "repairs"
 ],
 "wear": "worn",
-"wide_m": 4.8,
-"tall_m": 1.95,
+"wide_m": 5.0,
+"tall_m": 1.9,
 "walk_in": false,
-"file": "../library/trucks/p_tools.png"
+"file": "../library/vehicles/p_tools.png",
+"parts": [
+"part_pick_flat",
+"part_bed_tools",
+"part_pick_bumper",
+"part_pick_spare",
+"part_wheel_p_spoke"
+],
+"layers": [
+"paint",
+"wear"
+]
 },
 "truck_p_wool": {
 "name": "Herder's pickup",
@@ -11329,10 +12214,79 @@
 "herding"
 ],
 "wear": "worn",
-"wide_m": 4.8,
-"tall_m": 1.95,
+"wide_m": 5.0,
+"tall_m": 1.9,
 "walk_in": false,
-"file": "../library/trucks/p_wool.png"
+"file": "../library/vehicles/p_wool.png",
+"parts": [
+"part_pick_nose",
+"part_bed_wool",
+"part_pick_nose_load",
+"part_wheel_p_spoke"
+],
+"layers": [
+"paint",
+"wear"
+]
+},
+"truck_rally": {
+"name": "Rally car",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"desert"
+],
+"tech": "frontier",
+"uses": [
+"driving fast"
+],
+"wear": "worn",
+"wide_m": 4.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "../library/vehicles/rally.png",
+"parts": [
+"part_car_sedan",
+"part_car_bull",
+"part_car_lamps",
+"part_car_wing",
+"part_car_scoop",
+"part_car_flaps",
+"part_car_number",
+"part_car_cage",
+"part_wheel_rally"
+],
+"layers": [
+"paint",
+"wear"
+]
+},
+"truck_saloon": {
+"name": "Four-door",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"desert"
+],
+"tech": "frontier",
+"uses": [
+"getting about"
+],
+"wear": "worn",
+"wide_m": 4.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "../library/vehicles/saloon.png",
+"parts": [
+"part_car_sedan",
+"part_car_bumper",
+"part_car_rack",
+"part_wheel_steel"
+],
+"layers": [
+"paint",
+"wear"
+]
 },
 "truck_tanker": {
 "name": "Water tanker",
@@ -11346,10 +12300,21 @@
 "water hauling"
 ],
 "wear": "worn",
-"wide_m": 8.2,
-"tall_m": 4.0,
+"wide_m": 8.7,
+"tall_m": 3.4,
 "walk_in": false,
-"file": "../library/trucks/tanker.png"
+"file": "../library/vehicles/tanker.png",
+"parts": [
+"part_truck_cab",
+"part_truck_tank",
+"part_truck_visor",
+"part_truck_stack",
+"part_wheel_t_steel"
+],
+"layers": [
+"paint",
+"wear"
+]
 },
 "truck_trader": {
 "name": "Covered trader",
@@ -11363,10 +12328,22 @@
 "trade"
 ],
 "wear": "worn",
-"wide_m": 8.2,
-"tall_m": 4.0,
+"wide_m": 8.7,
+"tall_m": 3.4,
 "walk_in": false,
-"file": "../library/trucks/trader.png"
+"file": "../library/vehicles/trader.png",
+"parts": [
+"part_truck_cab",
+"part_truck_cover",
+"part_truck_load",
+"part_truck_visor",
+"part_truck_stack",
+"part_wheel_t_plate"
+],
+"layers": [
+"paint",
+"wear"
+]
 },
 "tumbleweed": {
 "name": "Tumbleweed",
@@ -12877,17 +13854,73 @@
 ]
 },
 "trucks": {
-"name": "Work trucks",
-"about": "A chassis, a cab, a back and the colours of a land. They can be drawn from every side",
+"name": "Cars, pickups and trucks",
+"about": "Each is a frame, a body, wheels, whatever is bolted on, twelve paints, rust, dust and dents. All of them can be driven",
 "items": [
 "truck_crane",
+"truck_estate",
 "truck_logger",
 "truck_p_crates",
 "truck_p_drums",
 "truck_p_tools",
 "truck_p_wool",
+"truck_rally",
+"truck_saloon",
 "truck_tanker",
 "truck_trader"
+]
+},
+"vparts": {
+"name": "Vehicle parts",
+"about": "What they are put together from. Cars, pickups and trucks each have their own set",
+"items": [
+"part_bed_crates",
+"part_bed_drums",
+"part_bed_tools",
+"part_bed_wool",
+"part_car_bull",
+"part_car_bumper",
+"part_car_cage",
+"part_car_estate",
+"part_car_flaps",
+"part_car_lamps",
+"part_car_load",
+"part_car_number",
+"part_car_rack",
+"part_car_roof_lamps",
+"part_car_scoop",
+"part_car_sedan",
+"part_car_snorkel",
+"part_car_spare",
+"part_car_wing",
+"part_pick_bumper",
+"part_pick_flat",
+"part_pick_flat_load",
+"part_pick_flat_top",
+"part_pick_hoops",
+"part_pick_nose",
+"part_pick_nose_load",
+"part_pick_nose_top",
+"part_pick_spare",
+"part_truck_bull",
+"part_truck_cab",
+"part_truck_cover",
+"part_truck_crane",
+"part_truck_lamps",
+"part_truck_load",
+"part_truck_logs",
+"part_truck_rack",
+"part_truck_spare",
+"part_truck_stack",
+"part_truck_tank",
+"part_truck_visor",
+"part_wheel_knob",
+"part_wheel_p_spoke",
+"part_wheel_p_steel",
+"part_wheel_rally",
+"part_wheel_steel",
+"part_wheel_t_plate",
+"part_wheel_t_steel"
 ]
 },
 "great": {
@@ -13582,6 +14615,66 @@
 "files": "pixel/burro/burro_rover.gd pixel/library/rover_kind.gd"
 },
 {
+"id": "drivebody",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Car physics",
+"does": "Weight, grip of every tyre, sliding, springs, power, brakes and sinking in, for anything on wheels from one row of numbers. It knows no game and no picture",
+"todo": "",
+"files": "pixel/library/drive_body.gd"
+},
+{
+"id": "steadydrive",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Steady driving",
+"does": "The rover's way of driving: no sliding, a body on springs, slopes that help and hold back, mud that slows her and takes her when she stops in it, rocking free. For anything heavy and careful",
+"todo": "",
+"files": "pixel/library/steady_drive.gd"
+},
+{
+"id": "ground_kinds",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Ground under wheels",
+"does": "What each kind of ground does to whatever rolls over it: grip, sliding, softness, how it clings. One row each for road, sand, dune, grass, mud, creek bed, snow, ice, salt and stone. A new planet brings its own rows",
+"todo": "",
+"files": "pixel/library/going_kind.gd"
+},
+{
+"id": "drivehand",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Driving by hand",
+"does": "One thumb drives any car, pickup or truck in the world: tracks, dust, knocks and dents, water, mud, and running into things",
+"todo": "",
+"files": "pixel/library/abilities/drive_vehicle.gd"
+},
+{
+"id": "drivethumb",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Thumb to wheel",
+"does": "Turns a push on the stick into gas, brakes and steering, catches a slide by itself, and turns round where there is no room",
+"todo": "",
+"files": "pixel/library/drive_thumb.gd"
+},
+{
+"id": "floating",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Floating",
+"does": "What water does to a hull from a few numbers: sinks in, lifts, rocks, drifts with the current, floods or stalls. Carries the rover today, and is meant for boats",
+"todo": "No boat yet",
+"files": "pixel/library/float_body.gd pixel/library/hull_kind.gd pixel/library/abilities/water_ride.gd"
+},
+{
 "id": "turret",
 "shelf": "Vehicles",
 "state": "ready",
@@ -13626,10 +14719,10 @@
 "shelf": "Vehicles",
 "state": "ready",
 "from": "v3",
-"name": "Truck maker",
-"does": "A chassis, a cab, a back and the colours of a land become a truck, drawn from every side; the town generator parks the one that fits the work",
+"name": "Vehicle maker",
+"does": "A frame, a body, wheels, whatever is bolted on, paint, rust, dust and dents become a car, a pickup or a truck, drawn from every side. A number makes one more of a kind; the town generator parks the one that fits the work",
 "todo": "",
-"files": "pixel/library/truck.gd pixel/library/truck_sprite.gd"
+"files": "pixel/library/vehicle_kind.gd pixel/library/vehicle_kit.gd pixel/library/vehicle_sprite.gd pixel/library/truck.gd ../../blender/vehicles/parts.js"
 },
 {
 "id": "followroad",
@@ -13650,6 +14743,26 @@
 "does": "Who drives where. Each truck and pickup goes round its places all the time and is only drawn when you are near. They slow for people, pass what is slower and go round what stands in the way",
 "todo": "",
 "files": "pixel/library/traffic.gd"
+},
+{
+"id": "rides",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Vehicles to take",
+"does": "Any truck or pickup that stands about: a locked door, wires, somebody it belongs to, people who hear and see, keys lent by who likes you, a mechanic who opens it, squad riding along, a lift from a driver. A new one is one line in STAND",
+"todo": "",
+"files": "pixel/play/v3_rides.gd"
+},
+{
+"id": "breakin",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Break-in jobs",
+"does": "Two hands-on jobs, easy and hard: a door lock felt in the dark, and wires to find, twist and start. Slips make noise, nobody fails",
+"todo": "",
+"files": "pixel/bench/ride_jobs.gd pixel/play/ride_bench.gd"
 },
 {
 "id": "roadway",
@@ -14178,6 +15291,10 @@
 "name": "Outrider",
 "modules": [
 "drive",
+"steadydrive",
+"ground_kinds",
+"floating",
+"vehiclecare",
 "turret",
 "lower",
 "mast",
@@ -14192,6 +15309,7 @@
 "name": "Burro",
 "modules": [
 "drive",
+"steadydrive",
 "mast",
 "seats",
 "paint"
@@ -14199,15 +15317,32 @@
 "note": "Could borrow the Outrider's lowering"
 },
 {
+"id": "rally",
+"name": "Rally car",
+"modules": [
+"truckkit",
+"drivebody",
+"ground_kinds",
+"drivehand",
+"drivethumb",
+"floating",
+"vehiclecare",
+"bodyshadow"
+],
+"note": "Four doors, all four wheels driven, a handbrake for slides. The first car to drive by hand"
+},
+{
 "id": "truck",
 "name": "Work truck",
 "modules": [
 "truckkit",
+"drivebody",
+"drivehand",
 "followroad",
 "traffic",
-"drive",
-"bodyshadow",
-"paint"
+"floating",
+"vehiclecare",
+"bodyshadow"
 ],
 "note": "Four big ones, nine rounds between Halden and the five generated places"
 },
@@ -14216,11 +15351,13 @@
 "name": "Pickup",
 "modules": [
 "truckkit",
+"drivebody",
+"drivehand",
 "followroad",
 "traffic",
-"drive",
+"floating",
+"vehiclecare",
 "bodyshadow",
-"paint",
 "encounters"
 ],
 "note": "Four small ones, each with a driver of their own who can break down and be helped"
@@ -14454,7 +15591,13 @@
 },
 {
 "id": "vehicle",
-"name": "Vehicle or ship",
+"name": "Car, pickup or truck",
+"state": "now",
+"makes": "One more of a kind from a number: its parts, wheels, paint, rust and old knocks"
+},
+{
+"id": "ship",
+"name": "Ship",
 "state": "next",
 "makes": "A body plus the abilities you pick"
 },

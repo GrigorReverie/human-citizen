@@ -114,7 +114,7 @@ func waypoint():
 func _mode() -> String:
 	if main.in_air() or main.aboard_parked:
 		return "ship"
-	return "rover" if main.rover and main.rover.aboard else "foot"
+	return "rover" if main.wheels() != null else "foot"
 
 
 ## a way over the land -> the same way on the screen and the map (north up)

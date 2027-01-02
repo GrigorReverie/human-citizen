@@ -1003,6 +1003,11 @@ func _rocker_to_main() -> void:
 		main._up = rocker
 
 
+## a finger rests on that button now (the handbrake)
+func held(id: String) -> bool:
+	return _btn_down.has(id)
+
+
 ## tests: hold a rocker half (1 up, -1 down, 0 let go)
 func hold_rocker(v: float) -> void:
 	rocker = v
@@ -1022,7 +1027,7 @@ func stick_radius() -> float:
 	# driving the Burro (Grigor NOTE 12-26 "the joypad for the rover the area could be bigger so it is easier to fine
 	# drive"): half as wide again, so a small turn is a longer, finer push
 	var rv = main.get("rover") if main != null else null
-	if rv != null and bool(rv.get("aboard")) and bool(rv.get("driving")):
+	if rv != null and bool(rv.get("aboard")) and bool(rv.get("driving")) or main.riding() != null:
 		return V3Style.pt(STICK_R_ROVER)
 	return V3Style.pt(50)
 
@@ -2696,6 +2701,8 @@ func hands():
 		return null
 	if pl.mine != null and pl.mine.on:
 		return pl.mine.view
+	if pl.rides != null and pl.rides.bench.on():
+		return pl.rides.bench.view
 	var bn = pl.wear.get("bench") if pl.wear != null else null
 	if bn != null and bn.on():
 		return bn.view
@@ -2858,8 +2865,8 @@ func _focus_at() -> Vector3:
 		return main._fly_focus.global_position
 	if main.aloft.on:
 		return main.where()
-	if main.rover and main.rover.aboard:
-		return main.rover.global_position
+	if main.wheels() != null:
+		return main.wheels().global_position
 	return main.captain.global_position
 
 

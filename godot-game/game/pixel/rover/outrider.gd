@@ -243,7 +243,7 @@ func _place(delta: float) -> void:
 	for w in WHEELS:
 		var g: Vector2 = WHEELS[w]
 		var p := position + b * Vector3(g.x, 0, g.y)
-		var g_y: float = maxf(ride.body.bed[i], position.y - 0.10) if ride != null and ride.on else main.rover_ground(p.x, p.z)
+		var g_y: float = maxf(ride.body.bed[i], position.y - 0.10) if ride != null and ride.on else main.rover_ground(p.x, p.z) - steady.dig
 		_swheel[i] = lerpf(_swheel[i], clampf(g_y - position.y, -0.75, 0.75), k)
 		o.wheel_y[i] = _swheel[i]
 		i += 1
@@ -259,6 +259,7 @@ func _place(delta: float) -> void:
 	var sag: Vector2 = main.play.breaks.sag if main.get("play") != null and main.play.breaks != null else Vector2.ZERO
 	o.pitch = _pitch + _squat + sag.y
 	o.roll = _roll + sag.x                       # (right side up +. Until 01-01 it was turned round: on any side slope she leaned out over her low wheels)
+	o.sunk = steady.dig if steady.dig > 0.03 and (ride == null or not ride.on) else 0.0
 	o.low = _sits()
 	o.ramp = ramp
 	o.mast = mast
@@ -290,6 +291,7 @@ func _dress(delta: float) -> void:
 	o.turret = aim
 	o.tool = tool
 	o.kick = turret.kick
+	o.sunk = steady.dig if steady.dig > 0.03 and (ride == null or not ride.on) else 0.0
 	o.low = _sits()
 	o.ramp = ramp
 	o.mast = mast

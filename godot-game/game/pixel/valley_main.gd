@@ -2690,7 +2690,7 @@ func low_aspect() -> float:
 
 
 func _process(delta: float) -> void:
-	scatter.watch(captain.position, _parked and (rover == null or not rover.aboard))
+	scatter.watch(captain.position, _parked and wheels() == null)
 	_handover(delta)
 	_keys()
 	if sk.decks != null:
@@ -2714,7 +2714,7 @@ func _process(delta: float) -> void:
 	if _parked:
 		if not _auto.is_empty():
 			_auto_step(delta)
-		elif rover == null or not rover.aboard:
+		elif wheels() == null:
 			_walk(delta)
 	if core != null:
 		_fly_step(delta)
@@ -3588,6 +3588,17 @@ func _near_ship() -> bool:
 	return _parked and captain.visible and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < sk.near
 
 
+## what he drives or rides in on the ground: his rover, a truck he took, a driver's cab (V3Rides); null = nothing
+func wheels() -> Node3D:
+	if rover != null and rover.aboard:
+		return rover
+	return riding()
+
+
+func riding() -> Node3D:
+	return play.rides.node() if play != null and play.get("rides") != null and play.rides.aboard() else null
+
+
 func _near_rover() -> bool:
 	return rover != null and captain.visible and not rover.aboard and rover.near_captain()
 
@@ -3627,6 +3638,8 @@ func ui_actions() -> Array:
 		else:
 			out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
 		return out
+	if riding() != null:
+		return play.rides.seat_actions()
 	if rover and rover.aboard:
 		if rover.turret_on:
 			# the turret: his right thumb aims it, the big button works what he picked (never the stick itself)
@@ -3683,6 +3696,10 @@ func ui_actions() -> Array:
 			out.append_array(_rover_extras(false))
 	if ns and not ship_first:
 		out.append({"id": "fly", "label": "Fly" if fleet.others.is_empty() else "Fly " + sk.title, "icon": "fly"})
+	if play != null and play.get("rides") != null and play.on("rides") and captain.visible:
+		for it in play.rides.actions():                   # somebody's truck or pickup, or a driver to wave down
+			it["main"] = it.get("main", false) and not out.any(func(a): return a.get("main", false))
+			out.append(it)
 	# what the land gives right here (Grigor 12-24 05:27Z, refill at the river, forage): a button on the spot, so he
 	# doesn't have to know it's in his own ring
 	var bd = play.get("body") if play else null

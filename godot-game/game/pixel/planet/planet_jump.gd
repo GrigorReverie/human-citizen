@@ -203,6 +203,8 @@ func _move(at: Vector2) -> void:
 		_after()
 		return
 	var in_her: bool = m.aboard_parked or m.in_ship(m.captain.position) != "" and m.captain.visible
+	if m.riding() != null:
+		m.play.rides.leave_now()
 	var drives: bool = m.rover != null and m.rover.aboard
 	_bring = {"at": at, "in_her": in_her and not drives, "drives": drives,
 		"ship": Vector2(m._ship_at.x, m._ship_at.z).distance_to(at) > NEAR,

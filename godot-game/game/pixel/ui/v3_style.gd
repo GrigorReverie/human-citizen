@@ -254,6 +254,7 @@ const ICONS := {
 	"oxygen": [["C", 5, 6, 3.6], ["L", Vector2(10, 9), Vector2(13, 9), Vector2(13, 11), Vector2(10, 11), Vector2(10, 13), Vector2(13, 13)]],
 	"talk": [["L", Vector2(1, 2), Vector2(13, 2), Vector2(13, 9), Vector2(6, 9), Vector2(3, 12), Vector2(3, 9), Vector2(1, 9), Vector2(1, 2)]],
 	"drive": [["C", 7, 7, 6.2], ["D", 7, 7, 1.4], ["L", Vector2(1, 7), Vector2(5, 7)], ["L", Vector2(9, 7), Vector2(13, 7)], ["L", Vector2(7, 9), Vector2(7, 13)]],
+	"brake": [["C", 7, 7, 4.6], ["L", Vector2(5.9, 9.6), Vector2(5.9, 4.6), Vector2(7.8, 4.6), Vector2(8.5, 5.9), Vector2(7.8, 7.2), Vector2(5.9, 7.2)], ["L", Vector2(1.9, 2.2), Vector2(0.7, 7), Vector2(1.9, 11.8)], ["L", Vector2(12.1, 2.2), Vector2(13.3, 7), Vector2(12.1, 11.8)]],
 	"exit": [["L", Vector2(7, 1), Vector2(1, 1), Vector2(1, 13), Vector2(7, 13)], ["L", Vector2(4, 7), Vector2(13, 7)], ["L", Vector2(10, 4), Vector2(13, 7), Vector2(10, 10)]],
 	"enter": [["L", Vector2(7, 1), Vector2(13, 1), Vector2(13, 13), Vector2(7, 13)], ["L", Vector2(1, 7), Vector2(10, 7)], ["L", Vector2(7, 4), Vector2(10, 7), Vector2(7, 10)]],
 	"ping": [["D", 7, 7, 1.3], ["C", 7, 7, 4.0], ["L", Vector2(1, 4), Vector2(1, 1), Vector2(4, 1)], ["L", Vector2(13, 10), Vector2(13, 13), Vector2(10, 13)]],

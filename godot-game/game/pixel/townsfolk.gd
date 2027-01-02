@@ -386,7 +386,11 @@ func _process(dt: float) -> void:
 		var hiding: bool = not f.has("bld") and _shelter(f, delta)
 		if hiding:
 			speed = float(f["sh_v"])
-		match "storm" if hiding else String(f["role"]):
+		if f.has("call") and not hiding:          # somebody is at their truck (V3Rides)
+			f["sh_v"] = 0.0
+			f["call_at"] = _go(f, f["call"], float(f.get("call_v", WALK)), delta)
+			speed = float(f["sh_v"]) if not f["call_at"] else 0.0
+		match "storm" if hiding else "called" if f.has("call") else String(f["role"]):
 			"walker":
 				speed = _walk(f, delta, near)
 			"rounds":
@@ -408,7 +412,7 @@ func _process(dt: float) -> void:
 			face = (cp - f["p"]).normalized()
 		cs.facing = cs.facing.slerp(face, clampf(delta * 6.0, 0.0, 1.0)) if cs.facing.length() > 0.5 else face
 		_blown(f)
-		var stance := 1 if f["role"] in ["kneel", "sit"] and not hiding or float(f.get("duck", 0.0)) > 0.0 else 0
+		var stance := 1 if f["role"] in ["kneel", "sit"] and not hiding and not f.has("call") or float(f.get("duck", 0.0)) > 0.0 else 0
 		cs.drive(delta, speed, stance)
 		var q: Vector2 = f["p"]
 		f["node"].position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)

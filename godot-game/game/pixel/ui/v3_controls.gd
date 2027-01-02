@@ -154,6 +154,8 @@ func mover() -> String:
 		return "air"
 	if main.rover and main.rover.aboard:
 		return "rover" if main.rover.driving else ""
+	if main.riding() != null:
+		return "rover" if main.play.rides.driving() else ""
 	if main.captain.visible and not main.auto_busy():
 		return "foot"
 	return ""
@@ -164,7 +166,7 @@ func _at() -> Vector3:
 		"air":
 			return Vector3(main.core.pos.x, main.core.y, main.core.pos.y)
 		"rover":
-			return main.rover.position
+			return main.wheels().position
 	return main.captain.position
 
 
