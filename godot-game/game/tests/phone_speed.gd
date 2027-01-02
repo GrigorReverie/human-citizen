@@ -4,7 +4,7 @@ extends SceneTree
 ## xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 --resolution 786x1504 --path . -s res://tests/phone_speed.gd -- [only=river,wreck,land_snow] [out=/dir] [opts=k:v;k:v]
 var main
 var spots := {
-	"river16": [Vector2(1074, 178), "16", "14.4"], "river49": [Vector2(1081, 156), "49", "9.8"],
+	"line26": [Vector2(112, 8), "26", "16.5"], "river16": [Vector2(1074, 178), "16", "14.4"], "river49": [Vector2(1081, 156), "49", "9.8"],
 	"wreck49": [Vector2(1045, -233), "49", "10.1"], "valley57": [Vector2(1190, -382), "57", "11.8"],
 	"halden50": [Vector2(100, -20), "50", "16.5"], "halden33n": [Vector2(75, -26), "33", "21.0"],
 	"pad50": [Vector2(-12, 38), "50", "18.8"], "field14": [Vector2(66, -190), "14", "11.0"], "field50": [Vector2(66, -190), "50", "11.0"],

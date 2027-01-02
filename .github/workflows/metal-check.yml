@@ -40,7 +40,7 @@ jobs:
       - name: Draw
         working-directory: godot-game/game
         env:
-          PLACES: halden33n dawnoff halden26 dryship
+          PLACES: line26 halden26 halden33n pad50 wood14 street26 river49
           CARDS: ""
         run: bash ../app/metal/check.sh "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" "$RUNNER_TEMP/shots"
       - name: Keep
