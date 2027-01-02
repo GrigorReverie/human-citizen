@@ -13,6 +13,7 @@ var spots := {
 	"grass50": [Vector2(34893, 6121), "50", "10.4"], "grass16": [Vector2(34893, 6121), "16", "10.4"], "wood14": [Vector2(-28761, 7739), "14", "8.6"], "south25": [Vector2(75066, -19792), "25", "14.9"],
 	"far50": [Vector2(31925, -26027), "50", "16.5"], "forest50": [Vector2(1845, 197), "50", "15.0"]}
 var name_ := ""
+var want_ := ""
 var out := ""
 var f := 0
 var g: Array = []
@@ -61,6 +62,18 @@ func _process(_d):
 		var p: Vector3 = main.captain.position + Vector3(2.0, 0.0, 0.3)
 		p.y = main.ground.height_at(p.x, p.z)
 		main.captain.position = p
+		# and six sets of pictures nobody needed yet, one after another, each put to use as it comes
+		var ps = main.pieces
+		if want_ == "" and f % 8 == 0 and f < 210:
+			for a in ps.mats:
+				if ps.lib["atlases"].has(a) and not ps._atlas_on.get(a, false) and ps.art_here(a) and not ResourceLoader.has_cached(ps.lib["atlases"][a]["col"]):
+					want_ = a
+					ps.ask([ps.lib["atlases"][a]["col"], ps.lib["atlases"][a]["nh"]])
+					break
+		elif want_ != "" and ps.come([ps.lib["atlases"][want_]["col"], ps.lib["atlases"][want_]["nh"]]):
+			ps._need(want_)
+			print("CAME ", want_, " at picture ", f)
+			want_ = ""
 		if f == 225:
 			print("READ BESIDE %d pictures, at %s" % [PixelPieces.beside_n, p])
 	if name_ == "cave" and f == 20:
