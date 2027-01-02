@@ -37,6 +37,10 @@ var seats: Array = []
 var _ping_t := -1.0
 var _vy := 0.0
 
+var lights_on := false               # lamps lit whatever the hour
+var _front: Node3D
+var _lamps: Array = []
+
 var _was: Array[Vector2] = []        # where each wheel's track ends
 var _odo := 0.0
 var _load := [Vector3.ZERO, Vector3.ZERO]      # what each side's tyres carry (x sand, y mud, z water)
@@ -70,6 +74,7 @@ func start(m, t: Truck) -> void:
 	if not truck.driven:
 		truck.start()
 	care = truck.cared()
+	_make_lamps()
 	ride = WaterRide.new(main, self, String(VehicleKind.of(kind)["frame"]))
 	_solids(false)
 	now = self
@@ -88,6 +93,31 @@ func stop() -> void:
 			truck.sprite.show_ghost(false)
 		_solids(true)
 	queue_free()
+
+
+## her headlights: the same as the rover's, as far apart as she is wide
+func _make_lamps() -> void:
+	_front = Node3D.new()
+	add_child(_front)
+	var half: Vector2 = truck.body["half"]
+	for side in [-1.0, 1.0]:
+		var l := Lamp.headlight()
+		l.reach = 38.0
+		l.name = "Headlight"
+		l.on = false
+		_front.add_child(l)
+		l.transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.13, 0.08 * side).normalized(), Vector3.UP), Vector3(half.x + 0.1, 1.0 if half.x < 3.0 else 1.5, half.y * 0.75 * side))
+		_lamps.append(l)
+
+
+func _light_up() -> void:
+	var live: bool = body.care["runs"] and not (care != null and care.faults.has("battery"))
+	for l in _lamps:
+		l.on = live and (lights_on or main.night > 0.45)
+	var lean := truck.sprite.pitch if truck.sprite != null else 0.0
+	_front.transform = Transform3D(Basis(Vector3.UP, heading) * Basis(Vector3(0, 0, 1), lean), Vector3(0, truck.sprite.bob if truck.sprite != null else 0.0, 0))
+	if truck.sprite != null:
+		truck.sprite.lamps = (1.0 if _lamps[0].on else 0.25 + 0.5 * main.night) if live else 0.0
 
 
 func _exit_tree() -> void:
@@ -131,6 +161,7 @@ func step(delta: float, stick: Vector2, hand := false) -> void:
 	if truck.sprite != null:
 		truck.sprite.brake = move_toward(truck.sprite.brake, 1.0 if ask[1] > 0.15 and body.speed() > 0.5 or hand else 0.0, delta * 8.0)
 	truck.carry(body, delta, ride)
+	_light_up()
 	_ground_marks(delta)
 	_hit_t -= delta
 	if care != null and body.speed() > 0.3:

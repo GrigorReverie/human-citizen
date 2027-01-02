@@ -194,8 +194,8 @@ vec3 kit_look(vec3 pc, int cls, vec3 a, float facing) {
 				continue;
 			}
 			float cre = abs(px_noise(sd.xy * 6.0 + sd.zz * 3.0) - 0.5) * 2.0;
-			pc *= 1.0 - 0.42 * dk * (1.0 - smoothstep(0.0, 0.35, cre));
-			float scr = step(0.80 - 0.30 * dk * dw, px_noise(vec2(sd.y * 16.0, (sd.x + sd.z) * 2.2)));
+			pc *= 1.0 - 0.28 * dk - 0.42 * dk * (1.0 - smoothstep(0.0, 0.4, cre));
+			float scr = step(0.76 - 0.34 * dk * dw, px_noise(vec2(sd.y * 16.0, (sd.x + sd.z) * 2.2)));
 			pc = mix(pc, vec3(0.52, 0.53, 0.53) * (0.6 + 0.6 * lum), scr * dk * 0.75);
 		}
 	}
