@@ -16,6 +16,7 @@ var acc := 3.2                       # m/s2
 var brake := 7.0
 var steer := 0.55                    # rad at the front wheels
 var wade := 1.0                      # m of water she can ford
+var hull := ""                       # what she is in water (HullKind.KINDS), "" = deep water is a wall to her
 var climb := 0.62                    # tan of the steepest slope she climbs (about 32 degrees)
 var low_v := 3.5                     # m/s riding low (SettlePart)
 var low_lock := 0.27                 # rad at the front wheels riding low: about 14 m round instead of 6.4
@@ -48,6 +49,7 @@ static func outrider() -> RoverKind:
 	k.title = "Outrider"
 	k.script_path = "res://pixel/rover/outrider.gd"
 	k.carries = ["turret", "mast", "settle"]
+	k.hull = "outrider"
 	k.wheelbase = 3.9
 	k.wheel_r = 0.86
 	k.track = 2.1

@@ -4,8 +4,8 @@ extends RefCounted
 ## small packs of their own on the phone build, one per look, fetched the first time anyone wears that look: the game
 ## pack stays under its 30 MB phone budget and nothing is held for looks nobody has on. Desktop / tests read them
 ## straight from res://.
-## Web: the page serves outfit_<look>.b64.txt beside pck0/pck1; the browser fetches and decodes it into the engine's
-## files, then it is mounted.
+## Web: the page serves outfit_<look>.t7.txt beside pck0/pck1 (tools/text7.js); hcGet in the page fetches and reads it into the
+## engine's files, then it is mounted.
 
 static var _state := {}         # look -> "loading", "ok", "fail" (missing = not asked)
 static var _asked_at := {}
@@ -58,9 +58,8 @@ static func _start(o: String) -> void:
 	# decoded in the page and written straight into the engine's file system: the pack never passes through a
 	# Godot String (4 bytes a character, ~10 MB for a few MB of pictures)
 	var key := "hcOutfit_" + o
-	JavaScriptBridge.eval("window." + key + " = ''; fetch('outfit_" + o + ".b64.txt').then(function(r){ if (!r.ok) throw 0; return r.text(); })" +
-		".then(function(t){ var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);" +
-		" engine.copyToFS('" + path_of(o) + "', a.buffer); window." + key + " = 'ok'; }).catch(function(){ window." + key + " = 'fail'; });", true)
+	JavaScriptBridge.eval("window." + key + " = ''; hcGet('outfit_" + o + "').then(function(a){ engine.copyToFS('" + path_of(o) + "', a.buffer);" +
+		" window." + key + " = 'ok'; }).catch(function(){ window." + key + " = 'fail'; });", true)
 
 
 static func _poll(o: String) -> void:
