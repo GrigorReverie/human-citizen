@@ -97,14 +97,15 @@ static func gust(x: float, z: float, t: float, dir: Vector2) -> float:
 
 
 ## every picture: focus = the ground point in its middle, view = metres of its height, aspect = width / height; wind as the
-## plants have it, t = the wind's clock; busy = nothing blows here (a cave, a ship's rooms)
-func follow(focus: Vector2, view: float, aspect: float, wind: Vector4, t: float, delta: float, busy: bool) -> void:
+## plants have it, t = the wind's clock; busy = nothing blows here (a cave, a ship's rooms); flying = seen from the ship: no
+## new ones start, those on their way end (01-02, Grigor, over the forest: "Don’t need to see leafs flying around")
+func follow(focus: Vector2, view: float, aspect: float, wind: Vector4, t: float, delta: float, busy: bool, flying := false) -> void:
 	if t < _last:
 		_ends.fill(-1.0)               # (the clock began again)
 	_last = t
 	var thin := 1.0 - smoothstep(VIEW.x, VIEW.y, view)
 	visible = not busy and thin > 0.0
-	if not visible:
+	if not visible or flying:
 		return
 	_look_t -= delta
 	if _look_t <= 0.0:

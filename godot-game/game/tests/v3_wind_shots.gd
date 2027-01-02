@@ -15,6 +15,7 @@ var SHOTS := {
 	"pad": {"at": "10,30", "zoom": "40", "t": "11"},
 	"town": {"at": "80,-20", "zoom": "30", "t": "11"},
 	"snow": {"go": "snow", "zoom": "35", "t": "11"},
+	"ship": {"at": "1944,66", "zoom": "40", "t": "11", "fly": "1", "falt": "123"},
 	"storm": {"at": "66,-190", "zoom": "30", "t": "11", "storm": "1", "stormt": "60"},
 }
 var out := "/tmp/w"
@@ -56,6 +57,6 @@ func _process(_d) -> bool:
 		root.get_texture().get_image().save_png("%s/%s_%02d.png" % [out, only, k / every])
 		if k / every == n - 1:
 			var fc: Vector3 = main.rig.target.global_position
-			print("%s him %s wind %s bits %s" % [only, fc.round(), main.wind_now, main.get("bits").alive() if main.get("bits") != null else "-"])
+			print("%s him %s view %.0f (rig %.0f) air %s wind %s bits %s" % [only, fc.round(), main.rig.camera.size, main.rig.size, main.in_air(), main.wind_now, main.get("bits").alive() if main.get("bits") != null else "-"])
 			return true
 	return false
