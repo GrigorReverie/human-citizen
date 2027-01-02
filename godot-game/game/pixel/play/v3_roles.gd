@@ -395,8 +395,8 @@ func _run(n: String, delta: float) -> void:
 			var door = _rover_door(n)
 			if door != null and _near(n, door, 1.8):
 				t["t"] = float(t["t"]) + delta
-			if float(t["t"]) > 4.0:
-				_say(n, _rover_report())
+			if float(t["t"]) > float(t.get("need", 4.0)):
+				_say(n, play.breaks.mate_done(t["mend"]) if t.has("mend") else _rover_report())
 				task.erase(n)
 				play.crew.orders[n] = "follow"
 		"do":
@@ -1127,7 +1127,8 @@ func _rover_report() -> String:
 	var bits := []
 	var mud: float = float(rv.get("_mud")) if rv.get("_mud") != null else 0.0
 	var wet: float = float(rv.get("_wet")) if rv.get("_wet") != null else 0.0
-	bits.append("Tyres and axles are good.")
+	var bad: String = play.breaks.report() if play.breaks != null else ""
+	bits.append(bad if bad != "" else "Tyres and axles are good.")
 	if wet > 0.3 and mud > 0.3:
 		bits.append("Caked in creek mud, but it won't slow her.")
 	var box: Items.Store = play.kit.rover_box

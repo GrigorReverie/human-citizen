@@ -60,6 +60,11 @@ func swaps() -> bool:
 	return slot_at() != Vector2.ZERO
 
 
+## does it move while he only looks at it?
+func moves() -> bool:
+	return false
+
+
 func begin() -> void:
 	pass
 
@@ -82,6 +87,29 @@ func move(_p: Vector2) -> void:
 
 func up() -> void:
 	pass
+
+
+## finger i lets go (a job for two hands tells them apart)
+func let_go(_i: int) -> void:
+	up()
+
+
+## a part that is laid on the picture instead of slid into a slot: where its middle goes, half its size, what he is told,
+## and how it looks. The job has a `laid` and hears by it that the part is on.
+func lay_at() -> Vector2:
+	return Vector2(86, 56)
+
+
+func lay_half() -> Vector2:
+	return Vector2(27, 19)
+
+
+func swap_says() -> String:
+	return "Drag the new patch over the crack"
+
+
+func draw_part(x: float, y: float, old: bool) -> void:
+	g.part(part, x, y, old)
 
 
 # ------------------------------------------------------------------ for the jobs

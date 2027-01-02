@@ -2445,6 +2445,8 @@ func _mark_open(k: String) -> void:
 		main._play_press("asks:" + k.substr(9))
 	elif k.begins_with("idea_"):                      # one thing to do there: straight to it, no ring (V3Ideas)
 		main._play_press("idea:" + k.substr(5))
+	elif k.begins_with("brk_"):                       # a broken part of a vehicle: it opens (V3Breakdowns)
+		main._play_press("brk:open:%s:%s" % [k.get_slice("_", 1), k.substr(5 + k.get_slice("_", 1).length())])
 	elif not _ship_mark_tap(k) and not _crew_mark_tap(k):
 		open_ring("m:" + k)
 
@@ -2687,7 +2689,7 @@ func mining() -> bool:
 	return hands() != null
 
 
-## what has the whole screen while his hands are in it: the rock (V3MineView) or one of her machines (ShipBenchView)
+## what has the whole screen while his hands are in it: the rock (V3MineView), one of her machines or a part of a vehicle (ShipBenchView)
 func hands():
 	var pl = main.get("play") if main else null
 	if pl == null:
@@ -2695,7 +2697,9 @@ func hands():
 	if pl.mine != null and pl.mine.on:
 		return pl.mine.view
 	var bn = pl.wear.get("bench") if pl.wear != null else null
-	return bn.view if bn != null and bn.on() else null
+	if bn != null and bn.on():
+		return bn.view
+	return pl.breaks.bench.view if pl.breaks != null and pl.breaks.bench.on() else null
 
 
 func talking() -> bool:

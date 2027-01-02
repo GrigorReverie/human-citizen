@@ -16,6 +16,7 @@ const TOWN_R := 170.0
 const LOST_R := 650.0                # he went on: somebody else stopped for them
 const PATIENCE := 540.0              # s they wait for someone who never comes near
 const BY_R := 15.0
+const HELP_S := 14.0                 # s a driver takes longer, so that he can lend a hand himself
 
 var main
 var play
@@ -206,7 +207,7 @@ func _break_down(k: Dictionary, h: Vector2) -> bool:
 		return false
 	_count(k)
 	var t: Dictionary = k["trouble"][mini(times(k["id"]), k["trouble"].size()) - 1]
-	cur = {"id": k["id"], "kind": "ride", "s": best, "at": way.at(best), "st": "wait", "near": false, "age": 0.0, "left": float(t["s"])}
+	cur = {"id": k["id"], "kind": "ride", "s": best, "at": way.at(best), "st": "wait", "near": false, "age": 0.0, "left": float(t["s"]), "part": t.get("part", "")}
 	_stop(r)
 	return true
 
@@ -297,6 +298,8 @@ func _live(dt: float) -> void:
 			f["role"] = "kneel"
 			f["face"] = cur["look"]
 			f["home_face"] = cur["look"]
+			if _hands_on():
+				return
 			if d < 45.0:
 				cur["left"] = float(cur["left"]) - dt
 			if float(cur["left"]) <= 0.0:
@@ -321,10 +324,36 @@ func _out(k: Dictionary, r: Dictionary) -> void:
 	var along: float = {"front": half.x * 0.72, "side": half.x * 0.1, "back": -half.x * 0.75}[t["at"]]
 	var at := way.place() + f * along + p * (half.y + 0.75)
 	cur["look"] = -p
+	cur["part"] = t.get("part", "")
+	cur["hand"] = Vector3(at.x - p.x * 0.6, 1.0, at.y - p.y * 0.6) + Vector3(f.x, 0, f.y) * 0.9
 	cur["door"] = way.place() + f * half.x * 0.25 + p * (half.y + 0.55)
 	cur["f"] = main.folk.stranger(RoadKits.person(k), at, p, cur["door"])
 	if t["fx"] == "steam" and cur["st"] == "wait":
 		_steam(way.place() + f * half.x * 0.7)
+
+
+## his own hands in it (VehicleBench)
+func _hands_on() -> bool:
+	return play.breaks != null and play.breaks.bench.on() and not play.breaks.bench.ride["mine"]
+
+
+## where on the truck the trouble is
+func help_at() -> Vector3:
+	var h: Vector3 = cur.get("hand", Vector3(cur["at"].x, 1.0, cur["at"].y))
+	return Vector3(h.x, main.ground.height_at(h.x, h.z) + h.y, h.z)
+
+
+## he has mended it himself: the thanks come at once, and a clean job is worth something to them
+func mended(clean: bool) -> void:
+	if cur.is_empty() or cur["st"] != "fix":
+		return
+	cur["left"] = 0.0
+	var k := RoadKits.kit(cur["id"])
+	play.story.f[k["id"] + "_hands"] = int(play.story.f.get(k["id"] + "_hands", 0)) + 1
+	if clean:
+		var more := int(round(float(k.get("pay", 0)) * 0.5))
+		play.jobs.credits += more
+		play.note("%s saw good work: %d credits more." % [k["name"], more])
 
 
 func _steam(at: Vector2) -> void:
@@ -443,6 +472,8 @@ func event(pr: Dictionary, words: Array) -> void:
 		"fix":
 			if cur.get("id", "") == pr["id"] and cur["st"] == "wait":
 				cur["st"] = "fix"
+				if String(cur.get("part", "")) != "":        # he may do it himself (V3Breakdowns): they leave him the time to start
+					cur["left"] = float(cur["left"]) + HELP_S
 		"mark":
 			var id := String(words[1])
 			if play.world.PLACES.has(id) and not play.world.known.has(id):

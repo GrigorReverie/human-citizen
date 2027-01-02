@@ -237,6 +237,14 @@ func part(id: String, x: float, y: float, old := false) -> void:
 			if old:
 				line(x - 12, y - 3, x - 7, y + 2, Color("2b1b14"))
 				line(x - 7, y + 2, x - 9, y + 7, Color("2b1b14"))
+		"seal":
+			var c := Color("4a3a30") if old else Color("34383c")
+			ring(x, y, 13, 5, tint(c, -0.35))
+			ring(x, y - 1, 13, 4, c)
+			ring(x, y - 1, 12, 1, tint(c, 0.3))
+			if old:
+				line(x + 7, y - 11, x + 11, y - 5, Color("8f7a55"))
+				line(x - 12, y + 2, x - 8, y + 6, Color("15100d"))
 		"battery":
 			plate(x - 11, y - 13, 23, 28, Color("4b443d") if old else Color("3f5f8c"))
 			box(x - 11, y - 13, 23, 7, Color("3a342f") if old else Color("2b4468"))
