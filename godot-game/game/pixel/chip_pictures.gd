@@ -22,9 +22,13 @@ static func watch(main: Node) -> void:
 	looked = 0
 	mended = 0
 	var done := {}
-	for wait in [0.0, 4.0, 12.0]:
-		if wait > 0.0:
-			await main.get_tree().create_timer(wait).timeout
+	var round_ := 0
+	while round_ < 3 or mended > 0:            # (a phone that never damages one is left alone after the first half minute)
+		if round_ > 0:
+			await main.get_tree().create_timer([0.0, 4.0, 12.0, 15.0][mini(round_, 3)]).timeout
+			if not is_instance_valid(main):
+				return
+		round_ += 1
 		var had := mended
 		var t0 := Time.get_ticks_msec()
 		for t in _pictures(main.pieces, done):
