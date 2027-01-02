@@ -38,6 +38,7 @@ var BODY_H: float             # roof height the shadow comes from (the Burro's o
 var title: String
 var turret_on := false        # she has a turret he can aim and fire himself
 var kind: RoverKind
+var ride: WaterRide             # what she does in water (01-02; null: deep water is a wall to her)
 # seats: rider node per seat (0 driver, 1 scanner, 2..4 rear, 5 gunner who stands in the ring)
 const SEAT_LIFT := -0.45          # own seated pose: picture anchor (feet) below the rider hook (hips)
 const SEAT_LIFT_GUN := -0.6
@@ -195,6 +196,8 @@ func _ready() -> void:
 				_merge_part(parts[n])
 	_make_lamps()
 	_make_fx()
+	if kind.hull != "" and main.opts.get("swim", "1") != "0":
+		ride = WaterRide.new(main, self, kind.hull)
 	_make_crew()
 	_make_hud()
 	_place(0.0)
@@ -390,7 +393,17 @@ func mount_up(only: Array = []) -> void:
 	_say("Mount up!")
 
 
+## the crew stay aboard where the water would come in with the ramp down
+func _stay_dry() -> bool:
+	if ride == null or not ride.deep():
+		return false
+	_say("Rook: Too deep to open her up. Get us to the shallows first.")
+	return true
+
+
 func dismount() -> void:
+	if _stay_dry():
+		return
 	auto_to = null
 	speed = minf(speed, 0.0) if absf(speed) < 0.5 else speed
 	# Grigor NOTE 12-26: "When one squad mate is inside but the rest are outside and I say dismount ... It should be
@@ -663,6 +676,9 @@ func _process(delta: float) -> void:
 		delta = _far_t
 		_far_t = 0.0
 	delta = minf(delta, 0.05)
+	# in water her wheels hold on with what weight is left on them (WaterRide): afloat they only paddle
+	ACC = ride.hold(kind.acc) if ride != null else kind.acc
+	BRAKE = maxf(ride.hold(kind.brake), 0.35) if ride != null else kind.brake
 	var throttle := 0.0
 	var want_steer := 0.0
 	var cruise := -1.0          # driving forward: the speed the stick asks for (m/s)
@@ -870,7 +886,7 @@ func _process(delta: float) -> void:
 				speed = move_toward(speed, 0.0, BRAKE * delta)
 			else:
 				want_steer = clampf(aim * 1.8, -STEER_MAX, STEER_MAX)
-				var v_ok := sqrt(2.0 * BRAKE * 0.5 * maxf(clear - 4.5, 0.0))      # he can stop before it
+				var v_ok := sqrt(2.0 * maxf(BRAKE, 1.5) * 0.5 * maxf(clear - 4.5, 0.0))      # he can stop before it
 				# tight turns slow: the sharper the turn ahead, the slower
 				cruise = clampf(minf(v_ok, VMAX * lerpf(1.0, 0.3, clampf(absf(aim) / 1.2, 0.0, 1.0))), 2.0, VMAX * 0.9)
 				if _let_by(here, delta):
@@ -912,7 +928,7 @@ func _process(delta: float) -> void:
 	var hf_: float = main.ground.height_at(position.x + fwd3.x * 2.5, position.z + fwd3.z * 2.5)
 	var hb: float = main.ground.height_at(position.x - fwd3.x * 2.5, position.z - fwd3.z * 2.5)
 	var grade: float = (hf_ - hb) / 5.0 * signf(speed if absf(speed) > 0.1 else 1.0)
-	speed -= 9.8 * clampf(grade, -0.6, 0.9) * 0.35 * delta * signf(speed)
+	speed -= 9.8 * clampf(grade, -0.6, 0.9) * 0.35 * delta * signf(speed) * (ride.grip if ride != null and ride.on else 1.0)
 	var k: Color = main.ground.kinds_at(position.x, position.z)
 	var depth := k.g * 2.0
 	var vmax := VMAX * (1.0 - 0.45 * k.r)                 # forest floor is slower
@@ -920,7 +936,7 @@ func _process(delta: float) -> void:
 		vmax *= 1.0 - 0.55 * smoothstep(0.15, 0.9, main.play.surface.snow.depth(position))       # deep snow drags at her
 	if main.play != null and main.play.lava != null:
 		vmax *= main.play.lava.tyre_pace()                # tyres gone soft on lava
-	if depth > 0.15:
+	if depth > 0.15 and ride == null:
 		vmax = minf(vmax, 4.5)                            # fording
 	speed = clampf(speed, -minf(VREV, _top()), vmax)
 	if speed > _top():
@@ -938,7 +954,7 @@ func _process(delta: float) -> void:
 	var ahead := position + fwd3 * signf(speed) * feel + fwd3 * speed * delta
 	var ka: Color = main.ground.kinds_at(ahead.x, ahead.z)
 	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / feel
-	if absf(speed) > 0.01 and (ka.g * 2.0 > WADE_MAX or steep > CLIMB_MAX or _hits(ahead)):
+	if absf(speed) > 0.01 and (_too_deep(ka) or steep > CLIMB_MAX or _hits(ahead)):
 		if driving and directional and not lever_mode and _unstick_t <= 1.2:
 			if _unstick_t <= 0.0:
 				_unstick_dir = -signf(speed)
@@ -996,8 +1012,21 @@ func _process(delta: float) -> void:
 					var np := _plan(Vector2(position.x, position.z), _leg_to)
 					if not np.is_empty():
 						_path = np            # a fresh look at the way from where she's got to
-	heading += speed * tan(steer) / WHEELBASE * delta
-	position += fwd3 * speed * delta
+	if ride == null:
+		heading += speed * tan(steer) / WHEELBASE * delta
+		position += fwd3 * speed * delta
+	else:
+		# what pushes her off the bottom is what pushes her along: as hard as he asks, no harder than he wants to go
+		var go := throttle
+		if cruise >= 0.0 and throttle > 0.0:
+			go = throttle * clampf((cruise - speed) * 1.5, 0.0, 1.0)
+		ride.step(delta, speed, go, steer / maxf(_lock(), 0.01), speed * tan(steer) / WHEELBASE, [_body_y, _pitch, _roll, _vy])
+		heading += ride.spin * delta
+		if absf(ride.side) > 0.02 and _side_hits(signf(ride.side)):
+			ride.move -= ride.move.project(Vector2(sin(heading), cos(heading)))
+			ride.side = 0.0
+		position += Vector3(ride.move.x, 0.0, ride.move.y) * delta
+		speed = ride.ahead(heading) if ride.on else speed
 	if camp and absf(speed) > 0.5:
 		set_camp(false)
 	_sync_luts(delta)
@@ -1055,6 +1084,16 @@ func _place(delta: float) -> void:
 			fsum += h
 		elif o.x < AXLE_R + 0.5:
 			bsum += h
+	if ride != null and ride.on:
+		# in water the sums of FloatBody carry her: on the bed, off it, or a bit of both
+		var fb := ride.body
+		_body_y = fb.y
+		_vy = fb.vy
+		_pitch = fb.pitch
+		_roll = fb.roll
+		for i in 6:
+			hs[WHEELS.keys()[i]] = maxf(fb.bed[i], fb.y - 0.10)
+		all = (_body_y * 6.0)
 	var gy := all / 6.0
 	var pitch := atan2(fsum / 2.0 - bsum / 2.0, AXLE_F - AXLE_R)
 	var roll := atan2(rsum / 3.0 - lsum / 3.0, TRACK * 2.0)
@@ -1062,20 +1101,21 @@ func _place(delta: float) -> void:
 	var yaw_rate := speed * tan(steer) / WHEELBASE
 	var lean := clampf(-speed * yaw_rate * 0.012, -0.08, 0.08)
 	var k := 1.0 - exp(-delta * 9.0) if delta > 0.0 else 1.0
-	_pitch = lerpf(_pitch, pitch, k)
-	_roll = lerpf(_roll, roll + lean, k)
-	var ty := gy
-	_vy += ((ty - _body_y) * 120.0 - _vy * 16.0) * delta
-	_body_y = ty if delta == 0.0 else _body_y + _vy * delta
-	if absf(_body_y - ty) > 0.4:
-		_body_y = ty + signf(_body_y - ty) * 0.4
+	if ride == null or not ride.on:
+		_pitch = lerpf(_pitch, pitch, k)
+		_roll = lerpf(_roll, roll + lean, k)
+		var ty := gy
+		_vy += ((ty - _body_y) * 120.0 - _vy * 16.0) * delta
+		_body_y = ty if delta == 0.0 else _body_y + _vy * delta
+		if absf(_body_y - ty) > 0.4:
+			_body_y = ty + signf(_body_y - ty) * 0.4
 	position.y = _body_y
 	model.basis = Basis.IDENTITY
 	rotation = Vector3(0, heading, 0)
 	model.rotate_object_local(Vector3(0, 0, 1), _pitch)
 	model.rotate_object_local(Vector3(1, 0, 0), -_roll)
 	# wheels: each follows its own patch of land (suspension), spins with the speed, the front pair steers
-	_spin += speed / WR * delta
+	_spin += (lerpf(7.0 * clampf(speed + 0.0, -1.0, 1.0), speed / WR, ride.grip) if ride != null and ride.on else speed / WR) * delta
 	var inv := model.global_transform.affine_inverse()
 	for w in WHEELS:
 		if not parts.has(w):
@@ -1091,7 +1131,32 @@ func _place(delta: float) -> void:
 		var st := steer if o.x > 0 else 0.0
 		mi.basis = Basis(Vector3.UP, st) * Basis(Vector3(0, 0, 1), -_spin) * _rest[w]
 	if _shadow != null:
-		_shadow.step(heading, BODY_H, _shadow_pts)
+		_shadow.faint = move_toward(_shadow.faint, 0.45 if ride != null and ride.on and ride.body.sunk > 0.2 else 1.0, delta * 1.5)
+		_shadow.step(heading, BODY_H - (ride.body.sunk if ride != null else 0.0), _shadow_pts)
+
+
+## the top of what she stands in or on: the water's, or her own ground
+func stand_y() -> float:
+	return ride.level() if ride != null and ride.on else position.y
+
+
+## water she can't go through. One that floats can: him at the wheel always, Rook only where there is no dry way (_swim_ok)
+var _swim_ok := false
+var _saw_deep := false
+func _too_deep(k: Color, share := 1.0) -> bool:
+	if k.g * 2.0 <= WADE_MAX * share:
+		return false
+	_saw_deep = true
+	return ride == null or not (driving or _swim_ok or ride.afloat())
+
+
+## something stands against her flank on that side (-1 left, 1 right) as she drifts
+func _side_hits(s: float) -> bool:
+	var b := Basis(Vector3.UP, heading)
+	for x in [BODY_X.x + 0.4, 0.0, BODY_X.y - 0.4]:
+		if _hits(position + b * Vector3(x, 0.5, s * (BODY_HW + 0.25))):
+			return true
+	return false
 
 
 const PERSON_R := 0.35                  # a person's half width (blocks(): people walk round the hull, not into it)
@@ -1116,7 +1181,7 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		l.on = lights_on or night > 0.45 and (aboard or seats[0] != "")
 	for m in _lamp_mats:
 		m.set_shader_parameter("emission", 0.2 + 2.5 * night)
-	var wet := depth > 0.08
+	var wet := depth > 0.08 or ride != null and ride.on and ride.body.deep > 0.08
 	if wet:
 		_wet = 1.0
 		_mud = lerpf(_mud, clampf(k.r * 1.4, 0.0, 1.0), 0.05)
@@ -1192,6 +1257,7 @@ func hard_at(p: Vector3, k: Color) -> float:
 ## each wheel's track (12-30, Grigor: "The rover is leaving the same tracks everywhere. Even on the pad. Tracks should be
 ## adapting to the terrain and surface"). The ground draws it by what it is; here the tyres pick up what they roll
 ## through (sand, mud, water: each side its own) and lose it again on the pad and on rock
+var _water_at := Vector2.INF              # where her left rear wheel was last under water (the way rolled goes on counting)
 func _roll_tyres(tm, delta: float, wet: bool, bog: float) -> void:
 	var bt := Basis(Vector3.UP, heading)
 	# rubber: a hard stop, or sliding round a corner
@@ -1203,7 +1269,9 @@ func _roll_tyres(tm, delta: float, wet: bool, bog: float) -> void:
 		_wheel_at = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]
 	var step: Vector3 = position + bt * Vector3(-RUT, 0, -TRACK)
 	var s2 := Vector2(step.x, step.z)
-	var gone := (_wheel_at[0] as Vector2).distance_to(s2) if _wheel_at[0] != Vector2.INF else 99.0
+	var gone := (_wheel_at[0] as Vector2).distance_to(s2) if _wheel_at[0] != Vector2.INF else _water_at.distance_to(s2) if _water_at != Vector2.INF else 99.0
+	if _wheel_at[0] != Vector2.INF:
+		_water_at = Vector2.INF
 	if absf(speed) > 0.3 and tm.plants != null:    # bushes and long grass are shouldered aside, and swing back behind her
 		var v := Vector2(cos(heading), -sin(heading)) * speed
 		for fwd in [-1.3, 0.2, 1.7]:
@@ -1221,14 +1289,20 @@ func _roll_tyres(tm, delta: float, wet: bool, bog: float) -> void:
 		var k: Color = main.ground.kinds_at(rear.x, rear.z)
 		var hard := hard_at(rear, k)
 		if gone < 3.0:
-			_load[si] = _pick_up(_load[si], gone, hard, k, wet, bog)
+			_load[si] = _pick_up(_load[si], gone, hard, k, wet or k.g > 0.02, bog)
 		var l: Vector3 = _load[si]
 		for fwd in [-RUT, RUT]:
 			var pw := position + bt * Vector3(fwd, 0, side)
 			var at := Vector2(pw.x, pw.z)
 			var was: Vector2 = _wheel_at[i]
+			if main.ground.kinds_at(pw.x, pw.z).g > 0.02:          # (01-02, Grigor: "the tire tracks don't make sense": water keeps none)
+				_wheel_at[i] = Vector2.INF
+				if i == 0:
+					_water_at = at
+				i += 1
+				continue
 			if was != Vector2.INF:
-				tm.roll(was, at, _odo, lerpf(0.5 if wet else 0.9, 1.0, _skid), l.x, l.y, l.z)
+				tm.roll(was, at, _odo, lerpf(0.9, 1.0, _skid), l.x, l.y, l.z)
 			_wheel_at[i] = at
 			i += 1
 	if gone < 3.0:
@@ -1367,7 +1441,7 @@ func _parked_for_camp(delta: float) -> bool:
 
 
 func set_camp(on: bool) -> void:
-	if on == camp:
+	if on == camp or on and _stay_dry():
 		return
 	var vc = _v3_camp()
 	if vc != null:
@@ -1658,7 +1732,7 @@ func _clear(h: float, reach: float, from := 3.0) -> float:
 		for o in [0.0, NOSE_W, -NOSE_W]:
 			var p: Vector3 = position + f * dd + sd * o
 			var k: Color = main.ground.kinds_at(p.x, p.z)
-			if k.g * 2.0 > WADE_MAX or _hits(Vector3(p.x, main.ground.height_at(p.x, p.z) + 0.5, p.z)) \
+			if _too_deep(k) or _hits(Vector3(p.x, main.ground.height_at(p.x, p.z) + 0.5, p.z)) \
 					or (main.ground.height_at(p.x, p.z) - y0) / dd > CLIMB_MAX:
 				return dd - from
 		dd += 1.5 if dd < 7.5 else 2.5                # close by nothing thin may slip between two looks
@@ -1709,7 +1783,7 @@ func _free(h: float) -> bool:
 	for dd in [6.0, 10.0, 15.0]:
 		var p: Vector3 = position + f * dd
 		var k: Color = main.ground.kinds_at(p.x, p.z)
-		if k.g * 2.0 > WADE_MAX or _hits(p) or (main.ground.height_at(p.x, p.z) - y0) / dd > CLIMB_MAX:
+		if _too_deep(k) or _hits(p) or (main.ground.height_at(p.x, p.z) - y0) / dd > CLIMB_MAX:
 			return false
 	return true
 
@@ -1751,6 +1825,8 @@ func drive_to(goal: Vector2, stuck := Vector2.INF) -> void:
 		auto_to = null
 		long_trip = false
 		_say("Rook: No way through to there.")
+	elif _swim_ok:
+		_say("Rook: No dry way. She floats, we'll swim it.")
 	elif long_trip:
 		_say("Rook: Long haul. I'll keep to open ground.")
 	else:
@@ -1761,7 +1837,13 @@ func _open_leg(here: Vector2, goal: Vector2) -> void:
 	_road = {}
 	_leg_to = goal
 	long_trip = here.distance_to(goal) > LONG_TRIP
+	# a dry way first; over the water only where there is none
+	_swim_ok = false
+	_saw_deep = false
 	_path = _plan_long(here, goal) if long_trip else _plan(here, goal)
+	if _path.is_empty() and _saw_deep and ride != null:
+		_swim_ok = true
+		_path = _plan_long(here, goal) if long_trip else _plan(here, goal)
 	if _by_road_trip and not long_trip:
 		_path = _pulled(here, _path)
 
@@ -1951,7 +2033,7 @@ func _let_by(here: Vector2, delta: float) -> bool:
 ## nothing to put a wheel or a corner on: solid, deep, or far above where she stands
 func _bad_spot(p: Vector2, here: Vector2) -> bool:
 	var y: float = main.ground.height_at(p.x, p.y)
-	return main.ground.kinds_at(p.x, p.y).g * 2.0 > WADE_MAX or (y - position.y) / maxf(p.distance_to(here), 3.0) > CLIMB_MAX or _hits(Vector3(p.x, y + 0.5, p.y))
+	return _too_deep(main.ground.kinds_at(p.x, p.y)) or (y - position.y) / maxf(p.distance_to(here), 3.0) > CLIMB_MAX or _hits(Vector3(p.x, y + 0.5, p.y))
 
 
 func _give_up() -> void:
@@ -2111,7 +2193,7 @@ func _plan_long(a: Vector2, b: Vector2) -> Array:
 				var q: Vector2 = c + o
 				var k: Color = main.ground.kinds_at(q.x, q.y)
 				var hq: float = main.ground.height_at(q.x, q.y)
-				if k.g * 2.0 > WADE_MAX * 0.8 or absf(hq - h0) / 4.5 > CLIMB_MAX * 0.7 or _hits(Vector3(q.x, hq + 0.5, q.y)):
+				if _too_deep(k, 0.8) or absf(hq - h0) / 4.5 > CLIMB_MAX * 0.7 or _hits(Vector3(q.x, hq + 0.5, q.y)):
 					bad = true
 					break
 			shut[i] = 1 if bad else 0
@@ -2247,7 +2329,7 @@ func _passable(p: Vector2) -> bool:
 	for o in [Vector2.ZERO, Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
 		var q: Vector2 = p + o
 		var k: Color = main.ground.kinds_at(q.x, q.y)
-		if k.g * 2.0 > WADE_MAX or _hits(Vector3(q.x, main.ground.height_at(q.x, q.y) + 0.5, q.y)):
+		if _too_deep(k) or _hits(Vector3(q.x, main.ground.height_at(q.x, q.y) + 0.5, q.y)):
 			return false
 	return true
 

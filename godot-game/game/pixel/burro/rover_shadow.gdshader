@@ -7,6 +7,7 @@ render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabl
 #include "res://shaders/light_common.gdshaderinc"
 
 uniform float k = 0.0;
+uniform float swim = 0.0;       // on water (BodyShadow.faint): the ripples break it up
 varying vec3 wp;
 
 void vertex() {
@@ -15,5 +16,10 @@ void vertex() {
 
 void fragment() {
 	float kk = k * sun_visibility(wp + vec3(0.0, 0.05, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+	if (swim > 0.0) {
+		vec2 q = floor(wp.xz / 0.12) * 0.12;
+		float s1 = sin(q.x * 2.3 + q.y * 3.7 + TIME * 1.7 + sin(q.x * 0.9 - TIME * 0.8) * 1.6);
+		kk *= step(-0.55, s1) * 0.35 + 0.65;
+	}
 	ALBEDO = mix(vec3(1.0), CAST_SHADOW, kk);
 }
