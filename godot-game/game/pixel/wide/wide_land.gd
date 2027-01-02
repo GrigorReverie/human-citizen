@@ -352,7 +352,7 @@ func lamps() -> Array:
 		var c: Vector2 = WideMap.PLACES[id]["at"]
 		_facts[id] = PlaceBuild.facts(main.pieces, main.ground, c, parts(id), id)
 		for q in made(id).get("trucks", []) if not V3Rides.wanted(main.opts) else []:       # (else V3Rides stands them there)
-			_facts[id]["solids"].append_array(Truck.solids(c + Vector2(q["x"], q["z"]), q["h"]))
+			_facts[id]["solids"].append_array(Truck.solids(c + Vector2(q["x"], q["z"]), q["h"], q["id"]))
 		main.scatter.inside.append_array(_facts[id]["inside"])
 		if BUILD[id].has("cave") and main.pieces.has(id):
 			_cave_site(id, c)
@@ -469,7 +469,7 @@ func _stand(id: String) -> void:
 	_trucks[id] = []
 	for q in made(id).get("trucks", []) if not V3Rides.wanted(main.opts) else []:
 		var tr := Truck.new()
-		tr.setup(main, q["id"], c + Vector2(q["x"], q["z"]), q["h"])
+		tr.setup(main, q["id"], c + Vector2(q["x"], q["z"]), q["h"], int(hash(id + str(_trucks[id].size())) % 9973) + 1)          # (each place has its own)
 		main.add_child(tr)
 		_trucks[id].append(tr)
 	main._hf_added = true

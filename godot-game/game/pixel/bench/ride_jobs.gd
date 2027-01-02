@@ -5,16 +5,13 @@ extends RefCounted
 ## another mini game to be innitially able to start using it"). Two jobs in the same picture as the ship's repairs (ShipJob):
 ##   Lock   a thin strip down inside the door: find the lever in the dark, hook it, ease it up
 ##   Wires  under the wheel: the cover off, battery and key twisted, the starter touched, then gas until she catches
-## `hard` 0 = a pickup, 1 = a big truck; `paint` = the colour of her door. Nobody fails: a slip costs noise (loud: 0..2), and
+## `hard` 0 = worn and simple, 1 = a good lock (VehicleKind lock 2 and up); `paint` = the colour of her door. Nobody fails: a slip costs noise (loud: 0..2), and
 ## whoever opened the job hears about it (V3Rides). A new lock or another kind of wiring is another class here.
 
-const PAINT := {"p_crates": "c98a42", "p_drums": "7fa5a8", "p_wool": "7d7a48", "p_tools": "b3532f", "logger": "4f6b45", "tanker": "d08a3a", "crane": "a8472f", "trader": "7fa3ab"}
-
-
-static func make(what: String, kind: String) -> ShipJob:
+static func make(what: String, kind: String, recipe := {}) -> ShipJob:
 	var j = Lock.new() if what == "lock" else Wires.new()
-	j.hard = 0 if Truck.KINDS[kind].get("body", "truck") == "pickup" else 1
-	j.paint = Color(PAINT.get(kind, "7c8f86"))
+	j.hard = 0 if int(VehicleKind.of(kind)["lock"]) < 2 else 1
+	j.paint = VehicleKit.colours(recipe if not recipe.is_empty() else VehicleKit.another(kind))[0]
 	j.live = true
 	j.begin()
 	return j

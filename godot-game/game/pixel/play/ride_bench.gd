@@ -34,7 +34,7 @@ func s() -> Dictionary:
 func open(r: Dictionary, which: String) -> void:
 	ride = r
 	what = which
-	job = RideJobs.make(which, r["kind"])
+	job = RideJobs.make(which, r["kind"], r["node"].recipe if r["node"] != null else {})
 	line = job.task()
 	warn = 0.0
 	noise = 0.0

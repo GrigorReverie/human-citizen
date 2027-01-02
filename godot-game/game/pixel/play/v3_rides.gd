@@ -7,7 +7,7 @@ extends Node
 ## owner comes running, and a town that saw him drive off thinks less of him and talks about it (V3Factions). A town or an
 ## owner that likes him leaves the keys in. Rook does door and wires for him, quietly. Out on the roads he can wave down a
 ## driver and ride along. Nobody is ever dragged out of a cab.
-## The pictures are Truck's. How she rolls: RideDrive, asked in one place only (_roll).
+## The pictures are Truck's, what she is VehicleKind's; how she drives, slides, digs in and breaks: DriveVehicle, asked in _roll.
 ## A new vehicle to take is a line in STAND; every generated town adds the work truck TownGen parks there.
 
 ## kind: Truck.KINDS, at + h: where she stands, place: whose streets ("" = nobody's), owner: who in V3People (by id, or by role)
@@ -15,6 +15,10 @@ const STAND := [
 	{"id": "h_tools", "kind": "p_tools", "place": "halden", "at": Vector2(131, -10), "h": 2.9, "owner": "juno"},
 	{"id": "h_crates", "kind": "p_crates", "place": "halden", "at": Vector2(86, -6), "h": 1.87, "owner": "ama"},
 	{"id": "h_trader", "kind": "trader", "place": "halden", "at": Vector2(142, -24), "h": -1.57, "owner": "teodor"},
+	# his own: the rally car, by the pad, never locked
+	{"id": "rally", "kind": "rally", "place": "", "at": Vector2(56, 2), "h": 0.25, "hot": true},
+	{"id": "h_saloon", "kind": "saloon", "place": "halden", "at": Vector2(78, -26), "h": 0.0, "owner": "senna"},
+	{"id": "h_estate", "kind": "estate", "place": "halden", "at": Vector2(156, -23), "h": 0.1, "owner": "petr"},
 	# left where it gave up: nobody's any more, the door hangs open, the key is long gone
 	{"id": "x_drums", "kind": "p_drums", "place": "", "at": Vector2(286, -86), "h": 0.75},
 ]
@@ -33,7 +37,8 @@ var play
 var list: Array = []                  # every vehicle: {id, kind, place, owner, spot, h0, at, h, open, hot, lent, took, blamed, stir, node, rects}
 var cur := {}                         # the one he sits in
 var bench: RideBench
-var body: RideDrive                   # how she rolls while he drives
+var body: DriveVehicle                # she drives under his hand (null: she stands, or does not run)
+var aside := []                       # [{pr, home}]: whoever jumped out of her way
 var lift := {}                        # a driver he waved down: {r: Traffic round, t, in: bool}
 var riders := {}                      # name -> {st: "go" | "in" | "out", n}
 var rook := {}                        # {ride, st: "go" | "work", t}
@@ -42,7 +47,7 @@ var homing: Array = []                # [{pr, to}]: back to where they stood, be
 var _look := 0.0
 var _say_t := 0.0
 var _out_q := 0.0
-var _hit_t := 0.0
+var _stuck_t := 0.0
 
 
 static func wanted(opts) -> bool:
@@ -62,14 +67,14 @@ func setup(m: Node3D, p: Node) -> void:
 		for id in WideLand.BUILD:
 			var k := 0
 			for q in main.land.made(id).get("trucks", []):
-				_add({"id": "t_%s%s" % [id, "" if k == 0 else str(k)], "kind": q["id"], "place": id, "owner": ""}, WideMap.PLACES[id]["at"] + Vector2(q["x"], q["z"]), q["h"])
+				_add({"id": "t_%s%s" % [id, "" if k == 0 else str(k)], "kind": q["id"], "place": id, "owner": "", "look": int(hash(id + str(k)) % 9973) + 1}, WideMap.PLACES[id]["at"] + Vector2(q["x"], q["z"]), q["h"])
 				k += 1
 
 
 func _add(e: Dictionary, at: Vector2, h: float) -> void:
 	var free: bool = e["place"] == ""
 	list.append({"id": e["id"], "kind": e["kind"], "place": e["place"], "owner": e.get("owner", ""), "spot": at, "h0": h, "at": at, "h": h,
-		"open": free, "hot": false, "lent": false, "took": false, "blamed": false, "stir": 0, "node": null, "rects": []})
+		"open": free, "hot": e.get("hot", false), "lent": false, "took": false, "blamed": false, "look": e.get("look", 0), "stir": 0, "node": null, "rects": []})
 
 
 func of_id(id: String) -> Dictionary:
@@ -97,11 +102,11 @@ func node() -> Node3D:
 
 
 func small(r: Dictionary) -> bool:
-	return Truck.KINDS[r["kind"]].get("body", "truck") == "pickup"
+	return VehicleKind.of(r["kind"])["frame"] != "truck"
 
 
 func noun(r: Dictionary) -> String:
-	return "pickup" if small(r) else "truck"
+	return VehicleKind.of(r["kind"])["frame"]
 
 
 ## who owns her, if they are about (V3People's record), {} = nobody known
@@ -140,7 +145,7 @@ func lamps() -> Array:
 	if not driving() or main.night < 0.1:
 		return []
 	var t: Node3D = cur["node"]
-	var p := t.position + Basis(Vector3.UP, cur["h"]) * Vector3(body.half.x + 3.6, 0, 0)
+	var p := t.position + Basis(Vector3.UP, cur["h"]) * Vector3(float(Truck.body_of(cur["kind"])["half"].x) + 3.6, 0, 0)
 	p.y = main.ground.height_at(p.x, p.z) + 1.1
 	return [[p, Color(1.0, 0.80, 0.55) * main.night, 12.0, -1.0]]
 
@@ -160,7 +165,7 @@ func _process(dt: float) -> void:
 	if main == null or list.is_empty():
 		return
 	_say_t -= dt
-	_hit_t -= dt
+	_stuck_t -= dt
 	_look -= dt
 	if _look <= 0.0:
 		_look = 0.25
@@ -198,7 +203,7 @@ func _stream() -> void:
 
 func _show(r: Dictionary) -> void:
 	var t := Truck.new()
-	t.setup(main, r["kind"], r["at"], r["h"])
+	t.setup(main, r["kind"], r["at"], r["h"], r["look"])
 	main.add_child(t)
 	r["node"] = t
 	_ground(r, true)
@@ -211,25 +216,8 @@ func _ground(r: Dictionary, on: bool) -> void:
 		main.scatter.solids.erase(q)
 	r["rects"] = []
 	if on:
-		r["rects"] = solids(r["at"], r["h"], r["kind"])
+		r["rects"] = Truck.solids(r["at"], r["h"], r["kind"])
 		main.scatter.solids.append_array(r["rects"])
-
-
-## small squares along her, since the land only knows upright boxes
-static func solids(at: Vector2, h: float, kind: String) -> Array:
-	var hf: Vector2 = Truck.body_of(kind)["half"]
-	var f := Vector2(cos(h), -sin(h))
-	var s := Vector2(-f.y, f.x)
-	var big := hf.y > 1.4
-	var e := 0.62 if big else 0.55
-	var nx := 7 if big else 5
-	var nz := 3 if big else 2
-	var out := []
-	for i in nx:
-		for j in nz:
-			var q := at + f * lerpf(-hf.x + e, hf.x - e, i / float(nx - 1)) + s * lerpf(-hf.y + e, hf.y - e, j / float(nz - 1))
-			out.append(Rect2(q - Vector2.ONE * e, Vector2.ONE * e * 2.0))
-	return out
 
 
 # ------------------------------------------------------------------ standing beside one
@@ -315,7 +303,10 @@ func seat_actions() -> Array:
 	if not cur["hot"]:
 		var out := [{"id": "p:ride:wires", "label": "Hotwire", "icon": "bolt", "main": true}, {"id": "p:ride:out", "label": "Get out", "icon": "exit"}]
 		return out
-	return [{"id": "p:ride:out", "label": "Get out", "icon": "exit", "main": true, "off": absf(body.speed) > 4.0 if body != null else false}, {"id": "p:ride:horn", "label": "Horn", "icon": "ping"}]
+	if body == null:
+		return [{"id": "p:ride:out", "label": "Get out", "icon": "exit", "main": true}]
+	return [{"id": "p:ride:brake", "label": "Handbrake", "icon": "stop", "main": true},          # (held, not tapped: _roll)
+		{"id": "p:ride:out", "label": "Get out", "icon": "exit", "off": body.body.speed() > 4.0}, {"id": "p:ride:horn", "label": "Horn", "icon": "ping"}]
 
 
 func press(id: String) -> String:
@@ -457,13 +448,10 @@ func _hide_him(n: Node3D) -> void:
 
 func _start(r: Dictionary) -> void:
 	sound("rover_on", 1.0)
-	body = RideDrive.new(main, r["kind"])
-	body.place(r["at"], r["h"])
 	_ground(r, false)
-	var t: Truck = r["node"]
-	if t._spray == null:
-		t.start()
-	t.driven = true
+	body = DriveVehicle.new()
+	main.add_child(body)
+	body.start(main, r["node"])
 	_squad_in(r)
 
 
@@ -476,7 +464,7 @@ func get_out() -> void:
 	bench.close()
 	var r := cur
 	if body != null:
-		if absf(body.speed) > 4.0:
+		if body.body.speed() > 4.0:
 			return
 		_stand(r)
 	_step_down(r["node"], door(r), _step_of(r))
@@ -501,14 +489,17 @@ func leave_now() -> void:
 
 
 func _stand(r: Dictionary) -> void:
-	var t: Truck = r["node"]
-	t.speed = 0.0
-	t.driven = false
-	if t.sprite != null:
-		t.sprite.steer = 0.0
+	for e in aside:
+		_let_be(e)
+	aside = []
+	if body != null:
+		body.stop()                                   # (leaves her solid)
+		r["at"] = body.body.at
+		r["h"] = body.body.heading
+		r["rects"] = Truck.solids(r["at"], r["h"], r["kind"])
+	(r["node"] as Truck).driven = false
 	body = null
 	sound("rover_off", 0.9)
-	_ground(r, true)
 
 
 func _step_down(from: Node3D, d: Vector2, high: Vector3) -> void:
@@ -543,8 +534,9 @@ func out_spot() -> Vector2:
 func _ride(dt: float) -> void:
 	var t: Truck = cur["node"]
 	if t == null or main.rig.target != t and not main.captain.visible and main.flight.phase != "ground":
+		if body != null:
+			_stand(cur)
 		cur = {}
-		body = null
 		return
 	if main.captain.visible:                          # (a load, a jump put him on his feet)
 		if body != null:
@@ -553,13 +545,13 @@ func _ride(dt: float) -> void:
 		return
 	if body != null:
 		_roll(minf(dt, 0.05))
-		cur["at"] = body.at
+		cur["at"] = body.body.at
 		cur["h"] = body.heading
-		t.drive(body.at, body.heading, body.speed, body.steer, dt)
-		if body.hit > 1.0 and _hit_t <= 0.0:
-			_hit_t = 0.5
-			play.sound.life.one("rover_bump", t.position, clampf(body.hit / 6.0, 0.4, 1.2))
-		main.rig.boost = 1.0 + 0.55 * absf(body.speed) / body.k["top"]
+		main.rig.boost = 1.0 + 0.7 * clampf(body.body.speed() / 22.0, 0.0, 1.0)
+		if body.stuck > 0.5 and _stuck_t <= 0.0:
+			_stuck_t = 25.0
+			play.note("She has dug herself in. Gently, or back out the way you came.")
+		_make_way()
 		_gone(cur)
 	main.captain.position = t.position
 
@@ -570,21 +562,39 @@ func _roll(dt: float) -> void:
 	var cam: Camera3D = main.rig.camera
 	var x := Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized()
 	var y := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized()
-	body.step(dt, (x * st.x + y * st.y) if not bench.on() else Vector2.ZERO, _solid)
+	var hand: bool = main.hud != null and main.hud.held("p:ride:brake")
+	body.step(dt, (x * st.x + y * st.y) if not bench.on() else Vector2.ZERO, hand)
 
 
-func _solid(p: Vector3) -> bool:
-	var rv = main.rover
-	if rv != null and rv.visible and rv.has_method("blocks") and rv.blocks(p):
-		return true
-	if main.in_ship(p) != "":
-		return true
-	if rv == null:
-		return main._solid(p)
-	rv._checking = true                               # (wheels: what the rover rolls over she rolls over)
-	var h: bool = main._solid(p)
-	rv._checking = false
-	return h
+## people see her coming and get out of the way; then they go back to what they were at
+func _make_way() -> void:
+	var b := body.body
+	for e in aside.duplicate():
+		if (e["pr"]["folk"]["p"] as Vector2).distance_to(b.at) > 11.0:
+			_let_be(e)
+			aside.erase(e)
+	if b.speed() < 2.5 or Engine.get_process_frames() % 4 != 0:
+		return
+	var v := b.vel.normalized()
+	var wide: float = Truck.body_of(cur["kind"])["half"].y + 1.3
+	for pr in people_near(b.at + v * b.speed() * 0.7, 4.0 + b.speed() * 0.7):
+		var d: Vector2 = (pr["folk"]["p"] as Vector2) - b.at
+		var side := d.dot(v.orthogonal())
+		if d.dot(v) < 0.0 or absf(side) > wide or pr["folk"].has("call"):
+			continue
+		pr["folk"]["call"] = pr["folk"]["p"] + v.orthogonal() * ((wide + 0.8) * (1.0 if side >= 0.0 else -1.0) - side)
+		pr["folk"]["call_v"] = 5.5
+		aside.append({"pr": pr, "home": pr["folk"]["p"]})
+
+
+func _let_be(e: Dictionary) -> void:
+	var f: Dictionary = e["pr"].get("folk", {})
+	if runner.get("pr", {}) == e["pr"]:
+		return
+	f.erase("call")
+	f.erase("call_at")
+	if f.get("role", "") in ["loiter", "kneel", "sit"]:
+		homing.append({"pr": e["pr"], "to": e["home"]})
 
 
 # ------------------------------------------------------------------ whose she is
@@ -886,7 +896,7 @@ func _riders_step(dt: float) -> void:
 				var at := door(cur, true) if not cur.is_empty() else Vector2(main.captain.position.x, main.captain.position.z)
 				if t == null or c["node"].global_position.distance_to(t.position) > 24.0 or float(e["t"]) > 30.0:
 					e["st"] = "back"
-				elif _walk(c, at, dt) or c["node"].global_position.distance_to(Vector3(at.x, c["node"].global_position.y, at.y)) < 0.9 and absf(body.speed if body != null else 0.0) < 1.5:
+				elif _walk(c, at, dt) or c["node"].global_position.distance_to(Vector3(at.x, c["node"].global_position.y, at.y)) < 0.9 and (body.body.speed() if body != null else 0.0) < 1.5:
 					e["st"] = "in"
 					c["node"].visible = false
 					sound("house_door", 0.5)
@@ -1046,7 +1056,7 @@ func _let_go(r: Dictionary) -> void:
 func save_state() -> Dictionary:
 	var out := {}
 	for r in list:
-		if r["open"] and r["place"] != "" or r["hot"] or r["took"] or r["blamed"] or int(r["stir"]) > 0 or (r["at"] as Vector2).distance_to(r["spot"]) > 0.5:
+		if r["open"] and r["place"] != "" or r["hot"] and r["id"] != "rally" or r["took"] or r["blamed"] or int(r["stir"]) > 0 or (r["at"] as Vector2).distance_to(r["spot"]) > 0.5:
 			out[r["id"]] = {"x": r["at"].x, "z": r["at"].y, "h": r["h"], "open": r["open"], "hot": r["hot"], "lent": r["lent"], "took": r["took"], "blamed": r["blamed"], "told": r.get("told", false)}
 	return out
 

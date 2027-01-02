@@ -1003,6 +1003,11 @@ func _rocker_to_main() -> void:
 		main._up = rocker
 
 
+## a finger rests on that button now (the handbrake)
+func held(id: String) -> bool:
+	return _btn_down.has(id)
+
+
 ## tests: hold a rocker half (1 up, -1 down, 0 let go)
 func hold_rocker(v: float) -> void:
 	rocker = v

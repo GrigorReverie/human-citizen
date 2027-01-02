@@ -718,9 +718,11 @@ func shot_tail(from: Vector3) -> void:
 # ------------------------------------------------------------------ the rover
 func _rover(dt: float) -> void:
 	var rv = main.get("rover")
-	if main.riding() != null:
+	if main.riding() != null and DriveVehicle.now == null:   # he rides along with a driver, or sits in one that does not run
 		_truck(main.riding())
 		return
+	if DriveVehicle.now != null:                  # (or whatever else he drives)
+		rv = DriveVehicle.now
 	if rv == null or not rv.visible:
 		for n in ["rover_idle", "rover_drive", "rover_pull", "tyres_soft", "tyres_hard", "tyres_wet", "rattle"]:
 			_bed(n, 0.0)
@@ -770,11 +772,11 @@ func _rover(dt: float) -> void:
 func _truck(t: Node3D) -> void:
 	var rd = main.play.rides
 	var p := t.global_position
-	var runs: bool = rd.body != null or rd.lift.get("in", false)
+	var runs: bool = rd.lift.get("in", false)
 	var spd := absf(float(t.speed))
 	var k := clampf(spd / 16.0, 0.0, 1.0)
-	var low := 0.78 if Truck.KINDS[t.id].get("body", "truck") == "pickup" else 0.6
-	var push: float = rd.body.push if rd.body != null else 0.4 * k
+	var low := 0.78 if VehicleKind.of(t.id)["frame"] != "truck" else 0.6
+	var push := 0.4 * k
 	_load = lerpf(_load, push, 0.06)
 	_bed("rover_idle", 1.0 - 0.5 * k if runs else 0.0, low * (1.0 + 0.3 * k), p)
 	_bed("rover_drive", sqrt(k) * (1.0 - 0.45 * _load) if runs else 0.0, low + 0.55 * k, p)

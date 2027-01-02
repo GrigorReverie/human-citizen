@@ -217,6 +217,10 @@ func _process(_d: float) -> bool:
 
 # ------------------------------------------------------------------
 func _take() -> void:
+	if step == 8 and f % 2 == 0 and w.body != null:          # a finger on the handbrake
+		if not main.hud.held("p:ride:brake") and main.hud._find("p:ride:brake").has("c"):
+			main.hud._down(5, main.hud._find("p:ride:brake")["c"])
+			q["hand"] = main.hud.held("p:ride:brake")
 	match step:
 		0:
 			ok("p:ride:unlock" in ids(), "a button to unlock her: %s" % [ids()])
@@ -303,6 +307,8 @@ func _take() -> void:
 				go(8)
 		8:
 			if absf(w.body.speed) < 0.1:
+				ok(q.get("hand", false), "the handbrake holds under his finger (%.1f s to a stand)" % s())
+				main.hud._up(5, main.hud._find("p:ride:brake")["c"])
 				w.press("ride:out")
 				go(9)
 			elif s() > 8.0:
@@ -549,7 +555,7 @@ func _blame() -> void:
 				go(3)
 		3:
 			if s() > 4.0:
-				w.body.place(r["spot"], r["h0"])
+				w.body.body.place(r["spot"], r["h0"])
 				go(4)
 		4:
 			if s() > 0.5:
