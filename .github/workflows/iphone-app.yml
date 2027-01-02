@@ -77,6 +77,7 @@ jobs:
           mkdir -p ../app/build "$RUNNER_TEMP/packs"
           "$GODOT" --headless --export-release "iPhone" ../app/build/HaldenFlats.ipa 2>&1 | tail -30
           ls -la ../app/build
+          grep -q "notes_share_init();" ../app/build/HaldenFlats/dummy.cpp && echo "share sheet part is in"
           "$GODOT" --headless --path . -s res://tools/pack_outfits.gd -- out="$RUNNER_TEMP/packs" | grep -c PACKED
           python3 ../app/check_pack.py ../app/build/HaldenFlats.pck "$RUNNER_TEMP/packs"
 
