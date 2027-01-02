@@ -14672,7 +14672,7 @@
 "name": "Floating",
 "does": "What water does to a hull from a few numbers: sinks in, lifts, rocks, drifts with the current, floods or stalls. Carries the rover today, and is meant for boats",
 "todo": "No boat yet",
-"files": "pixel/library/float_body.gd pixel/library/hull_kind.gd pixel/library/water_ride.gd"
+"files": "pixel/library/float_body.gd pixel/library/hull_kind.gd pixel/library/abilities/water_ride.gd"
 },
 {
 "id": "turret",

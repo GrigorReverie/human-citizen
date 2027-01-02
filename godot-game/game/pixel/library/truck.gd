@@ -78,6 +78,8 @@ func setup(m, what: String, at: Vector2, h: float, look := 0, place := {}) -> vo
 ## from now on she is driven: drive() every frame instead of standing
 func start() -> void:
 	driven = true
+	if _spray != null:
+		return
 	_spray = MultiMeshInstance3D.new()
 	_spray.set_script(load("res://pixel/burro/rover_spray.gd"))
 	add_child(_spray)

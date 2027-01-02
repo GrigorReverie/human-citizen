@@ -134,7 +134,7 @@ func step(delta: float, stick: Vector2, hand := false) -> void:
 	_ground_marks(delta)
 	_hit_t -= delta
 	if care != null and body.speed() > 0.3:
-		care.roll(body.speed() * delta, float(body.wheels[0].g.get("rough", 0.0)), body.cargo, delta)
+		care.roll(body.speed() * delta, float(body.wheels[0].g.get("rough", 0.0)), clampf(absf(ask[0]) * 0.5 + body.speed() / float(body.k["top"]) * 0.5, 0.0, 1.0), delta)
 
 
 ## the water takes its share of her weight, holds her back and carries her along
