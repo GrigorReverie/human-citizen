@@ -23,6 +23,10 @@ from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pixel_critters"))
 import critters as C  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pixel_lands"))
+import kit as KIT  # noqa: E402
+
+FINE = KIT.FINE                          # FINE=1: three times finer, for the close view (blender/zoom/pack_fine.py)
 
 MPP = 0.08
 TOP_MPP = 0.08
@@ -107,117 +111,78 @@ def lumpy(name, centre, size, m, seed, rough=0.28, freq=1.1, sub=3, fine=0.07):
         n = noise.noise(d * freq * 2.0 + off) * 0.7 + noise.noise(d * freq * 4.4 + off * 1.7) * 0.3
         k = 1.0 + rough * n + fine * noise.noise(d * 9.0 + off * 2.3)
         v.co = Vector((d.x * size[0] * k, d.y * size[1] * k, d.z * size[2] * k)) * 0.5 + Vector(centre)
-    return link(name, bm, [m])
+    ob = link(name, bm, [m])
+    return ob
+
 
 
 # ------------------------------------------------------------------ species
+# (01-01, Grigor: "like trees in the jungle or whatever ... everything needs to match visually": the smooth masses of 12-24
+# gave way to boughs with needles and crowns of sprays, out of the same kit as every other land's trees. Heights, trunks and
+# footprints are the old ones, so roads, cover and wind know them as before)
+def greens(tag, *cols, **k):
+    return [KIT.paint("%s%d" % (tag, i), c, belly=tuple(x * 0.55 for x in c), **k) for i, c in enumerate(cols)]
+
+
 def spruce(seed):
-    rng = random.Random(seed)
+    r = random.Random(seed)
     H = 19.5
-    bark = C.mat("bark", (0.30, 0.22, 0.17))
-    trunk("trunk", H * 0.92, 0.34, 0.08, bark)
-    greens = [C.mat("nd%d" % i, c, belly=b) for i, (c, b) in enumerate((
-        ((0.20, 0.29, 0.22), (0.11, 0.16, 0.13)),
-        ((0.23, 0.32, 0.23), (0.12, 0.18, 0.14)),
-        ((0.18, 0.26, 0.20), (0.10, 0.15, 0.12))))]
-    core = C.mat("core", (0.10, 0.15, 0.12))
-    z0, R0 = 2.2, 3.3
-    # the dark core: a narrow cone that fills the gaps between the sprays
-    bm = bmesh.new()
-    rings = []
-    for k in range(25):
-        z = z0 + (H - z0) * k / 24
-        r = R0 * 0.5 * (1.0 - (z - z0) / (H - z0)) + 0.1
-        rings.append((z, [r] * 16, (0.0, 0.0)))
-    lathe(bm, rings, 16)
-    link("core", bm, [core])
-    z = z0
-    gap = 1.55
-    w = 0
-    while z < H - 0.8:
-        t = (z - z0) / (H - z0)
-        R = R0 * (1.0 - t) ** 0.95 + 0.35
-        n = max(4, int(round(8 * (1.0 - t) + 4)))
-        ph = rng.uniform(0, math.tau)
-        for i in range(n):
-            a = ph + math.tau * i / n + rng.uniform(-0.25, 0.25)
-            L = R * rng.uniform(0.85, 1.1)
-            # a spray: long, flat, its tip drooping below its root
-            c = (math.cos(a) * L * 0.6, math.sin(a) * L * 0.6, z - 0.25 * L * 0.6)
-            ob = lumpy("sp%d_%d" % (w, i), (0, 0, 0), (L * 1.25, L * 0.5, max(0.7, L * 0.26)), greens[rng.randrange(3)],
-                       seed * 100 + w * 10 + i, rough=0.30, freq=1.5, sub=2, fine=0.10)
-            ob.location = c
-            ob.rotation_mode = "ZYX"
-            ob.rotation_euler = (0.0, 0.42, a)
-        z += gap * (0.75 + 0.25 * (1.0 - t))
-        w += 1
-    lumpy("top", (0, 0, H - 0.6), (0.7, 0.7, 1.8), greens[1], seed + 77, rough=0.2, sub=2)
+    b = KIT.paint("bark", (0.33, 0.25, 0.20), mottle=0.2, stretch=(3, 3, 0.4))
+    KIT.tube([(0, 0, -0.2), (0, 0, H * 0.5), (0, 0, H * 0.95)], [0.38, 0.22, 0.04], b, 10, 0.1, 2, (5, 0.25, 1.0))
+    g = greens("nd", (0.11, 0.18, 0.15), (0.16, 0.25, 0.19), (0.22, 0.32, 0.23), (0.31, 0.41, 0.28), mottle=0.10, ao=0.5, ao_m=0.8)
+    KIT.conifer(r, H, 1.9, 3.5, g, KIT.paint("core", (0.08, 0.12, 0.10), mottle=0.05, ao=0.3), 1.45, droop=0.9)
     return H
 
 
 def pine(seed):
-    rng = random.Random(seed)
+    r = random.Random(seed)
     H = 21.5
-    bark = C.mat("bark", (0.36, 0.25, 0.18), grad=((0.56, 0.34, 0.20), H * 0.8))
-    lean = (rng.uniform(-0.03, 0.03), rng.uniform(-0.02, 0.02))
-    trunk("trunk", H * 0.88, 0.36, 0.12, bark, lean=lean)
-    root = C.empty("root", (0, 0, 0))
-    greens = [C.mat("pn%d" % i, c, belly=b) for i, (c, b) in enumerate((
-        ((0.25, 0.32, 0.20), (0.15, 0.20, 0.14)),
-        ((0.28, 0.35, 0.21), (0.16, 0.21, 0.14)),
-        ((0.23, 0.30, 0.19), (0.14, 0.19, 0.13))))]
-    # crown: a few flat cloud pads near the top (Scots pine), the top one biggest
-    pads = [(0.0, H * 0.93, 5.6, 2.6)]
-    n = rng.choice((4, 5))
+    b = KIT.paint("bark", (0.36, 0.26, 0.20), grad=((0.62, 0.37, 0.22), H * 0.75), mottle=0.24, stretch=(4, 4, 1.1), scale=1.8)
+    lean = (r.uniform(-0.03, 0.03), r.uniform(-0.02, 0.02))
+
+    def at(z):
+        t = z / H
+        return Vector((lean[0] * t * t * H + 0.18 * math.sin(z * 0.45), lean[1] * t * t * H + 0.14 * math.sin(z * 0.37 + 1), z))
+    KIT.tube([at(z) for z in (-0.2, 3, 7, 11, 14.5, 17.5, 19.6)], [0.40, 0.33, 0.28, 0.23, 0.18, 0.12, 0.05], b, 12, 0.14, seed, (5, 0.25, 0.9))
+    g = greens("pn", (0.17, 0.24, 0.16), (0.24, 0.32, 0.19), (0.32, 0.40, 0.23), (0.41, 0.48, 0.28), mottle=0.10, ao=0.5, ao_m=0.9)
+    pads = [(0.3, H * 0.935, 0.2, 4.4, 1.9)]
+    n = 7
     for i in range(n):
-        a = math.tau * i / n + rng.uniform(-0.4, 0.4)
-        z = H * rng.uniform(0.62, 0.84)
-        rr = rng.uniform(1.6, 2.8)
-        pads.append((a, z, rng.uniform(3.4, 4.6), rng.uniform(1.6, 2.2), rr))
-    for i, p in enumerate(pads):
-        if i == 0:
-            c = (lean[0] * H * 0.9, lean[1] * H * 0.9, p[1])
-            size = (p[2], p[2] * 0.9, p[3])
-        else:
-            a, z, w, hh, rr = p
-            t = z / H
-            c = (math.cos(a) * rr + lean[0] * t * t * H, math.sin(a) * rr + lean[1] * t * t * H, z)
-            size = (w, w * 0.85, hh)
-            # the branch out to the pad
-            C.limb("br%d" % i, (lean[0] * t * t * H, lean[1] * t * t * H, z - 1.2), (c[0] * 0.8, c[1] * 0.8, z - 0.3),
-                   0.12, 0.06, bark, root, 6)
-        for j in range(5):
-            a2 = math.tau * j / 5 + rng.uniform(-0.5, 0.5)
-            rr2 = rng.uniform(0.15, 0.32)
-            cc = (c[0] + math.cos(a2) * size[0] * rr2, c[1] + math.sin(a2) * size[1] * rr2, c[2] + rng.uniform(-0.1, 0.3) * size[2])
-            sz = (size[0] * rng.uniform(0.5, 0.66), size[1] * rng.uniform(0.5, 0.66), size[2] * rng.uniform(0.75, 0.95))
-            lumpy("pad%d_%d" % (i, j), cc, sz, greens[(i + j) % 3], seed * 100 + i * 10 + j, rough=0.28, freq=1.4, fine=0.09)
+        u = i / (n - 1)
+        pads.append((i * 2.4 + r.uniform(-.3, .3), H * (0.60 + 0.28 * u) + r.uniform(-.3, .3), 2.6 - 1.1 * u + r.uniform(-.3, .3), r.uniform(2.7, 3.5), r.uniform(1.0, 1.4)))
+    for i, (a, z, out, w, hh) in enumerate(pads):
+        c = at(z) + Vector((math.cos(a) * out, math.sin(a) * out, 0))
+        p0 = at(z - 0.9 - out * 0.25)
+        KIT.tube([p0, p0.lerp(c, 0.55) + Vector((0, 0, -0.10)), c + Vector((0, 0, -0.15))], [0.13, 0.09, 0.03], b, 7, 0.1, i)
+        KIT.crown(c, (w, w * 0.9, hh), g, seed * 10 + i, rough=0.34, low=-0.22, leaf=0.26, slim=0.16, hang=-0.25)
+    for i in range(5):                          # dead stubs under the crown
+        a, z = i * 2.1, H * (0.30 + 0.055 * i)
+        KIT.tube([at(z), at(z) + Vector((math.cos(a), math.sin(a), 0.15)) * r.uniform(0.5, 1.0)], [0.06, 0.02], b, 5)
     return H
 
 
 def birch(seed):
-    rng = random.Random(seed)
+    r = random.Random(seed)
     H = 15.5
     # muted bark, not paper white: in the game's light a white trunk reads as a bright line up the screen
-    bark = C.mat("bark", (0.42, 0.39, 0.34), grad=((0.36, 0.33, 0.29), H))
-    lean = (rng.uniform(-0.04, 0.04), rng.uniform(-0.03, 0.03))
-    trunk("trunk", H * 0.85, 0.2, 0.07, bark, lean=lean)
-    greens = [C.mat("bl%d" % i, c, belly=b) for i, (c, b) in enumerate((
-        ((0.36, 0.42, 0.22), (0.22, 0.27, 0.15)),
-        ((0.40, 0.45, 0.23), (0.24, 0.28, 0.15)),
-        ((0.33, 0.40, 0.21), (0.20, 0.25, 0.14))))]
-    masses = [(0.0, 0.0, H * 0.78, 4.6, 5.8)]
-    for i in range(3):
-        a = math.tau * i / 3 + rng.uniform(-0.5, 0.5)
-        masses.append((math.cos(a) * 1.4, math.sin(a) * 1.4, H * rng.uniform(0.55, 0.68), rng.uniform(3.0, 3.8), rng.uniform(3.4, 4.4)))
-    for i, (x, y, z, w, hh) in enumerate(masses):
+    b = KIT.paint("bark", (0.50, 0.47, 0.42), mottle=0.10, spots=((0.16, 0.14, 0.13), 3.2, 0.45), stretch=(0.5, 0.5, 4))
+    lean = (r.uniform(-0.04, 0.04), r.uniform(-0.03, 0.03))
+
+    def at(z):
         t = z / H
-        for j in range(4):
-            a2 = math.tau * j / 4 + rng.uniform(-0.5, 0.5)
-            cc = (x + lean[0] * t * t * H + math.cos(a2) * w * 0.22, y + lean[1] * t * t * H + math.sin(a2) * w * 0.22,
-                  z + rng.uniform(-0.25, 0.25) * hh)
-            lumpy("crown%d_%d" % (i, j), cc, (w * 0.62, w * 0.58, hh * 0.6), greens[(i + j) % 3], seed * 100 + i * 10 + j,
-                  rough=0.28, freq=1.4, fine=0.09)
+        return Vector((lean[0] * t * t * H + 0.12 * math.sin(z * 0.5), lean[1] * t * t * H, z))
+    KIT.tube([at(z) for z in (-0.2, 3, 6, 9, 12, 14.6)], [0.22, 0.18, 0.15, 0.11, 0.07, 0.03], b, 10, 0.08, seed)
+    g = greens("bl", (0.26, 0.33, 0.15), (0.35, 0.42, 0.18), (0.45, 0.51, 0.22), (0.56, 0.60, 0.28), mottle=0.10, ao=0.5, ao_m=0.9)
+    n = 9
+    for i in range(n):
+        u = i / (n - 1)
+        a = i * 2.4
+        z = H * (0.47 + 0.44 * u)
+        out = 1.55 * math.sin(math.pi * (0.22 + 0.72 * u)) * r.uniform(0.85, 1.1)
+        c = at(z) + Vector((math.cos(a) * out, math.sin(a) * out, 0))
+        w = (1.5 + 1.5 * math.sin(math.pi * (0.18 + 0.68 * u))) * r.uniform(0.9, 1.1)
+        KIT.tube([at(z - 1.2), c], [0.06, 0.02], b, 5)
+        KIT.crown(c, (w, w * 0.95, w * 0.95), g, seed * 10 + i, rough=0.34, leaf=0.13, slim=0.6, hang=0.6)
     return H
 
 
@@ -245,18 +210,26 @@ def main():
     C.SS = SS
     sc = C.reset()
     cell = Cell()
-    tmp = "/tmp/tree_frame.exr"
+    tmp = "/tmp/tree_frame_%d.exr" % os.getpid()
     cells = []
+    if FINE:
+        cell.cw, cell.ch, cell.mpp, cell.anchor_px = cell.cw * 3, cell.ch * 3, MPP / 3, cell.anchor_px * 3
     for name, build, seed, sway, fr in TREES:
         clear_scene()
         C.MATS.clear()
         C.HGT[0] = 1.0
         cam = C.camera(cell)
         h = build(seed)
+        for m in C.MATS:
+            KIT.grain(m, False)
+        for m in C.MATS:      # the beds' own divide must keep its period
+            for nd in m.node_tree.nodes:
+                if nd.type == "MATH" and nd.operation == "DIVIDE" and abs(nd.inputs[1].default_value - 1.0) > 1e-6:
+                    nd.label = "keep"
         C.HGT[0] = h
         for m in C.MATS:      # the height pass spans this tree's own height
             for nd in m.node_tree.nodes:
-                if nd.type == "MATH" and nd.operation == "DIVIDE":
+                if nd.type == "MATH" and nd.operation == "DIVIDE" and nd.label != "keep":
                     nd.inputs[1].default_value = h
         bpy.context.view_layer.update()
         a, col, nv, hh = C.render_frame(sc, tmp)
@@ -277,13 +250,17 @@ def main():
         nh[..., 1] = np.clip((nl[..., 1] * 0.5 + 0.5) * 255 + 0.5, 0, 255)
         nh[..., 2] = np.clip(hb * 255 + 0.5, 0, 255)
         nh[..., 3] = 255
+        if FINE:
+            np.savez_compressed(os.path.join(out, name + ".npz"), col=rgba, anchor=np.array([cw / 2.0, float(ch - cell.anchor_px)]))
+            print("FINE", name, cw, ch)
+            continue
         edge = int(on[0].sum() + on[:, 0].sum() + on[:, -1].sum())
         # straight-down card: top heights from above, underside from below (mirrored back), in game axes
         rng_h = h * 1.05
         C.HGT[0] = rng_h
         for m in C.MATS:
             for nd in m.node_tree.nodes:
-                if nd.type == "MATH" and nd.operation == "DIVIDE":
+                if nd.type == "MATH" and nd.operation == "DIVIDE" and nd.label != "keep":
                     nd.inputs[1].default_value = rng_h
         n = 208
         planes = []
@@ -316,11 +293,16 @@ def main():
         card[..., 0] = np.clip(H * 255.0, 0, 255).astype(np.uint8)
         card[..., 1] = np.clip(L * 255.0, 0, 255).astype(np.uint8)
         card[..., 3] = np.where(cov & (H * rng_h > 0.05), 255, 0).astype(np.uint8)
+        import trunks
+        fixed = trunks.one_trunk(card, rng_h, n * TOP_MPP)
+        card = card if fixed is None else fixed[0]
         Image.fromarray(card).save(os.path.join(out, "top", name + "_r_hb.png"))
         cells.append({"name": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
                       "anchor": [cw / 2.0 - x0, ch - cell.anchor_px - y0], "h": h, "sway": sway, "fr": fr, "edge": edge,
                       "top": {"img": "res://pixel/atlas/top/%s_r_hb.png" % name, "range": round(rng_h, 2), "size": [n * TOP_MPP, n * TOP_MPP]}})
         print(name, "cell", x1 - x0, "x", y1 - y0, "edge", edge)
+    if FINE:
+        return
     W = sum(c["col"].shape[1] + 4 for c in cells)
     Hh = max(c["col"].shape[0] for c in cells) + 4
     W2 = 1

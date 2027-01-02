@@ -1,7 +1,15 @@
 // The Halden sandstorm (weather round 1, 12-28), from the tappable mock-up Grigor tuned: a wall of dust that comes
 // down the valley from the north side (world -z), then streaky blowing dust behind it. Everything is worked out per
 // art pixel from the depth picture: no new art, no particles.
+#ifdef OVER_GROUND
+#ifdef OVER_SHIP
+render_mode unshaded, depth_test_inverted, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+#else
+render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+#endif
+#else
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+#endif
 
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 #include "res://pixel/land.gdshaderinc"

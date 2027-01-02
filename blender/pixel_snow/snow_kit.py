@@ -17,7 +17,7 @@ import sys
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Vector, noise
+from mathutils import Euler, Matrix, Vector, noise
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +25,9 @@ sys.path.insert(0, os.path.join(HERE, "..", "pixel_critters"))
 sys.path.insert(0, os.path.join(HERE, "..", "pixel_trees"))
 import critters as C  # noqa: E402
 import trees as T  # noqa: E402
+import kit as LK  # noqa: E402
+
+FINE = LK.FINE             # FINE=1: three times finer, for the close view (blender/zoom/pack_fine.py)
 
 SS = 2
 SNOW = (0.90, 0.93, 0.965)
@@ -134,6 +137,7 @@ def conifer(seed, H, R0, load, z0=1.2, droop=0.5, gap=1.15, tone=1.0):
         rings.append((z, [R0 * 0.45 * (1.0 - (z - z0) / (H - z0)) + 0.08] * 14, (0.0, 0.0)))
     T.lathe(bm, rings, 14)
     T.link("core", bm, [core])
+    acc = {c_: [] for c_ in "PDNLk"}
     z, w = z0, 0
     while z < H - 0.05 * H:
         t = (z - z0) / (H - z0)
@@ -147,14 +151,15 @@ def conifer(seed, H, R0, load, z0=1.2, droop=0.5, gap=1.15, tone=1.0):
             c = Vector((math.cos(a) * L * 0.58, math.sin(a) * L * 0.58, z - 0.3 * L * tilt / 0.45))
             th = max(0.28 * gap, L * 0.24)
             s = seed * 100 + w * 10 + i
-            lump("sp%d_%d" % (w, i), c, (L * 1.25, L * 0.44, th), g[rng.randrange(3)], s, (0.0, tilt, a), rough=0.55, freq=2.1, sub=3, fine=0.22)
+            LK.bough(rng, (0, 0, z + 0.12 * L), (math.cos(a), math.sin(a), 0), L * 1.1, max(0.3, L * 0.55), -tilt * 0.5, tilt * 0.9, g, acc, 0.30 * min(1.0, 0.5 + H / 30), light=rng.uniform(0.0, 0.2))
             if rng.random() < 0.55 + load * 0.5:
                 k = rng.uniform(0.75, 1.0) * (0.72 + 0.34 * load)
                 up = th * (0.26 + 0.16 * load)
                 lump("sn%d_%d" % (w, i), c + Vector((math.cos(a) * L * 0.03, math.sin(a) * L * 0.03, up)), (L * 1.2 * k, L * 0.46 * k, th * (0.5 + 0.35 * load)),
-                     sn[rng.randrange(3)], s + 7, (0.0, tilt, a), rough=0.6, freq=2.0, sub=3, fine=0.16)
+                     sn[rng.randrange(3)], s + 7, (0.0, tilt, a), rough=0.75, freq=2.4, sub=4 if FINE else 3, fine=0.34)
         z += gap * (0.75 + 0.25 * (1.0 - t))
         w += 1
+    LK.needles(acc, g)
 # the tip: a thin leader with a few short twigs, a little snow caught in them
     u = 0.045 * H
     lump("top", (0, 0, H - 0.03 * H), (0.34 * u, 0.34 * u, 2.5 * u), g[1], seed + 77, rough=0.4, sub=2)
@@ -186,7 +191,7 @@ def ghost(seed, H=9.5):
             a = math.tau * j / 3 + i * 1.1
             o = r * 0.42 if t < 0.75 else 0.0
             lump("p%d_%d" % (i, j), (cx + math.cos(a) * o, math.sin(a) * o, z), (r * 1.5, r * 1.45, r * 1.25), sn[(i + j) % 3], seed * 50 + i * 4 + j,
-                 rough=0.22, freq=1.1, sub=3, fine=0.05)
+                 rough=0.34, freq=1.5, sub=4 if FINE else 3, fine=0.14)
         if t < 0.8 and rng.random() < 0.75:
             a = rng.uniform(-0.9, 0.9)
             lump("g%d" % i, (cx + math.cos(a) * r * 0.75, math.sin(a) * r * 0.75, z - r * 0.35), (r * 0.9, r * 0.8, r * 0.5), gr, seed + i * 9, (0, 0.5, a), rough=0.35, freq=1.6, sub=2, fine=0.12)
@@ -269,12 +274,22 @@ def boulder(name, c, size, m, seed, cut=9):
                 v.co -= d * o * 0.96
         v.co *= 1.0 + 0.05 * noise.noise(v.co * 7.0 + off)
         v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + Vector(c)
-    ob = T.link(name, bm, [m], smooth=False)
+    if not FINE:
+        return T.link(name, bm, [m], smooth=False)
+    LK.broken(bm, seed, max(size), 0.0, 0.9)
+    ob = T.link(name, bm, [m])
+    ob.data.set_sharp_from_angle(angle=math.radians(26))
     return ob
 
 
 def rock_mat(name="rock", rgb=(0.37, 0.38, 0.42), top=True):
-    return C.mat(name, rgb, belly=tuple(x * 0.62 for x in rgb), back=SNOW if top else None)
+    return LK.paint(name, rgb, belly=tuple(x * 0.62 for x in rgb), mottle=0.16, scale=1.6, ao=0.5, ao_m=0.7)
+
+
+def laden(obs, thick, seed, lo=0.25, hi=0.75):
+    """snow lies on it, in its own shape (the egg-shaped caps of 12-31 are gone)"""
+    bpy.context.view_layer.update()
+    LK.snow_on(obs, snow_mat("laden%d" % seed), thick, seed, lo, hi)
 
 
 def cap(c, size, seed, m=None):
@@ -283,18 +298,17 @@ def cap(c, size, seed, m=None):
 
 def rock_big(seed):
     m = rock_mat()
-    boulder("a", (0, 0, 1.2), (4.4, 3.4, 3.8), m, seed, 11)
-    boulder("b", (1.7, -1.2, 0.6), (2.2, 2.0, 1.9), rock_mat("r2", (0.33, 0.34, 0.39)), seed + 1)
-    cap((-0.1, 0.1, 2.82), (3.0, 2.4, 0.75), seed + 2)
-    cap((1.75, -1.2, 1.42), (1.5, 1.4, 0.45), seed + 3)
+    a = boulder("a", (0, 0, 1.2), (4.4, 3.4, 3.8), m, seed, 11)
+    b = boulder("b", (1.7, -1.2, 0.6), (2.2, 2.0, 1.9), rock_mat("r2", (0.33, 0.34, 0.39)), seed + 1)
+    laden([a, b], 0.42, seed + 2)
     skirt(3.0, 1.0, seed, off=(0.5, 0.4))
     return 3.3
 
 
 def rock_mid(seed):
-    boulder("a", (0, 0, 0.45), (1.9, 1.5, 1.6), rock_mat(), seed)
-    boulder("b", (-0.95, 0.35, 0.2), (0.9, 0.8, 0.8), rock_mat("r2", (0.42, 0.42, 0.45)), seed + 1)
-    cap((0.0, 0.05, 1.13), (1.35, 1.1, 0.42), seed + 2)
+    a = boulder("a", (0, 0, 0.45), (1.9, 1.5, 1.6), rock_mat(), seed)
+    b = boulder("b", (-0.95, 0.35, 0.2), (0.9, 0.8, 0.8), rock_mat("r2", (0.42, 0.42, 0.45)), seed + 1)
+    laden([a, b], 0.24, seed + 2)
     skirt(1.35, 0.5, seed)
     return 1.4
 
@@ -307,8 +321,8 @@ def tor(seed):
     for i in range(6):
         w = 5.2 * (1.0 - i * 0.10) * rng.uniform(0.8, 1.1)
         h = rng.uniform(1.0, 1.6)
-        boulder("t%d" % i, (x, y, z + h * 0.45), (w, w * 0.8, h * 1.45), rock_mat("t%d" % i, tuple(v * rng.uniform(0.9, 1.1) for v in (0.38, 0.38, 0.42))), seed + i, 7)
-        cap((x - 0.1, y + 0.2, z + h * 0.98), (w * 0.86, w * 0.68, 0.5), seed + 20 + i)
+        b = boulder("t%d" % i, (x, y, z + h * 0.45), (w, w * 0.8, h * 1.45), rock_mat("t%d" % i, tuple(v * rng.uniform(0.9, 1.1) for v in (0.38, 0.38, 0.42))), seed + i, 7)
+        laden(b, 0.26, seed + 20 + i)
         z += h * 0.92
         x += rng.uniform(-0.45, 0.45)
         y += rng.uniform(-0.35, 0.35)
@@ -317,7 +331,7 @@ def tor(seed):
 
 
 def ice_mat(name="ice", k=1.0):
-    return C.mat(name, (0.50 * k, 0.70 * k, 0.82 * k), belly=(0.26 * k, 0.46 * k, 0.62 * k), back=(0.88, 0.93, 0.975), grad=None)
+    return LK.paint(name, (0.47 * k, 0.67 * k, 0.79 * k), belly=(0.24 * k, 0.44 * k, 0.60 * k), mottle=0.07, scale=0.8, stretch=(1, 1, 3.5), beds=(2.6, [(0.47 * k, 0.67 * k, 0.79 * k), (0.52 * k, 0.71 * k, 0.82 * k), (0.44 * k, 0.64 * k, 0.78 * k), (0.56 * k, 0.74 * k, 0.84 * k)], 1.6), ao=0.35, ao_m=0.8)
 
 
 def shard(name, c, size, rot, m, seed):
@@ -332,21 +346,23 @@ def shard(name, c, size, rot, m, seed):
         j = (i + 1) % n
         bm.faces.new((lo[i], lo[j], mi[j], mi[i]))
         bm.faces.new((mi[i], mi[j], tip))
-    ob = T.link(name, bm, [m], smooth=False)
-    ob.location = c
-    ob.rotation_euler = rot
+    bm.transform(Matrix.Translation(Vector(c)) @ Euler(rot).to_matrix().to_4x4())
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    LK.broken(bm, seed, max(size) * 0.8, 0.0, 0.9)      # old ice: split, with sheer faces, not cut glass
+    ob = T.link(name, bm, [m])
+    ob.data.set_sharp_from_angle(angle=math.radians(24))
     return ob
 
 
 def ice_ridge(seed):
     """blocks of old ice pushed up against each other"""
     rng = random.Random(seed)
+    obs = []
     for i in range(9):
         x = -2.6 + 5.2 * i / 8 + rng.uniform(-0.3, 0.3)
         s = rng.uniform(0.9, 1.7) * (1.25 - abs(x) * 0.22)
-        shard("s%d" % i, (x, rng.uniform(-0.6, 0.6), 0.0), (s, s * 0.75, s * rng.uniform(1.1, 1.9)), (rng.uniform(-0.55, 0.55), rng.uniform(-0.6, 0.6), rng.uniform(0, 3)), ice_mat("i%d" % i, rng.uniform(0.9, 1.08)), seed + i)
-    for i in range(4):
-        cap((rng.uniform(-2.2, 2.2), rng.uniform(-0.6, 0.8), rng.uniform(0.35, 0.8)), (1.5, 1.2, 0.7), seed + 30 + i)
+        obs.append(shard("s%d" % i, (x, rng.uniform(-0.6, 0.6), 0.0), (s, s * 0.75, s * rng.uniform(1.1, 1.9)), (rng.uniform(-0.55, 0.55), rng.uniform(-0.6, 0.6), rng.uniform(0, 3)), ice_mat("i%d" % i, rng.uniform(0.9, 1.08)), seed + i))
+    laden(obs, 0.20, seed + 30, 0.55, 0.95)
     skirt(3.0, 0.7, seed)
     return 2.9
 
@@ -355,8 +371,7 @@ def serac(seed):
     """one tower of blue ice, a landmark"""
     rng = random.Random(seed)
     for i, (x, y, h, w) in enumerate(((0, 0, 9.0, 3.2), (1.9, 0.6, 6.4, 2.6), (-1.9, 0.3, 5.2, 2.4), (0.8, -1.4, 3.8, 2.0), (-1.0, -1.5, 2.6, 1.7), (3.2, -0.4, 2.8, 1.6))):
-        shard("s%d" % i, (x, y, 0), (w, w * 0.85, h), (rng.uniform(-0.1, 0.1), rng.uniform(-0.12, 0.12), rng.uniform(0, 3)), ice_mat("i%d" % i, rng.uniform(0.92, 1.06)), seed + i)
-        cap((x, y + 0.1, h * 0.66 if i else h * 0.7), (w * 0.72, w * 0.62, 0.6), seed + 40 + i)
+        laden(shard("s%d" % i, (x, y, 0), (w, w * 0.85, h), (rng.uniform(-0.1, 0.1), rng.uniform(-0.12, 0.12), rng.uniform(0, 3)), ice_mat("i%d" % i, rng.uniform(0.92, 1.06)), seed + i), 0.26, seed + 40 + i, 0.55, 0.95)
     skirt(4.2, 1.5, seed)
     return 9.2
 
@@ -461,12 +476,14 @@ def set_range(h):
     C.HGT[0] = h
     for m in C.MATS:
         for nd in m.node_tree.nodes:
-            if nd.type == "MATH" and nd.operation == "DIVIDE":
+            if nd.type == "MATH" and nd.operation == "DIVIDE" and nd.label != "keep":
                 nd.inputs[1].default_value = h
 
 
 def render(e, tmp):
     name, build, args, kind, mpp, (cw, ch), foot, sway, fr, top = e
+    if FINE:
+        cw, ch, foot, mpp = cw * 3, ch * 3, foot * 3, mpp / 3
     T.clear_scene()
     C.MATS.clear()
     C.HGT[0] = 1.0
@@ -477,6 +494,12 @@ def render(e, tmp):
     C.camera(c)
     h = float(build(*args))
     ground_cut()
+    for m in C.MATS:
+        if not any(m.name.startswith(q) for q in ("snow", "laden", "sk", "cap")):
+            LK.grain(m, False)
+        for nd in m.node_tree.nodes:
+            if nd.type == "MATH" and nd.operation == "DIVIDE" and abs(nd.inputs[1].default_value - 1.0) > 1e-6:
+                nd.label = "keep"
     set_range(h)
     bpy.context.view_layer.update()
     exr = os.path.join(tmp, name + ".exr")
@@ -496,6 +519,10 @@ def render(e, tmp):
     rgba = np.zeros((ch, cw, 4), np.uint8)
     rgba[..., :3] = (cc * 255 + 0.5).astype(np.uint8)
     rgba[..., 3] = np.where(on, 255, 0)
+    if FINE:
+        np.savez_compressed(os.path.join(tmp, name + ".npz"), col=rgba, anchor=np.array([cw / 2.0, float(ch - foot)]))
+        print("FINE", name, flush=True)
+        return
     nl = nn[..., :2] / np.maximum(np.linalg.norm(nn, axis=2, keepdims=True)[..., :1], 1e-6)
     nh = np.zeros((ch, cw, 4), np.uint8)
     nh[..., 0] = np.clip((nl[..., 0] * 0.5 + 0.5) * 255 + 0.5, 0, 255)

@@ -157,6 +157,27 @@ vec3 px_paint(vec3 c, vec3 paint, float h) {
 	return mix(c, min(paint * (0.36 + min(l, 0.62) * 1.10), vec3(1.0)), k * 0.94);
 }
 
+// a rock of another stone (PieceLooks.STONES): its light and dark, beds and cracks stay, and a breath of its own colour
+vec3 px_stone(vec3 c, vec3 stone) {
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	return clamp(mix(stone * (0.10 + l * 2.05), c, 0.10), vec3(0.0), vec3(1.0));
+}
+
+// what lies on top of a rock (PieceLooks.COVERS, 1..5 moss, 6..10 snow, 11..15 sand): thick on the flats, thin down the sides, torn at its edge
+vec3 px_cover(vec3 c, float code, float up, float x, float h, vec2 at, vec2 top_at) {
+	float kind = floor((code - 1.0) / 5.0);
+	float k = (code - kind * 5.0) / 5.0;
+	vec2 s = fract(at * 0.137) * 40.0;
+	float ragged = px_noise(vec2(x * 0.7, h * 0.9) + s) * 0.72 + px_noise(vec2(x, h) * 3.1 + s.yx) * 0.28;
+	vec2 g = up > 0.6 ? fract(top_at * 0.01) * 100.0 : vec2(x, h);      // (flat tops have no height to draw by)
+	float grain = px_noise(g * 2.6 + s) * 0.45 + px_noise(g * 6.0 + s.yx) * 0.55;      // (its own grain: cushions, drifts)
+	float over = up + (ragged - 0.5) * 0.7 - (1.05 - 0.75 * k);
+	float on = smoothstep(0.0, 0.22, over + (grain - 0.5) * 0.16);
+	float deep = smoothstep(0.02, 0.40, over);                  // thin and dark at the rim, full where it lies deep
+	vec3 to = kind < 0.5 ? mix(vec3(0.15, 0.19, 0.10), mix(vec3(0.24, 0.31, 0.13), vec3(0.37, 0.41, 0.18), ragged), deep) * (0.72 + 0.56 * grain) : kind < 1.5 ? vec3(0.86, 0.90, 0.96) * (0.95 + 0.08 * grain) : mix(vec3(0.70, 0.55, 0.36), vec3(0.80, 0.66, 0.45), ragged) * (0.93 + 0.12 * grain);
+	return mix(c, to * (0.80 + 0.45 * dot(c, vec3(0.3, 0.59, 0.11))), on * 0.94);
+}
+
 // what sun, sand and damp do to it: paint gone pale in patches, rust that starts somewhere and runs straight down, sand blown
 // against the foot and lying on top. All from where it stands, so no two are alike
 vec3 px_wear(vec3 c, vec3 n, float h, float x, vec2 at, vec2 top_at, float rust, float dust) {
@@ -274,7 +295,7 @@ void vertex() {
 		// past the dressed ground (px_lod.w m round the focus) the far canopy stands in for the forest: a tree gives way
 		// to it over the outer quarter, so trees never pop in as their ground is dressed, nor end along a hard line
 		float dd0 = distance(base.xz, px_focus.xz);
-		edge_k = 1.0 - smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, dd0);
+		edge_k = 1.0 - smoothstep(0.86 * px_lod.w, 0.97 * px_lod.w, dd0);
 	}
 	if (lod_tree > 0.5 && (tree_canopy() > 0.995 || edge_k < 0.01) && sway > 0.01 && hgt > 4.0) {
 		wv = vec3(0.0, -1.0e5, 0.0);          // all canopy: the tree is not drawn at all (no pixels to light)
@@ -412,6 +433,11 @@ void fragment() {
 		float r = k < 4 ? 1.0 : 2.0;
 		int kk = k % 4;
 		vec2 o = vec2(kk == 0 ? r : (kk == 1 ? -r : 0.0), kk == 2 ? r : (kk == 3 ? -r : 0.0)) * nts;
+		if (stiff < 0.5) {
+			// a tall trunk: a step of the baked height is a row of its picture, so the rows over and under it count, not those
+			// beside it (the edge of the shade on it came out as a comb)
+			o = vec2(kk < 2 ? 1.0 : -1.0, kk % 2 == 0 ? r : -r) * nts;
+		}
 		vec3 nb = texture(nh, uv + o).xyz;
 		float b2 = nb.z;
 		nsum += nb.xy;
@@ -494,7 +520,15 @@ void fragment() {
 	}
 #endif
 #if !defined(RIG) && !defined(CUT)
-	if (look.r + look.g + look.b + look.a > 0.004) {
+	if (look.r + look.g + look.b < -0.01 || (look.r + look.g + look.b < 0.004 && look.a > 1.5)) {
+		float wr = floor(mod(look.a, 2.0) * 255.0 + 0.5);
+		float lh = t.b * hgt;
+		c.rgb = look.r + look.g + look.b < -0.01 ? px_stone(c.rgb, -look.rgb) : c.rgb;
+		if (wr > 15.5) {
+			c.rgb = px_cover(c.rgb, floor(wr / 16.0), n.y, local_x, lh, base.xz, wp_true.xz);
+		}
+		c.rgb = px_wear(c.rgb, n, lh, local_x, base.xz, wp_true.xz, 0.0, mod(wr, 16.0) / 15.0);
+	} else if (look.r + look.g + look.b + look.a > 0.004) {
 		float glows = step(0.97, t.a);                       // (a lit window is glass)
 		float lh = t.b * hgt;
 		if (look.r + look.g + look.b > 0.01) {
@@ -608,12 +642,11 @@ void fragment() {
 				// walls now take their true point, stepped out along the wall's own normal (and up) so the march clears
 				// the building's own cell. People's shadows are read there too; a wall facing the sun loses more light
 				// than the ground does, so their share is eased to read as the same shadow.
-				vec3 nm = n;
-				if (relief > 0.5) {
-					vec2 mxy = nsum / 9.0 * 2.0 - 1.0;
-					mxy.x *= sign(nflip + 0.0001);
-					nm = normalize((INV_VIEW_MATRIX * vec4(mxy, sqrt(max(0.0, 1.0 - dot(mxy, mxy))), 0.0)).xyz);
-				}
+				// (the wall as a whole, from nine dots: the joint between two bricks faces up for one dot, read the shade like
+				// a roof would and stood there as a bright speck on a shaded wall)
+				vec2 mxy = nsum / 9.0 * 2.0 - 1.0;
+				mxy.x *= sign(nflip + 0.0001);
+				vec3 nm = normalize((INV_VIEW_MATRIX * vec4(mxy, sqrt(max(0.0, 1.0 - dot(mxy, mxy))), 0.0)).xyz);
 				vec3 nw = normalize(vec3(nm.x, 0.0, nm.z) + vec3(0.0, 0.001, 0.0));
 				if (relief > 0.5) {
 					nw = nm.z > -nm.x ? vec3(0.0, 0.0, 1.0) : vec3(-1.0, 0.0, 0.0);      // (street blocks have two walls in view: every pixel of one steps out the same way)
@@ -649,6 +682,9 @@ void fragment() {
 					if (relief < 0.5) {
 						v = mix(px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy), v, up);
 					}
+				}
+				if (up < 0.9 && nm.y < 0.85 && dot(nw, sun_dir) < 0.0) {
+					v = 0.0;                          // (a wall with its back to the sun, its joints and all)
 				}
 				vis = v * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
 			} else {

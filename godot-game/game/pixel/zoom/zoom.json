@@ -14,354 +14,859 @@
    "atlases": {
     "desert": {
      "box": [
-      9,
-      78,
-      244,
-      125
+      9.0,
+      78.0,
+      244.0,
+      125.0
      ],
      "map": [
-      475,
-      -78
+      475.0,
+      -78.0
      ]
     },
     "extras": {
      "box": [
-      0,
-      0,
-      128,
-      31
+      0.0,
+      0.0,
+      128.0,
+      31.0
      ],
      "map": [
-      719,
-      0
+      719.0,
+      0.0
      ]
     },
     "forest": {
      "box": [
-      125,
-      0,
-      135,
-      3
+      125.0,
+      0.0,
+      135.0,
+      3.0
      ],
      "map": [
-      116,
-      114
+      116.0,
+      114.0
      ]
     },
     "market": {
      "box": [
-      0,
-      0,
-      241,
-      15
+      0.0,
+      0.0,
+      241.0,
+      15.0
      ],
      "map": [
-      0,
-      114
+      0.0,
+      114.0
      ]
     },
     "town": {
      "box": [
-      0,
-      0,
-      253,
-      114
+      0.0,
+      0.0,
+      253.0,
+      114.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     },
     "town_cut": {
      "box": [
-      0,
-      0,
-      231,
-      51
+      0.0,
+      0.0,
+      231.0,
+      51.0
      ],
      "map": [
-      253,
-      0
+      253.0,
+      0.0
      ]
     }
    },
-   "head": 528
+   "head": 528.0,
+   "mb": 11.02
   },
   "land_desert": {
-   "land": "desert",
    "pack": "zoom_land_desert",
    "atlases": {
     "land_desert": {
      "box": [
-      0,
-      0,
-      16,
-      21
+      0.0,
+      0.0,
+      16.0,
+      21.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 96
+   "head": 96.0,
+   "with": "land_desert",
+   "mb": 0.56
   },
   "land_dunes": {
-   "land": "dunes",
    "pack": "zoom_land_dunes",
    "atlases": {
     "land_dunes": {
      "box": [
-      0,
-      0,
-      31,
-      14
+      0.0,
+      0.0,
+      31.0,
+      15.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 72
+   "head": 72.0,
+   "with": "land_dunes",
+   "mb": 0.47
   },
   "land_salt": {
-   "land": "salt",
    "pack": "zoom_land_salt",
    "atlases": {
     "land_salt": {
      "box": [
-      0,
-      0,
-      16,
-      16
+      0.0,
+      0.0,
+      16.0,
+      16.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 72
+   "head": 72.0,
+   "with": "land_salt",
+   "mb": 0.37
   },
   "land_canyon": {
-   "land": "canyon",
    "pack": "zoom_land_canyon",
    "atlases": {
     "land_canyon": {
      "box": [
-      0,
-      0,
-      16,
-      41
+      0.0,
+      0.0,
+      16.0,
+      41.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 168
+   "head": 168.0,
+   "with": "land_canyon",
+   "mb": 0.93
   },
   "land_high": {
-   "land": "high",
    "pack": "zoom_land_high",
    "atlases": {
     "land_high": {
      "box": [
-      0,
-      0,
-      24,
-      14
+      0.0,
+      0.0,
+      24.0,
+      14.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 72
+   "head": 72.0,
+   "with": "land_high",
+   "mb": 0.47
   },
   "land_forest": {
-   "land": "forest",
    "pack": "zoom_land_forest",
    "atlases": {
     "land_forest": {
      "box": [
-      0,
-      0,
-      23,
-      95
+      0.0,
+      0.0,
+      23.0,
+      93.0
      ],
      "map": [
-      0,
-      0
-     ]
-    },
-    "land_grass": {
-     "box": [
-      0,
-      50,
-      4,
-      53
-     ],
-     "map": [
-      23,
-      -50
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 384
+   "head": 384.0,
+   "with": "land_forest",
+   "mb": 2.05
   },
   "land_grass": {
-   "land": "grass",
    "pack": "zoom_land_grass",
    "atlases": {
     "land_grass": {
      "box": [
-      0,
-      0,
-      23,
-      53
+      0.0,
+      0.0,
+      23.0,
+      53.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 216
+   "head": 216.0,
+   "with": "land_grass",
+   "mb": 1.21
   },
   "land_snow": {
-   "land": "snow",
    "pack": "zoom_land_snow",
    "atlases": {
-    "land_high": {
+    "snow": {
      "box": [
-      0,
-      0,
-      13,
-      14
+      0.0,
+      0.0,
+      113.0,
+      39.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 72
+   "head": 168.0,
+   "with": "snow",
+   "mb": 1.68
   },
   "land_wetland": {
-   "land": "wetland",
    "pack": "zoom_land_wetland",
    "atlases": {
-    "land_grass": {
-     "box": [
-      0,
-      50,
-      4,
-      53
-     ],
-     "map": [
-      32,
-      -50
-     ]
-    },
     "land_wetland": {
      "box": [
-      0,
-      0,
-      32,
-      36
+      0.0,
+      0.0,
+      32.0,
+      36.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 144
+   "head": 144.0,
+   "with": "land_wetland",
+   "mb": 0.84
   },
   "land_coast": {
-   "land": "coast",
    "pack": "zoom_land_coast",
    "atlases": {
     "land_coast": {
      "box": [
-      0,
-      0,
-      23,
-      37
+      0.0,
+      0.0,
+      23.0,
+      37.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 168
+   "head": 168.0,
+   "with": "land_coast",
+   "mb": 0.93
   },
   "land_jungle": {
-   "land": "jungle",
    "pack": "zoom_land_jungle",
    "atlases": {
-    "land_forest": {
-     "box": [
-      8,
-      84,
-      18,
-      90
-     ],
-     "map": [
-      38,
-      -84
-     ]
-    },
     "land_jungle": {
      "box": [
-      0,
-      0,
-      46,
-      58
+      0.0,
+      0.0,
+      46.0,
+      58.0
      ],
      "map": [
-      0,
-      0
-     ]
-    },
-    "land_wetland": {
-     "box": [
-      7,
-      25,
-      12,
-      30
-     ],
-     "map": [
-      49,
-      -25
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 240
+   "head": 240.0,
+   "with": "land_jungle",
+   "mb": 1.59
   },
   "land_lava": {
-   "land": "lava",
    "pack": "zoom_land_lava",
    "atlases": {
     "land_lava": {
      "box": [
-      0,
-      0,
-      30,
-      30
+      0.0,
+      0.0,
+      30.0,
+      30.0
      ],
      "map": [
-      0,
-      0
+      0.0,
+      0.0
      ]
     }
    },
-   "head": 120
+   "head": 120.0,
+   "with": "land_lava",
+   "mb": 0.75
+  },
+  "look_forest": {
+   "with": "look_forest",
+   "pack": "zoom_look_forest",
+   "atlases": {
+    "look_forest": {
+     "box": [
+      0.0,
+      0.0,
+      256.0,
+      75.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 312.0,
+   "mb": 6.16
+  },
+  "look_dune": {
+   "with": "look_dune",
+   "pack": "zoom_look_dune",
+   "atlases": {
+    "look_dune": {
+     "box": [
+      0.0,
+      0.0,
+      256.0,
+      57.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 240.0,
+   "mb": 4.76
+  },
+  "look_canyon": {
+   "with": "look_canyon",
+   "pack": "zoom_look_canyon",
+   "atlases": {
+    "look_canyon": {
+     "box": [
+      0.0,
+      0.0,
+      252.0,
+      76.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 312.0,
+   "mb": 6.35
+  },
+  "blender": {
+   "with": "blender",
+   "pack": "zoom_blender",
+   "atlases": {
+    "blender": {
+     "box": [
+      0.0,
+      0.0,
+      24.0,
+      6.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 24.0,
+   "mb": 0.19
+  },
+  "cave": {
+   "with": "cave",
+   "pack": "zoom_cave",
+   "atlases": {
+    "cave": {
+     "box": [
+      0.0,
+      0.0,
+      31.0,
+      33.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 144.0,
+   "mb": 0.84
+  },
+  "desert": {
+   "with": "desert",
+   "pack": "zoom_desert",
+   "atlases": {
+    "desert": {
+     "box": [
+      0.0,
+      0.0,
+      256.0,
+      125.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 504.0,
+   "mb": 6.16
+  },
+  "forest": {
+   "with": "forest",
+   "pack": "zoom_forest",
+   "atlases": {
+    "forest": {
+     "box": [
+      63.0,
+      0.0,
+      152.0,
+      8.0
+     ],
+     "map": [
+      -63.0,
+      0.0
+     ]
+    }
+   },
+   "head": 48.0,
+   "mb": 0.37
+  },
+  "town": {
+   "with": "town",
+   "pack": "zoom_town",
+   "atlases": {
+    "town": {
+     "box": [
+      0.0,
+      0.0,
+      253.0,
+      115.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 480.0,
+   "mb": 7.1
+  },
+  "trees": {
+   "with": "trees",
+   "pack": "zoom_trees",
+   "atlases": {
+    "trees": {
+     "box": [
+      0.0,
+      0.0,
+      35.0,
+      30.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 120.0,
+   "mb": 0.75
+  },
+  "market": {
+   "with": "market",
+   "pack": "zoom_market",
+   "atlases": {
+    "market": {
+     "box": [
+      0.0,
+      0.0,
+      241.0,
+      15.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 72.0,
+   "mb": 1.31
+  },
+  "town_cut": {
+   "with": "town_cut",
+   "pack": "zoom_town_cut",
+   "atlases": {
+    "town_cut": {
+     "box": [
+      0.0,
+      0.0,
+      178.0,
+      50.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 216.0,
+   "mb": 2.43
+  },
+  "extras": {
+   "with": "extras",
+   "pack": "zoom_extras",
+   "atlases": {
+    "extras": {
+     "box": [
+      5.0,
+      15.0,
+      128.0,
+      29.0
+     ],
+     "map": [
+      -5.0,
+      -15.0
+     ]
+    }
+   },
+   "head": 72.0,
+   "mb": 0.37
+  },
+  "look_salt": {
+   "with": "look_salt",
+   "pack": "zoom_look_salt",
+   "atlases": {
+    "look_salt": {
+     "box": [
+      0.0,
+      0.0,
+      254.0,
+      52.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 216.0,
+   "mb": 4.2
+  },
+  "look_fell": {
+   "with": "look_fell",
+   "pack": "zoom_look_fell",
+   "atlases": {
+    "look_fell": {
+     "box": [
+      0.0,
+      0.0,
+      256.0,
+      72.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 288.0,
+   "mb": 6.26
+  },
+  "camp": {
+   "with": "camp",
+   "pack": "zoom_camp",
+   "atlases": {
+    "camp": {
+     "box": [
+      0.0,
+      0.0,
+      127.0,
+      52.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 216.0,
+   "mb": 2.33
+  },
+  "camp_cut": {
+   "with": "camp_cut",
+   "pack": "zoom_camp_cut",
+   "atlases": {
+    "camp_cut": {
+     "box": [
+      0.0,
+      0.0,
+      34.0,
+      29.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 120.0,
+   "mb": 0.84
+  },
+  "brask_landed": {
+   "with": "brask_landed",
+   "pack": "zoom_brask_landed",
+   "atlases": {
+    "brask_landed": {
+     "box": [
+      0.0,
+      0.0,
+      123.0,
+      88.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 360.0,
+   "mb": 4.02
+  },
+  "brask_main_cut": {
+   "with": "brask_main_cut",
+   "pack": "zoom_brask_main_cut",
+   "atlases": {
+    "brask_main_cut": {
+     "box": [
+      0.0,
+      0.0,
+      93.0,
+      64.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 264.0,
+   "mb": 2.33
+  },
+  "brask_upper_cut": {
+   "with": "brask_upper_cut",
+   "pack": "zoom_brask_upper_cut",
+   "atlases": {
+    "brask_upper_cut": {
+     "box": [
+      0.0,
+      0.0,
+      96.0,
+      68.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 288.0,
+   "mb": 2.8
+  },
+  "brask_bits_cut": {
+   "with": "brask_bits_cut",
+   "pack": "zoom_brask_bits_cut",
+   "atlases": {
+    "brask_bits_cut": {
+     "box": [
+      0.0,
+      0.0,
+      32.0,
+      51.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 216.0,
+   "mb": 1.21
+  },
+  "mule_parked": {
+   "with": "mule_parked",
+   "pack": "zoom_mule_parked",
+   "atlases": {
+    "mule_parked": {
+     "box": [
+      0.0,
+      0.0,
+      62.0,
+      41.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 168.0,
+   "mb": 1.12
+  },
+  "mule_cut": {
+   "with": "mule_cut",
+   "pack": "zoom_mule_cut",
+   "atlases": {
+    "mule_cut": {
+     "box": [
+      0.0,
+      0.0,
+      31.0,
+      41.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 168.0,
+   "mb": 1.12
+  },
+  "cave_cut": {
+   "with": "cave_cut",
+   "pack": "zoom_cave_cut",
+   "atlases": {
+    "cave_cut": {
+     "box": [
+      0.0,
+      0.0,
+      136.0,
+      78.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 312.0,
+   "mb": 4.58
+  },
+  "cave_root": {
+   "with": "cave_root",
+   "pack": "zoom_cave_root",
+   "atlases": {
+    "cave_root": {
+     "box": [
+      0.0,
+      0.0,
+      31.0,
+      33.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 144.0,
+   "mb": 0.84
+  },
+  "cave_root_cut": {
+   "with": "cave_root_cut",
+   "pack": "zoom_cave_root_cut",
+   "atlases": {
+    "cave_root_cut": {
+     "box": [
+      0.0,
+      0.0,
+      133.0,
+      78.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 312.0,
+   "mb": 4.58
+  },
+  "cave_salt": {
+   "with": "cave_salt",
+   "pack": "zoom_cave_salt",
+   "atlases": {
+    "cave_salt": {
+     "box": [
+      0.0,
+      0.0,
+      31.0,
+      33.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 144.0,
+   "mb": 0.84
+  },
+  "cave_salt_cut": {
+   "with": "cave_salt_cut",
+   "pack": "zoom_cave_salt_cut",
+   "atlases": {
+    "cave_salt_cut": {
+     "box": [
+      0.0,
+      0.0,
+      143.0,
+      84.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "head": 336.0,
+   "mb": 5.04
   }
  }
 }

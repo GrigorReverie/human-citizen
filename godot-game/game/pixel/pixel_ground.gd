@@ -69,6 +69,7 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	mat.set_shader_parameter("wide_on", 1.0 if wide_on else 0.0)
 	mat.render_priority = -1            # 12-30: the ground is the dearest thing to draw: last, so what stands on it hides it for free
 	mat.set_shader_parameter("ledge_at", _ledges())
+	mat.set_shader_parameter("gs_own", GroundKits.own())
 	far_mat = mat.duplicate()
 	far_mat.set_shader_parameter("sink", 0.6)
 	hmat = ShaderMaterial.new()
@@ -131,7 +132,7 @@ func _atlas() -> void:
 	_hh = vh
 	ah.blit_rect(v2, Rect2i(0, 0, vw, vh), Vector2i.ZERO)
 	ah.blit_rect(wh, Rect2i(0, 0, n, n), Vector2i(0, vh))
-	var ak := Image.create(vw, vh + n, false, Image.FORMAT_RGBA8)
+	var ak := Image.create(vw, vh + n + 256, false, Image.FORMAT_RGBA8)
 	if _kimg.get_format() != Image.FORMAT_RGBA8:
 		_kimg.convert(Image.FORMAT_RGBA8)
 	ak.blit_rect(_kimg, Rect2i(0, 0, vw, vh), Vector2i.ZERO)

@@ -6,7 +6,8 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("in="):
 			src = a.substr(3)
-	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/zoom/zoom.json"))["places"]
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/zoom/zoom.json"))
+	var book: Dictionary = all["places"]
 	for f in DirAccess.get_files_at(src):
 		if f.get_extension() != "png":
 			continue
@@ -27,5 +28,9 @@ func _init() -> void:
 		print("MAP ", "ok" if wrong == 0 else "FAIL %d blocks read wrong" % wrong)
 		if e == OK:
 			e = ResourceSaver.save(ImageTexture.create_from_image(im), "res://pixel/zoom/art/%s.res" % f.get_basename(), ResourceSaver.FLAG_COMPRESS)
+		book[f.trim_suffix("_page.png")]["mb"] = snappedf(im.get_data().size() / 1048576.0, 0.01)      # (a browser counts them: ZoomDetail.TAB_MB)
 		print("ZOOM " if e == OK else "FAIL ", f, " ", im.get_size(), " held %.2f MB" % (im.get_data().size() / 1048576.0))
+	var o := FileAccess.open("res://pixel/zoom/zoom.json", FileAccess.WRITE)
+	o.store_string(JSON.stringify(all, " ", false))
+	o.close()
 	quit()

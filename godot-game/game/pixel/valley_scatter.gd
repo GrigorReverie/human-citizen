@@ -66,7 +66,6 @@ const FARM := Rect2(76, 8, 48, 24)     # Halden's dry farm south of the road (ro
 const RUINS := Vector2(575, -20)
 ## walkable decks (the footbridge): {c: ground point of its middle, half: half span (m, along z), w: half width, h: arch}
 var decks: Array = []
-var _arch_feet: Array[Rect2] = []
 
 
 var _roads := Roads.new()
@@ -397,8 +396,6 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		for k in [0.22, 0.4, 0.6, 0.78]:
 			var sp: Vector2 = lf.lerp(rf, k)
 			p.caster(Vector3(sp.x, Y.call(sp.x, sp.y) + 19.5 + 3.0 * (1.0 - k), sp.y), 4.2, 6.5)
-	for ft in [lf - back * 0.8, rf - back * 0.8]:       # the legs' feet, solid
-		_arch_feet.append(Rect2(ft.x - 3.2, ft.y - 3.2, 6.4, 6.4))
 	p.add("hoodoo", Vector3(140, Y.call(140, -300), -300), 1.2)
 	p.add("hoodoo", Vector3(980, Y.call(980, -420), -420), 1.0, true)
 	# round 9 (rendered on Grigor's PC): "the Chimneys", three hoodoos between Halden and the cave butte; a small arch
@@ -1102,9 +1099,7 @@ static func _body_d(x: float, y: float, body: Array, r: float) -> float:
 ## Halden, laid from its recipe (pixel/library/halden_recipe.gd): what stands where is data there, how a thing blocks, opens
 ## and lights belongs to the thing (PlaceParts), so the same buildings make other towns
 func _halden(lamps: Array) -> void:
-	# (what stands on the land so far is solid by its own outline, V3Props; only the arch, a landmark, needs its feet kept:
-	# they were wiped here too, so he could walk through its legs again)
-	solids = _arch_feet.duplicate()
+	solids.clear()                     # (what stands on the land so far is solid by its own outline, the arch's legs too: V3Props)
 	doors.clear()
 	inside.clear()
 	for t in HaldenRecipe.PARTS:

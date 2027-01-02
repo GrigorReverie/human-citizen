@@ -26,8 +26,8 @@
    ],
    "sway": 0.05,
    "size_m": [
-    7.92,
-    16.72
+    6.88,
+    16.0
    ],
    "height_m": 17.0,
    "footprint_r": 0.8,
@@ -35,16 +35,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    51.0,
+    43.0,
     178
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    199,
+    197,
     2,
-    99,
-    209
+    86,
+    200
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_spruce_a_hb.png",
@@ -68,8 +68,8 @@
    ],
    "sway": 0.04,
    "size_m": [
-    5.76,
-    13.12
+    5.6,
+    12.72
    ],
    "height_m": 13.5,
    "footprint_r": 0.7,
@@ -77,16 +77,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    38.0,
-    142
+    39.0,
+    141
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    368,
+    353,
     2,
-    72,
-    164
+    70,
+    159
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_spruce_b_hb.png",
@@ -110,8 +110,8 @@
    ],
    "sway": 0.05,
    "size_m": [
-    6.88,
-    18.8
+    6.72,
+    18.24
    ],
    "height_m": 20.0,
    "footprint_r": 0.8,
@@ -119,16 +119,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    46.0,
-    210
+    45.0,
+    209
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
     2,
     2,
-    86,
-    235
+    84,
+    228
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_spruce_c_hb.png",
@@ -152,8 +152,8 @@
    ],
    "sway": 0.08,
    "size_m": [
-    2.94,
-    4.44
+    2.82,
+    4.26
    ],
    "height_m": 4.2,
    "footprint_r": 0.4,
@@ -161,16 +161,16 @@
    "states": {},
    "m_per_px": 0.06,
    "anchor": [
-    26.0,
+    25.0,
     59
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    122,
-    241,
-    49,
-    74
+    225,
+    234,
+    47,
+    71
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_sapling_hb.png",
@@ -194,7 +194,7 @@
    ],
    "sway": 0.0,
    "size_m": [
-    4.0,
+    4.16,
     8.96
    ],
    "height_m": 9.8,
@@ -203,15 +203,15 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    24.0,
+    25.0,
     99
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    558,
+    541,
     2,
-    50,
+    52,
     112
    ],
    "top": {
@@ -251,7 +251,7 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    760,
+    745,
     2,
     52,
     81
@@ -293,7 +293,7 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    92,
+    90,
     2,
     103,
     220
@@ -335,7 +335,7 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    302,
+    287,
     2,
     62,
     165
@@ -377,7 +377,7 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    704,
+    689,
     2,
     52,
     88
@@ -418,8 +418,8 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    282,
-    241,
+    276,
+    234,
     107,
     45
    ],
@@ -445,7 +445,7 @@
    "sway": 0.0,
    "size_m": [
     5.94,
-    4.56
+    4.32
    ],
    "height_m": 3.3,
    "footprint_r": 2.1,
@@ -454,15 +454,15 @@
    "m_per_px": 0.06,
    "anchor": [
     42.0,
-    53
+    49
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    816,
-    2,
+    122,
+    234,
     99,
-    76
+    72
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_rock_a_hb.png",
@@ -486,7 +486,7 @@
    "sway": 0.0,
    "size_m": [
     6.96,
-    4.56
+    4.5
    ],
    "height_m": 3.3,
    "footprint_r": 2.1,
@@ -495,15 +495,15 @@
    "m_per_px": 0.06,
    "anchor": [
     47.0,
-    52
+    51
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
     2,
-    241,
+    234,
     116,
-    76
+    75
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_rock_b_hb.png",
@@ -527,7 +527,7 @@
    "sway": 0.0,
    "size_m": [
     2.7,
-    1.9
+    1.85
    ],
    "height_m": 1.4,
    "footprint_r": 0.9,
@@ -536,15 +536,15 @@
    "m_per_px": 0.05,
    "anchor": [
     27.0,
-    26
+    25
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    393,
-    241,
+    387,
+    234,
     54,
-    38
+    37
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_stone_hb.png",
@@ -568,7 +568,7 @@
    "sway": 0.0,
    "size_m": [
     7.04,
-    8.4
+    8.32
    ],
    "height_m": 7.41,
    "footprint_r": 2.7,
@@ -577,15 +577,15 @@
    "m_per_px": 0.08,
    "anchor": [
     39.0,
-    79
+    78
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    612,
+    597,
     2,
     88,
-    105
+    104
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_tor_hb.png",
@@ -609,7 +609,7 @@
    "sway": 0.0,
    "size_m": [
     6.18,
-    4.44
+    4.56
    ],
    "height_m": 2.9,
    "footprint_r": 1.8,
@@ -618,15 +618,15 @@
    "m_per_px": 0.06,
    "anchor": [
     52.0,
-    44
+    46
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    175,
-    241,
+    801,
+    2,
     103,
-    74
+    76
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_ice_ridge_hb.png",
@@ -650,7 +650,7 @@
    "sway": 0.0,
    "size_m": [
     8.8,
-    9.2
+    9.28
    ],
    "height_m": 9.2,
    "footprint_r": 3.0,
@@ -659,15 +659,15 @@
    "m_per_px": 0.08,
    "anchor": [
     58.0,
-    86
+    87
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    444,
+    427,
     2,
     110,
-    115
+    116
    ],
    "top": {
     "img": "res://pixel/snow/top/sno_serac_hb.png",
@@ -703,8 +703,8 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    451,
-    241,
+    445,
+    234,
     67,
     36
    ]
@@ -734,8 +734,8 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    579,
-    241,
+    573,
+    234,
     45,
     21
    ]
@@ -765,8 +765,8 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    522,
-    241,
+    516,
+    234,
     25,
     28
    ]
@@ -796,8 +796,8 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    628,
-    241,
+    622,
+    234,
     20,
     20
    ]
@@ -827,8 +827,8 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    551,
-    241,
+    545,
+    234,
     24,
     22
    ]
@@ -858,8 +858,8 @@
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
    "atlas": "snow",
    "rect": [
-    652,
-    241,
+    646,
+    234,
     23,
     17
    ]

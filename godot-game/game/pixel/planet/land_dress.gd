@@ -85,6 +85,24 @@ func dress(key: Vector2i, small: bool, s: ValleyScatter = null) -> void:
 		if p.has(e[0]) and not _gone.has(p.piece(e[0])["atlas"]):
 			stood.append(Vector3(e[1], e[2], float(p.piece(e[0])["footprint_r"]) * e[3] * 1.3 + 0.5))
 			p.add(e[0], Vector3(e[1], ground.at(e[1], e[2]).x if whole else g.height_at(e[1], e[2]), e[2]), e[3], e[4])
+	# one of the great rocks, in this land's stone: on level ground, in the middle of its square so no neighbour grows into it
+	if AppBuild.on():
+		var gr := RandomNumberGenerator.new()
+		gr.seed = hash(Vector3i(key.x + pl.origin.x / 128, key.y + pl.origin.y / 128, 4711))
+		var x := x0 + ch * gr.randf_range(0.34, 0.66)
+		var z := z0 + ch * gr.randf_range(0.34, 0.66)
+		var kit: Dictionary = kits.get(only if only >= 0 else pl.land_for(x, z, 0.5), {})
+		if gr.randf() < float(kit.get("great_n", 0.0)) and not sea and not seen and not here.has(snow):
+			var pick: Array = _pick_row(gr, kit["great"])
+			var r := 21.0 if pick[0] == "rock_arch" else float(p.piece(pick[0]).get("footprint_r", 8.0))
+			var mid := ground.at(x, z)
+			var flat := mid.w < -0.3
+			for q in 8:
+				var e := ground.at(x + cos(q * TAU / 8.0) * r, z + sin(q * TAU / 8.0) * r)
+				flat = flat and absf(e.x - mid.x) < 0.5 + 0.06 * r and e.w < -0.2
+			if flat and p.has(pick[0]) and roads_clear.call(x, z, r + 8.0) and not _gone.has(p.piece(pick[0])["atlas"]):
+				stood.append(Vector3(x, z, r * 1.25 + 1.0))
+				p.add(pick[0], Vector3(x, mid.x if whole else g.height_at(x, z), z), gr.randf_range(0.85, 1.1), gr.randf() < 0.5, 1.0, pick[2])
 	# single things to steer by: a stack, a great tree, a wreck of ribs in the sand
 	for i in 3:
 		var x := x0 + rng.randf() * ch
@@ -124,8 +142,16 @@ func dress(key: Vector2i, small: bool, s: ValleyScatter = null) -> void:
 		var gv := pl.grove(x, z)
 		var slope := 1.0 - 1.0 / sqrt(1.0 + w.y * w.y + w.z * w.z)
 		var want := lerpf(float(kit["open"]), float(kit["tree"]), gv.x)
+		var gap: float = kit["gap"]
+		if roll < want * 2.4 and slope < 0.16:
+			# 01-01 (Grigor from the ship: "the terrain looks repetitive"): trees at even distances read as a pattern, so they
+			# keep company: thick in some stretches of a few hundred metres, next to none in others, some nearly touching
+			var herd := clampf((gap - 6.0) / 12.0, 0.0, 0.9)      # (a closed wood stays one: the far canopy draws the same groves)
+			var far := pl.grove((x + pl.origin.x) * 0.17 + 311.0, (z + pl.origin.y) * 0.17 + 97.0)
+			want *= lerpf(1.0, 2.4 * smoothstep(0.42, 0.72, far.y), herd)
+			gap *= lerpf(1.0, 0.3 + 1.1 * rng.randf() * rng.randf(), herd)
 		if roll < want and slope < 0.16:
-			_big(_pick(rng, kit["trees"]), x, z, w, rng, stood, float(kit["gap"]), whole)
+			_big(_pick(rng, kit["trees"]), x, z, w, rng, stood, gap, whole)
 			continue
 		roll = rng.randf()
 		if slope > 0.13:
@@ -210,6 +236,18 @@ func _small(id: String, x: float, z: float, w: Vector4, rng: RandomNumberGenerat
 	var flip := rng.randf() < 0.5
 	if id != "" and p.has(id) and not (_lava and g.planet.sights.lava(x, z).x > -1.2) and roads_clear.call(x, z, -4.0) and not (not _gone.is_empty() and _gone.has(p.piece(id)["atlas"])):
 		p.add(id, Vector3(x, w.x if whole else g.height_at(x, z), z), k, flip)
+
+
+static func _pick_row(rng: RandomNumberGenerator, table: Array) -> Array:
+	var sum := 0.0
+	for e in table:
+		sum += e[1]
+	var r := rng.randf() * sum
+	for e in table:
+		r -= e[1]
+		if r <= 0.0:
+			return e
+	return table[-1]
 
 
 static func _pick(rng: RandomNumberGenerator, table: Array) -> String:

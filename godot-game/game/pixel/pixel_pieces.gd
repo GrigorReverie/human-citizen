@@ -271,7 +271,7 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0, look :=
 		# its paint and wear ride in the card's unused numbers (a hundredth of them: they move no corner by a dot)
 		var pc: Color = lay["paint"]
 		b.x = Vector3(w, pc.r * 0.01, pc.g * 0.01)
-		b.y = Vector3(pc.b * 0.01, hp, 0.01 * (roundf(float(lay["rust"]) * 15.0) * 16.0 + roundf(float(lay["dust"]) * 15.0)) / 255.0)
+		b.y = Vector3(pc.b * 0.01, hp, 0.01 * (roundf(float(lay["rust"]) * 15.0) * 16.0 + roundf(float(lay["dust"]) * 15.0)) / 255.0 + (0.02 if lay.has("stone") else 0.0))      # (2 more = a rock's layers)
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
 	if d["kind"] == "layer" and not d.has("lay"):

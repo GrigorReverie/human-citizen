@@ -7,7 +7,7 @@ extends Node
 
 const SKIP := 0.5                  # s after each change that don't count (programs and buffers settle)
 const TAKE := 1.0
-const PARTS := ["all", "code", "grass", "ground", "pieces", "sky", "shadows", "half", "old look", "all2"]
+const PARTS := ["all", "code", "grass", "ground", "pieces", "sky", "shadows", "half", "old look", "big dots", "all2"]
 const ROVER := {"rover drawn": "pictures", "rover 3D": "solid"}      # the trial of 01-01, timed only where she is in view
 
 var main
@@ -15,6 +15,7 @@ var done: Callable                 # told a line to show when it is over
 var at := -1
 var parts: Array = PARTS.duplicate()
 var _look := ""                    # how the rover was drawn before
+var _extra := 0                    # how coarse the art pixels were (PixelLook.extra)
 var got := {}                      # part -> [ms between pictures (on average), slowest, ms of the game's own code]
 var _t := 0.0
 var _last := 0
@@ -35,6 +36,7 @@ static func start(m, said: Callable) -> void:
 
 
 func _ready() -> void:
+	_extra = main.pixel.extra
 	main.frame_cap.set_process(false)
 	FrameCap.idle = false
 	if main.rover is OutriderRover and main.rover.visible and main.get_viewport().get_visible_rect().has_point(main.rig.camera.unproject_position(main.rover.global_position)):
@@ -46,6 +48,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_show()
 	_rich(true)
+	main.pixel.extra = _extra
 	if _look != "" and is_instance_valid(main.rover):
 		main.rover.set_look(_look)
 	RenderingServer.render_loop_enabled = true
@@ -57,6 +60,7 @@ func _exit_tree() -> void:
 func _next() -> void:
 	_show()
 	_rich(true)
+	main.pixel.extra = mini(_extra, 0)     # (all but "big dots" are timed with the small ones)
 	at += 1
 	_t = 0.0
 	_ms = []
@@ -72,6 +76,7 @@ func _next() -> void:
 		"pieces": _hide(main.pieces)
 		"sky": _hide(main.storm)
 		"old look": _rich(false)
+		"big dots": main.pixel.extra = -1
 		"rover drawn", "rover 3D": main.rover.set_look(ROVER[parts[at]])
 
 
@@ -104,6 +109,7 @@ func _process(_d: float) -> void:
 	var ms := (now - _last) / 1000.0
 	_last = now
 	Engine.max_fps = 0
+	main.pixel._slow = 0.0             # (and the picture doesn't grow coarser by itself meanwhile)
 	var part: String = parts[at]
 	RenderingServer.render_loop_enabled = part != "code"
 	if part == "half":

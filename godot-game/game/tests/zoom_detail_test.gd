@@ -73,7 +73,7 @@ func _process(_d) -> bool:
 		ok(z.k > 0.99, "and in again (%.2f)" % z.k)
 		main.captain.position = Vector3(480, main.ground.height_at(480, 300), 300)
 	if f == 1900:
-		ok(z.on == "" and z.k == 0.0 and main.pieces.close_r == 0.0, "out in the desert nothing of Halden is held")
+		ok(z.on == "" and not z.held.has("halden") and z.held.has("desert"), "out in the desert nothing of Halden is held, the desert's own page is in (%s)" % str(z.held.keys()))
 		ok(jump < 0.06, "never a jump (%.3f a frame at most)" % jump)
 		ok(peak < 240.0, "video memory %.0f MB at most" % peak)
 		print("DONE %d failed" % bad)

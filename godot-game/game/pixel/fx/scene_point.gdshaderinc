@@ -86,6 +86,39 @@ vec3 scene_point_on(vec2 uv, mat4 ip, mat4 iv, out vec3 pv, out bool stood) {
 	return p;
 }
 
+#ifdef OVER_GROUND
+// A ship in the air stands in none of that, and a pass that took her for the ground under her painted puddles and wet sand
+// over her hull (Grigor 01-01: "some sort of repetitive layer on top of the ship too ... the puddles layer"). Her own
+// pixels are told apart by depth, without reading it: round her, such a pass stands halfway between the ground and her
+// belly, so the depth test itself keeps it off her (or, with OVER_SHIP, on nothing but her). Same on every renderer.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define GATE_K 0.5
+#else
+#define GATE_K 1.0
+#endif
+uniform vec4 ship_up = vec4(0.0);          // the ship in the air: middle x, y of her belly, z; w = how far round her (m), 0 = none
+const float GATE_Z = -40.0;                // where the quad itself stands before the camera
+
+vec4 gate_quad(vec2 corner, mat4 pm) {
+	vec4 c = pm * vec4(0.0, 0.0, GATE_Z, 1.0);
+	return vec4(corner * c.w, c.z, c.w);
+}
+
+// what to write into DEPTH for the picture's dot that shows ground point p
+float gate_depth(vec3 p, float fz, mat4 vm, mat4 iv, mat4 pm) {
+	vec3 back = normalize(iv[2].xyz);
+	float up = ship_up.y - p.y;
+	float z = -0.5;                                                  // in front of everything
+	if (ship_up.w > 0.0 && up > 1.0) {
+		vec3 at = p + back * (up / back.y);                          // over p, at the height she flies at
+		if (distance(at.xz, ship_up.xz) < ship_up.w) {
+			z = (vm * vec4(mix(p, at, 0.5), 1.0)).z;
+		}
+	}
+	return clamp(fz + (z - GATE_Z) * pm[2][2] * GATE_K, 0.0, 1.0);
+}
+#endif
+
 vec3 scene_point(vec2 uv, mat4 ip, mat4 iv, out vec3 pv) {
 	bool stood;
 	return scene_point_on(uv, ip, iv, pv, stood);

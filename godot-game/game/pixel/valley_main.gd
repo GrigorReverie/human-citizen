@@ -283,7 +283,7 @@ func _ready() -> void:
 	elif opts.get("zoomfine", "1") != "0":
 		zoom_detail = ZoomDetail.new(self)
 		var gr := ground                  # (every land of the planet is such a place, wherever it lies)
-		ZoomDetail.land_at = func(x: float, z: float) -> String: return String(LandKits.at(gr, x, z).get("id", ""))
+		ZoomDetail.land_at = func(x: float, z: float) -> String: return String(LandKits.at(gr, x, z).get("id", "valley"))
 	# richer light and exact shadows, in the game since 01-01 (Grigor: "Publish"); link rich=0 = the look before
 	if opts.get("rich", "1") != "0":
 		if opts.get("richsh", "1") != "0":
@@ -588,6 +588,20 @@ func ines_says(t: String, secs := 4.0) -> void:
 	hud.say(nd if nd != null and nd.visible and aloft.on else captain if captain.visible else _seat, "Ines", t, secs)
 
 
+## how far one look of a thing has given way to the next, 0..1: it changes over when the view passes the middle of the band
+## (a little later on the way back) and then runs through in half a second, whatever the view does meanwhile
+var _hands := {}
+func _hand_over(id: String, lo: float, hi: float, view: float) -> float:
+	var mid := (lo + hi) * 0.5
+	var slack := (hi - lo) * 0.08
+	if not _hands.has(id):
+		_hands[id] = [view > mid, 1.0 if view > mid else 0.0]
+	var h: Array = _hands[id]
+	h[0] = view > mid - slack if h[0] else view > mid + slack
+	h[1] = move_toward(h[1], 1.0 if h[0] else 0.0, get_process_delta_time() * 2.0)
+	return h[1]
+
+
 func _stream() -> void:
 	var c := Vector2(rig.camera.global_position.x, rig.camera.global_position.z)
 	var f: Node3D = rig.target
@@ -605,7 +619,20 @@ func _stream() -> void:
 	BraskSprite.view_m = view
 	BraskSprite.focus = fc
 	# forest level of detail (Grigor 12-24): the wider the view (high flight), the more the forest is one canopy
-	var cano := smoothstep(float(opts.get("cano0", "85")), float(opts.get("cano1", "125")), view) if opts.get("canopy", "1") != "0" else 0.0
+	# 01-01: the two looks hand over in half a second once the view has passed the middle of the band. Going by the view's width
+	# alone, a ship that kept its height in between flew over trees made of loose dots, with ghosts of crowns on the ground
+	# The app keeps the painted trees up to a view of 660 m, in the valley's forest as on the planet (the blocky crowns from
+	# 105 m on were the "boxy" forest); the browser hands over as early as it always did.
+	var app := AppBuild.on()
+	var cano := 0.0
+	if opts.get("canopy", "1") != "0":
+		cano = _hand_over("valley", float(opts.get("cano0", "560" if app else "85")), float(opts.get("cano1", "760" if app else "125")), view)
+	var crowns := _hand_over("planet", 560.0 if app else 300.0, 760.0 if app else 480.0, view)
+	var high := _hand_over("high", 700.0, 1000.0, view)
+	# (the shaders know the bands 300..480 and 700..1000 m: they get a view from before or behind them)
+	var view_trees := lerpf(minf(view, 300.0), maxf(view, 480.0), crowns)
+	if view_trees >= 480.0:
+		view_trees = lerpf(minf(view_trees, 700.0), maxf(view_trees, 1000.0), high)
 	# z = metres per art pixel: pictures of about 3 art pixels or less are left out (12-24 flight video: from the air the small
 	# rocks and tufts were single pixels that blinked on and off as the view slid over them)
 	var art_m := view / maxf(pixel.low_size().y, 1.0) if pixel != null and pixel.pix != 0 else 0.0
@@ -614,7 +641,7 @@ func _stream() -> void:
 	# loaded when I get closer is a bit jumping from one type to another": chunks of trees popped in at the edge of the
 	# dressed ground, over bare forest floor). Link fband=0 = the old hard edge.
 	var reach0 := clampf(view * 1.4, 110.0, 900.0)
-	RenderingServer.global_shader_parameter_set("px_lod", Vector4(cano, view, art_m if opts.get("specks", "1") != "0" else 0.0,
+	RenderingServer.global_shader_parameter_set("px_lod", Vector4(cano, view_trees, art_m if opts.get("specks", "1") != "0" else 0.0,
 			reach0 if opts.get("fband", "1") != "0" else 0.0))
 	for fa in ["forest", "trees", "land_forest", "land_jungle", "land_wetland", "snow"]:
 		if pieces.mats.has(fa):
@@ -2558,7 +2585,8 @@ func _solid_still(p: Vector3) -> bool:
 	for r in scatter.solids:
 		if r.has_point(Vector2(p.x, p.z)):
 			return true
-	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
+	# (on a rope he climbs over the cliff's own blocks: they are the cliff)
+	if play != null and play.props != null and not (play.ground != null and play.on("ground") and (rover == null or not rover._checking) and not play.ground.rope_near(p).is_empty()) and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
 	if ground.planet != null and ground.planet.sights.barred(p.x, p.z):
 		return true                       # lava, boiling mud

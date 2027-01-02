@@ -1,14 +1,19 @@
 extends SceneTree
 ## Stills and video memory of a place at several zooms: one launch, one place after the other.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 786x1704 --fixed-fps 60 --path . -s res://tests/zoom_shots.gd --
-##   out=/tmp/z shots=name:x:z:zoom[:hour];... [opts=k:v;k:v] [tex=1] (tex=1: the largest pictures held in video memory)
+##   fly=58 (from the ship, that many metres up; the view is then the ship's own unless zoom is over 0)
+##   out=/tmp/z shots=name:x:z:zoom[:hour];... (x = @forest: out in that land of the planet, z = metres to the right of where he lands) [opts=k:v;k:v] [tex=1] (tex=1: the largest pictures held in video memory)
 var out := "/tmp/z"
 var shots: Array = []
 var o := {"time_run": "0", "save": "0", "hud": "0", "fps": "0", "readout": "0", "welcome": "0", "wx": "0"}
 var tex := false
+var fly := 0.0
 var i := 0
 var f := 0
 var main
+var here := ""
+var went := false
+var spot := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -19,13 +24,15 @@ func _initialize() -> void:
 			shots = Array(a.substr(6).split(";"))
 		elif a.begins_with("opts="):
 			for kv in a.substr(5).split(";"):
-				o[kv.get_slice(":", 0)] = kv.get_slice(":", 1)
+				o[kv.get_slice(":", 0)] = kv.get_slice(":", 1).replace("|", ";")
+		elif a.begins_with("fly="):
+			fly = float(a.substr(4))
 		elif a == "tex=1":
 			tex = true
 	DirAccess.make_dir_recursive_absolute(out)
 	seed(7)
 	var s: PackedStringArray = shots[0].split(":")
-	o.merge({"at": "%s,%s" % [s[1], s[2]], "zoom": s[3], "t": s[4] if s.size() > 4 else "16.5"}, true)
+	o.merge({"at": "%s,%s" % [s[1], s[2]] if s[1][0] != "@" else "-25,40", "zoom": s[3], "t": s[4] if s.size() > 4 else "16.5"}, true)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", o)
 	root.add_child(main)
@@ -33,14 +40,39 @@ func _initialize() -> void:
 
 func _process(_d) -> bool:
 	f += 1
-	RenderingServer.render_loop_enabled = f < 6 or f > (300 if i == 0 else 200)      # (settling is not drawn; needs --fixed-fps)
-	if f == (303 if i == 0 else 203):
-		main.hf.mark_dirty()       # height pictures asked for while nothing was drawn never came: shadows of a mirrored town
-	if f == 4 and i > 0:
-		var s: PackedStringArray = shots[i].split(":")
+	RenderingServer.render_loop_enabled = f < 6 or f > 285 or (f > 60 and f % 12 < 3)      # (settling is not drawn; needs --fixed-fps)
+	if f == 290:
+		main.hf.mark_dirty()
+	var sh: PackedStringArray = shots[i].split(":")
+	if f == 4 and sh[1][0] == "@":
+		if here != sh[1]:
+			here = sh[1]
+			for e in main.planet_jump.spots() if main.get("planet_jump") != null else main.jump_spots():
+				if e["id"] == here.substr(1):
+					print("JUMP ", here, " ", main.jump_to(e["ll"]))
+			went = true
+		main.rig._goal = float(sh[3])
+	if went and f == 100:
+		went = false
+		spot = main.captain.position
+	if f == 110 and sh[1][0] == "@":
+		var to := Vector3(spot.x + float(sh[2]), 0, spot.z - float(sh[2]))
+		to.y = main.ground.height_at(to.x, to.z)
+		main.captain.position = to
+	if fly > 0.0 and f == 120:
+		if main.ship == null:
+			main._ship_at = main.captain.position
+			main.opts["falt"] = str(fly)
+			main._take_off(true)
+		main.core.pos = Vector2(main.captain.position.x, main.captain.position.z)
+		main.core.y = main.ground.height_at(main.core.pos.x, main.core.pos.y) + fly
+		if float(sh[3]) > 0.0:
+			main.rig._goal = float(sh[3])
+	if f == 4 and i > 0 and sh[1][0] != "@":
+		var s: PackedStringArray = sh
 		main.captain.position = Vector3(float(s[1]), main.captain.position.y, float(s[2]))
 		main.rig._goal = float(s[3])
-	if f == (345 if i == 0 else 245):
+	if f == 345:
 		var n: String = shots[i].get_slice(":", 0)
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
 		print("SHOT %s view %.1f m, world %s, %.1f MB video, %d draws, at %s" % [n, main.rig.camera.size, main.pixel.low_size(), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,

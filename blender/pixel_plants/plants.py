@@ -185,8 +185,11 @@ def main():
     sc = C.reset()
     cell = Cell()
     cell.ch = 70 if True else 0
+    fine = os.environ.get("FINE", "") == "1"      # three times finer, for the close view (blender/zoom/pack_fine.py)
+    if fine:
+        cell.cw, cell.ch, cell.mpp, cell.anchor_px = cell.cw * 3, cell.ch * 3, MPP / 3, cell.anchor_px * 3
     C.camera(cell)
-    tmp = "/tmp/plant_frame.exr"
+    tmp = "/tmp/plant_frame_%d.exr" % os.getpid()
     cells = []
     for name, build, sway, mech, biomes, fr in PLANTS:
         clear_scene()
@@ -208,6 +211,9 @@ def main():
         rgba = np.zeros((ch, cw, 4), np.uint8)
         rgba[..., :3] = (cc * 255 + 0.5).astype(np.uint8)
         rgba[..., 3] = np.where(on, 255, 0)
+        if fine:
+            np.savez_compressed(os.path.join(out, name + ".npz"), col=rgba, anchor=np.array([cw / 2.0, float(ch - cell.anchor_px)]))
+            continue
         nl = nn[..., :2] / np.maximum(np.linalg.norm(nn, axis=2, keepdims=True)[..., :1], 1e-6)
         nh = np.zeros((ch, cw, 4), np.uint8)
         nh[..., 0] = np.clip((nl[..., 0] * 0.5 + 0.5) * 255 + 0.5, 0, 255)
@@ -219,6 +225,8 @@ def main():
                       "anchor": [cw / 2.0 - x0, ch - cell.anchor_px - y0], "h": h_guess, "real_h": h,
                       "sway": sway, "mech": mech, "biomes": biomes, "fr": fr, "edge": edge})
         print(name, "cell", x1 - x0, "x", y1 - y0, "edge", edge)
+    if fine:
+        return
     # pack in one row strip (small pieces), 2 px gaps
     W = sum(c["col"].shape[1] + 2 for c in cells)
     H = max(c["col"].shape[0] for c in cells)

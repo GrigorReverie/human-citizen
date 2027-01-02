@@ -102,6 +102,7 @@ func _book_shelf(full: bool) -> void:
 		ims.append(Image.create(N, N, false, Image.FORMAT_RGBA8))
 	ims[1] = _rgba(_rv)
 	ims[2] = _creeks()
+	GroundSheets.lay(ims)                     # (the ground's painted covers ride behind them: 16 pictures is all a phone takes)
 	tex = Texture2DArray.new()
 	tex.create_from_images(ims)
 	RenderingServer.global_shader_parameter_set("smap", tex)
@@ -549,6 +550,8 @@ static func _wet(b: PackedByteArray, n: int, t: Vector2, size: float) -> float:
 # ------------------------------------------------------------------ what the shader is told
 ## every picture (c: where he is). The table fills from him outwards, a little at a time
 func step(c: Vector2, hurry := false) -> void:
+	if GroundSheets.came():
+		_book_shelf(wild)
 	if not on:
 		return
 	var off := c - pl.home_at()

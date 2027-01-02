@@ -2110,6 +2110,8 @@ def make(base, style, slots, sc, tmp, whole=False, top=True):
     anchor = int(math.ceil(((fw + fd) * .3536 * sp + 4.0) / mpp))
     T.corner_camera(cw, ch, anchor)
     a, col, nv, hh = C.render_frame(sc, tmp)
+    if T.CLOSE_ONLY[0]:                  # close.py draws the close view: colour alone, three times finer
+        return T.CLOSE_ONLY[0]("%s+%s%s" % (base, style, "" if tuple(slots) == SLOTS else "." + "_".join(slots)), a, col, nv, hh, T.ao_pass(b, sc, tmp), cw, ch, anchor)
     saved = T.swap_pass(b, True)
     C.set_mode(0)
     sc.render.filepath = tmp

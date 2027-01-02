@@ -16,13 +16,14 @@ import time
 
 import bpy
 import numpy as np
+from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import town as T  # noqa: E402
 
 C = T.C
-MODS = ["canyon", "caveprops", "creek", "creek2", "farm", "flora", "forest", "forest2", "ground", "infra", "life", "market", "nature", "padkit",
+MODS = ["camp", "canyon", "caveprops", "creek", "creek2", "farm", "flora", "forest", "forest2", "ground", "infra", "life", "market", "nature", "padkit",
         "padkit2", "pens", "relics", "rocks2", "ruins", "saltflat", "security", "street", "trailkit", "vehicles", "wildsigns", "woods", "wreck", "wreck2", "yards"]
 MPP = 0.02
 
@@ -304,6 +305,202 @@ for _m in MODS:                         # after the parts above are in place; fi
             setattr(_mod, _k, getattr(T, _k))
 
 
+# ------------------------------------------------------------------ what grew and what broke (01-01, Grigor: "everything needs to
+# match visually"): in the coarse picture a boulder is an egg and a bush a ball; seen close they get real faces and real leaves
+ROCKY = ("strata", "rock", "stone", "caprock", "granite", "boulder", "talus", "flake", "rind", "gravel", "st", "salt", "crust", "ventif", "tafoni", "basalt", "slab")
+LEAFY = ("leaf", "leaves", "bush", "needles", "moss", "shrub", "fern", "ivy", "canopy")
+NOT = ("water", "stain", "stand", "strap", "step", "stool", "stove", "steel", "stair", "stall", "strut", "street")
+RGB = {}
+
+
+def _m(self, key, rgb, _old=T.B.m, **kw):
+    RGB[key] = rgb
+    return _old(self, key, rgb, **kw)
+
+
+T.B.m = _m
+
+
+def grown(name):
+    n = name.lower().split(".")[0]
+    if any(n.startswith(q) for q in NOT):
+        return ""
+    if any(n.startswith(q) for q in LEAFY):
+        return "leaf"
+    if any(n.startswith(q) and (q != "st" or len(n) < 4) for q in ROCKY):
+        return "rock"
+    return ""
+
+
+def rockface(ob, seed):
+    """an egg of stone gets broken faces, ledges where its beds run, and a rough skin"""
+    from mathutils import Vector, noise
+    import bmesh
+    me = ob.data = ob.data.copy()
+    sx, sy, sz = ob.matrix_world.to_scale()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    co = [v.co for v in bm.verts]
+    lo = Vector([min(c[i] for c in co) for i in range(3)])
+    hi = Vector([max(c[i] for c in co) for i in range(3)])
+    S = Vector((sx, sy, sz))
+    size = Vector([(hi[i] - lo[i]) * S[i] for i in range(3)])
+    big = max(size)
+    step = max(.045, big / 75)
+    for _ in range(5):
+        long_ = [e for e in bm.edges if (Vector([(e.verts[0].co[i] - e.verts[1].co[i]) * S[i] for i in range(3)])).length > step * 1.5]
+        if not long_ or len(bm.verts) > 26000:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=long_, cuts=1, use_grid_fill=True, smooth=.35)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.normal_update()
+    rng = random.Random(seed)
+    mid, half = (lo + hi) / 2, (hi - lo) / 2
+    cuts = []
+    for _ in range(int(16 + 5 * big)):
+        d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, .8))).normalized()
+        cuts.append((d, rng.uniform(.66, .93)))
+    off = Vector((seed * 3.1 % 50, seed * 7.7 % 50, seed * 1.3 % 50))
+    amp = min(.16, .05 + big * .018)
+    bed = max(.16, size.z * .13)
+    qs = []
+    for v in bm.verts:
+        q = Vector([(v.co[i] - mid[i]) / max(half[i], 1e-5) for i in range(3)])
+        for d, h in cuts:
+            k = q.dot(d) - h
+            if k > 0:
+                q -= d * k * .96
+        qs.append(q)
+    # (it keeps the room it had: what was cut off comes back as size)
+    g0 = [min(q[i] for q in qs) for i in range(3)]
+    g1 = [max(q[i] for q in qs) for i in range(3)]
+    for v, q in zip(bm.verts, qs):
+        q = Vector([(q[i] - g0[i]) / max(g1[i] - g0[i], 1e-5) * 2.0 - 1.0 for i in range(3)])
+        p = Vector([(mid[i] + q[i] * half[i]) * S[i] for i in range(3)])
+        f = p * (1 / max(big * .34, .30)) + off
+        cell = noise.voronoi(f)[0]
+        r = (cell[1] - cell[0])
+        z = (p.z + noise.noise(p * .5 + off) * bed * .8) / bed
+        led = (z - math.floor(z))
+        crack = max(0.0, 1 - r * 11) * (1.0 if noise.noise(p * .9 / max(big * .3, .2) + off * 2) > .02 else .12)
+        o = -amp * .50 * crack + amp * .30 * (led - .5) * (1.0 if big > 1.1 else .35) + noise.fractal(p * (5.0 if big > .9 else 9.0) + off, 1.0, 2.1, 3) * amp * (.26 if big > .9 else .12)
+        n = v.normal
+        v.co = Vector([(p[i] + n[i] * o) / S[i] for i in range(3)])
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.view_layer.objects.active = ob
+    for p_ in me.polygons:
+        p_.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(28))
+
+
+def leafcoat(ob, seed, b):
+    """a ball of green becomes what it stood for: thousands of leaves, in bunches, dark between them"""
+    name = ob.data.materials[0].name.split(".")[0]
+    rgb = RGB.get(name, (.34, .42, .20))
+    rng = np.random.default_rng(seed)
+    me = ob.data
+    M = np.array(ob.matrix_world)
+    V = np.array([v.co for v in me.vertices]) @ M[:3, :3].T + M[:3, 3]
+    me.calc_loop_triangles()
+    Tt = np.array([t.vertices for t in me.loop_triangles])
+    A, B_, C_ = V[Tt[:, 0]], V[Tt[:, 1]], V[Tt[:, 2]]
+    N = np.cross(B_ - A, C_ - A)
+    ar = np.linalg.norm(N, axis=1) / 2
+    N = N / np.maximum(ar * 2, 1e-9)[:, None]
+    mid = V.mean(0)
+    N *= np.sign(((A - mid) * N).sum(1))[:, None]
+    low = name.startswith("moss")
+    thin = name.startswith("needle")
+    n = int(min(ar.sum() * (1500 if low else 900), 26000))
+    if n < 12:
+        return
+    i = rng.choice(len(ar), n, p=ar / ar.sum())
+    u, v = rng.random(n), rng.random(n)
+    k = u + v > 1
+    u[k], v[k] = 1 - u[k], 1 - v[k]
+    P = A[i] + (B_[i] - A[i]) * u[:, None] + (C_[i] - A[i]) * v[:, None]
+    nn = N[i]
+    from mathutils import Vector, noise
+    size = max(ob.dimensions)
+    f = 1 / max(size * .20, .14)
+    bun = np.array([noise.noise(Vector(q * f) + Vector((seed % 97, 0, 0))) for q in P])        # bunches stand out, hollows lie back
+    out = (bun * .9 * min(size * .10, .22)) + rng.uniform(-.02, .03, n)
+    if low:
+        out = bun * .05 + rng.uniform(0, .02, n)
+    P = P + nn * out[:, None]
+    keep_ = P[:, 2] > -.02
+    P, nn, bun = P[keep_], nn[keep_], bun[keep_]
+    n = len(P)
+    L = (.035 if low else (.13 if thin else .085)) * rng.uniform(.7, 1.3, n)
+    W = L * (.9 if low else (.16 if thin else .5))
+    t = nn + rng.normal(0, .55, (n, 3))
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    a = np.cross(t, rng.normal(0, 1, (n, 3)))
+    a /= np.linalg.norm(a, axis=1)[:, None]
+    c = np.cross(t, a)
+    Q_ = np.stack([P - a * L[:, None] * .5, P + c * W[:, None] * .5 + t * .01, P + a * L[:, None] * .5, P - c * W[:, None] * .5 + t * .01], 1).reshape(-1, 3)
+    me2 = bpy.data.meshes.new("leaves")
+    me2.from_pydata(Q_.tolist(), [], (np.arange(n * 4).reshape(n, 4)).tolist())
+    o2 = bpy.data.objects.new("leaves", me2)
+    bpy.context.collection.objects.link(o2)
+    base = np.array(rgb)
+    shades = [.70, .88, 1.05, 1.22, 1.38]
+    for j, s_ in enumerate(shades):
+        o2.data.materials.append(b_m("plantleaf_%s_%d" % (name, j), tuple(np.clip(base * s_ * (1.0, 1.0, .92 if j > 2 else 1.0), 0, 1))))
+    up = nn[:, 2]
+    q = np.clip((bun * 2.4 + up * .8 + rng.normal(0, .6, n) + 1.9), 0, 4.4).astype(int)
+    me2.polygons.foreach_set("material_index", np.clip(q, 0, 4).astype(np.int32))
+    C.attach(o2, BNOW[0].root)
+    ob.data = ob.data.copy()
+    ob.data.materials[0] = b_m("plantdark_" + name, tuple(base * .72))
+
+
+BNOW = [None]
+
+
+def b_m(key, rgb):
+    return BNOW[0].m(key, rgb)
+
+
+def _init(self, _old=T.B.__init__):
+    _old(self)
+    BNOW[0] = self
+
+
+T.B.__init__ = _init
+
+
+ALIVE = [True]             # off for the styles: their walls are laid stone by stone and leaf by leaf already
+
+
+def alive():
+    import zlib
+    if not ALIVE[0]:
+        return
+    for i, ob in enumerate([o for o in bpy.context.scene.objects if o.type == "MESH" and o.data.materials]):
+        k = grown(ob.data.materials[0].name)
+        if ob.name.startswith("ledge"):            # (the land over a cave: laid out to the hand's width already, and its cut must stay open)
+            continue
+        if not k or len(ob.data.vertices) < 20 or min(ob.dimensions) < .05 and k == "rock":
+            continue
+        seed = zlib.crc32(("%s%d" % (ob.data.materials[0].name, i)).encode()) % 100000
+        if k == "rock" and max(ob.dimensions) > .22:
+            rockface(ob, seed)
+        elif k == "leaf":
+            leafcoat(ob, seed, None)
+    bpy.context.view_layer.update()
+
+
+def _cam(*a, _old=T.corner_camera):
+    alive()
+    return _old(*a)
+
+
+T.corner_camera = _cam
+
+
 # ------------------------------------------------------------------ the picture
 def edges(a, nv, hh):
     """+1 on an outer edge that catches the light, -1 in a corner (from the normals; only where the surface runs on)"""
@@ -320,8 +517,20 @@ def edges(a, nv, hh):
 OUT = [""]
 
 
+T_AO = T.ao_pass
+
+
+def soft_corners(b, sc, tmp, ground=True):
+    """the corner shading at half the size: it is soft by nature, and it takes most of the time a picture costs"""
+    sc.render.resolution_percentage = 50
+    r = T_AO(b, sc, tmp, ground)
+    sc.render.resolution_percentage = 100
+    q = np.where(r[..., 3] > .02, r[..., 0] / np.maximum(r[..., 3], 1e-6), 1.0)
+    return ndimage.zoom(ndimage.median_filter(q, 3), 2, order=1, grid_mode=True, mode="nearest")[..., None]
+
+
 def keep(name, a, col, nv, hh, aor, cw, ch, anchor_px):
-    ao = np.clip(aor[..., 0] / np.maximum(a, 1e-6), 0, 1)
+    ao = np.clip(aor[..., 0], 0, 1)
     e = edges(a, nv, hh)
     rng = np.random.default_rng(5)
     rub = rng.random((a.shape[0] // 12 + 2, a.shape[1] // 12 + 2)).repeat(12, 0).repeat(12, 1)[:a.shape[0], :a.shape[1]]
@@ -343,14 +552,39 @@ def keep(name, a, col, nv, hh, aor, cw, ch, anchor_px):
 def main():
     OUT[0] = sys.argv[1]
     os.makedirs(OUT[0], exist_ok=True)
-    T.MPP, T.SS, C.SS = MPP, 2, 2
-    C.CLOSE[0], T.CLOSE_ONLY[0] = surface, keep
+    L = I = None
+    if sys.argv[2].startswith("rc_"):            # his own camp, drawn at 3.5 cm (campkit.py has a kit of its own)
+        was = (T.MPP, T.TOP_MPP)
+        importlib.import_module("campkit")
+        T.MPP, T.TOP_MPP = was
+        fine = 0.035 / 3
+    else:
+        fine = MPP
+    if "+" in sys.argv[2]:                       # a building style's own (layers.py) and its people's things (items.py)
+        L, I = importlib.import_module("layers"), importlib.import_module("items")
+    T.MPP, T.SS, C.SS = fine, 2, 2
+    C.CLOSE[0], T.CLOSE_ONLY[0], T.ao_pass = surface, keep, soft_corners
     sc = C.reset()
     tmp = "/tmp/close_%d.exr" % os.getpid()
     for n in sys.argv[2].split(","):
         cut = n.endswith("_cut")
         t = time.time()
         if os.path.exists(os.path.join(OUT[0], n + ".npz")) and "--again" not in sys.argv:
+            continue
+        if "+" in n:
+            ALIVE[0] = False
+            base, style = n.split("+")
+            c = I.make(n, sc, tmp) if base in I.ITEMS else L.make(base, style, L.SLOTS, sc, tmp, whole=base not in T.INSIDE)
+            print(n, c["col"].shape[1], "x", c["col"].shape[0], "%.0f s" % (time.time() - t), flush=True)
+            continue
+        if n.startswith("cave:"):                    # a generated cave: cave:<id>:<seed>:<size>:<land>, with _cut for its inside
+            _, cid, seed, size, land = (n[:-4] if cut else n).split(":")
+            G = importlib.import_module("cave_gen")
+            G.register(cid, G.cave_plan.Cave(seed, size).build(), land)
+            T.build_one(cid, sc, tmp, cut=cut)
+            q = "_cut.npz" if cut else ".npz"
+            os.replace(os.path.join(OUT[0], cid + q), os.path.join(OUT[0], "w_cave_" + cid + q))
+            print(n, "%.0f s" % (time.time() - t), flush=True)
             continue
         if (n[:-4] if cut else n) not in T.KINDS:
             print("NOT IN THE KIT", n, flush=True)
