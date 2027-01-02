@@ -7,14 +7,6 @@ func _process(d):
 	var r = super(d)
 	if f == 131:
 		_stamps()
-		for t in ChipPictures._pictures(main.pieces, {}):
-			if OS.get_cmdline_user_args().has("hurt=1") and t.resource_path.contains("nat_slabs"):        # (does the check see and mend one?)
-				var i := t.get_image()
-				i.fill(Color(0.5, 0, 0, 1))
-				RenderingServer.texture_2d_update(t.get_rid(), i, 0)
-			ChipPictures._look(t)
-		print("STAMPS once more after looking at every picture, ", ChipPictures.says())
-		_stamps()
 	return r
 
 func _grab(vp: SubViewport) -> Image:

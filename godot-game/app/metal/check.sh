@@ -13,6 +13,7 @@ for s in ${PLACES:-pad50 halden26 grass50 wood14 street26}; do for w in gl mt; d
   "$G" $(how $w) --disable-vsync --fixed-fps 30 --resolution 590x1278 --path . -s res://tests/metal_shot.gd -- app=1 only=$s out="$out/$w" > "$out/${w}_$s.log" 2>&1 & guard $! 200
   mv "$out/$w/$s.png" "$out/${w}_$s.png" 2>/dev/null
   echo "$w $(grep -h "SPEED" "$out/${w}_$s.log" || echo "$s no result")"
+  grep -h "PICTURES" "$out/${w}_$s.log" | tail -1
   grep -hE "^ERROR|SCRIPT ERROR" "$out/${w}_$s.log" | sort | uniq -c | sort -rn | head -6
 done; done
 if [ -n "$LAVA" ]; then for w in gl mt; do

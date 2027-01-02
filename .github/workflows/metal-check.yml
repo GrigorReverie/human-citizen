@@ -40,8 +40,8 @@ jobs:
       - name: Draw
         working-directory: godot-game/game
         env:
-          PLACES: halden33n duskon dawnoff halden26
-          CARDS: rainship
+          PLACES: halden33n dawnoff halden26 dryship
+          CARDS: ""
         run: bash ../app/metal/check.sh "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" "$RUNNER_TEMP/shots"
       - name: Keep
         if: always()
