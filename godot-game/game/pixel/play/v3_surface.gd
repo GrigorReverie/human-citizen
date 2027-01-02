@@ -508,6 +508,8 @@ func puff(e: CPUParticles3D, p: Vector3, n: int) -> void:
 	e.visible = true
 	e.emitting = true
 	e.set_meta("off", 0.35)
+	if not e.material_override in main._pieces_mats:          # lamps and clouds light them as everything else
+		main._pieces_mats.append(e.material_override)
 
 
 func _bits(col: Color, n: int, life: float) -> CPUParticles3D:

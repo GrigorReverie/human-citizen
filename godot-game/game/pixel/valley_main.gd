@@ -448,6 +448,11 @@ func _warm_shaders() -> void:
 	cut.material_override = ShaderMaterial.new()
 	(cut.material_override as ShaderMaterial).shader = PixelPieces.SHADER_CUT
 	var all: Array = [cut]
+	if footfall != null:                          # the first step's dust
+		var grain := MultiMeshInstance3D.new()
+		grain.multimesh = mm
+		grain.material_override = footfall._mat
+		all.append(grain)
 	var ms: Array = [cs._mat, cs._gmat, cs._hmat, cs._smat]
 	if storm != null and storm.auto:
 		ms.append_array([storm._tint.material_override if storm._tint else null, storm._dust.material_override if storm._dust else null])
@@ -1645,6 +1650,7 @@ func numbers_shift(d: Vector2) -> void:
 	if play != null and play.world != null:
 		play.world.shift(d)
 		play.scan.shift(d)
+		storm.shift(d)
 		if play.surface != null:
 			play.surface.snow.shift(d)
 		if play.mine != null:
@@ -2676,7 +2682,7 @@ func _process(delta: float) -> void:
 	if hud:
 		# 12-24 (his flight video, 21-24 fps over the forest): "game N ms" is the time the game's own code takes each
 		# frame, so a phone recording shows whether the phone waits on the code or on the drawing
-		hud.readout = "" if not show_readout else "%d fps%s · game %d ms · %d draws · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), " resting" if FrameCap.idle else (" · slowest %d ms" % roundi(frame_cap.worst_ms()) if FrameCap.cap_fps > 0.0 else ""), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
+		hud.readout = "" if not show_readout else "%d%s fps%s · game %d ms · %d draws · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), " of %d" % roundi(FrameCap.rate()) if FrameCap.cap_fps > 0.0 and not FrameCap.idle else "", " resting" if FrameCap.idle else (" · slowest %d ms" % roundi(frame_cap.worst_ms()) if FrameCap.cap_fps > 0.0 else ""), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
 		hud.readout2 = feedback.info_line() if show_readout and feedback != null and feedback.on else ""

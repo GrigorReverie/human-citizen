@@ -1,2 +1,2 @@
 Change the line below and push: a new iPhone app is built from that commit and, once Apple's key and app entry exist, sent to TestFlight.
-App: softer land moods, wind in the trees, steps and dust per ground, clean and dirty water, glowing lava, he walks round parked cars (01-01, from the app thread)
+App: aims at 60 pictures a second, smooth dust storms, smaller and fewer step and wind effects, darker dust in the shade (01-01, from the app thread)

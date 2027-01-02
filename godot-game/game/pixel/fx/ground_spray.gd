@@ -34,6 +34,21 @@ var _mat := ShaderMaterial.new()
 var _rng := RandomNumberGenerator.new()
 
 
+## the light round them (lamps, clouds, wind) comes with everybody else's, from the first grain on
+func _lit(on: bool) -> void:
+	var m = get("main")
+	if m == null or not is_instance_valid(m):
+		return
+	if on and not _mat in m._pieces_mats:
+		m._pieces_mats.append(_mat)
+	elif not on:
+		m._pieces_mats.erase(_mat)
+
+
+func _exit_tree() -> void:
+	_lit(false)
+
+
 func start(cap: int) -> void:
 	_cap = cap
 	top_level = true
@@ -61,6 +76,7 @@ func tick(delta: float) -> void:
 	_t += delta
 	_mat.set_shader_parameter("now", _t)
 	if _t > _until:
+		_lit(false)
 		flying = 0
 		_t = 0.0
 		_until = 0.0
@@ -79,6 +95,8 @@ func _of(a: Array) -> Color:
 
 
 func _throw(kind: int, p: Vector3, v: Vector3, life: float, pull: float, drag: float, px: float, c: Color, floor_y: float) -> void:
+	if flying <= 0:
+		_lit(true)
 	# seconds until it lands (Newton, from the arc without air)
 	var h := maxf(p.y - floor_y, 0.0)
 	var land := life
