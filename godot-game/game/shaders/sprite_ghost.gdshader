@@ -9,6 +9,7 @@ render_mode unshaded, depth_test_inverted, depth_draw_never, cull_disabled, blen
 
 uniform sampler2D col : source_color, filter_linear, repeat_disable;
 uniform vec4 frame = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 cells = vec4(0.0);   // a live body: where its slope picture lies beside the colour
 uniform vec4 ghost : source_color = vec4(0.94, 0.9, 0.82, 1.0);
 uniform float strength = 0.2;    // Grigor 2026-12-18: slightly less visible again (0.5 -> 0.28 on 12-14 -> 0.2)
 uniform float push = 0.7;        // the sprite's own push toward the camera, so his own body never ghosts itself
@@ -26,7 +27,7 @@ void vertex() {
 
 void fragment() {
 	float a = texture(col, frame.xy + UV * frame.zw).a;
-	if (sink > 0.001 && -0.5 + texture(nrm, frame.xy + UV * frame.zw).b * 3.0 < sink) {
+	if (sink > 0.001 && -0.5 + texture(nrm, frame.xy + UV * frame.zw + cells.xy).b * 3.0 < sink) {
 		discard;
 	}
 	if (a < 0.5) {

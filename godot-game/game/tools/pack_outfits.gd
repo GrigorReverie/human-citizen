@@ -203,6 +203,13 @@ func _init() -> void:
 		sn += 1
 	spk.flush()
 	print("OUTFITS PACKED sound ", sn)
+	# the live body (01-02): its joints, moves and clothes, fetched by whoever draws people that way (the trial, for now)
+	var bpk := PCKPacker.new()
+	bpk.pck_start(out.path_join("outfit_live_body.pck"))
+	for f in DirAccess.get_files_at(BodyData.DIR):
+		bpk.add_file(BodyData.DIR + f, ProjectSettings.globalize_path(BodyData.DIR + f))
+	bpk.flush()
+	print("OUTFITS PACKED live_body")
 	quit()
 
 

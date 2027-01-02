@@ -9,6 +9,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, blend_mix, 
 uniform sampler2D col : source_color, filter_linear, repeat_disable;
 uniform sampler2D nrm : filter_linear, repeat_disable;
 uniform vec4 frame = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 cells = vec4(0.0);   // a live body: where its slope picture lies beside the colour
 uniform vec3 foot = vec3(0.0);
 uniform float sink = 0.0;          // height of the water surface on him (m above the foot origin)
 uniform float under = 0.0;         // how much of that is water (the rest, lower down, is mud or snow: stays hidden)
@@ -24,7 +25,7 @@ void vertex() {
 void fragment() {
 	vec2 uv = frame.xy + UV * frame.zw;
 	vec4 c = texture(col, uv);
-	float h = -0.5 + texture(nrm, uv).b * 3.0;
+	float h = -0.5 + texture(nrm, uv + cells.xy).b * 3.0;
 	if (c.a < 0.5 || under < 0.01 || h >= sink || h < sink - under) {
 		discard;
 	}
