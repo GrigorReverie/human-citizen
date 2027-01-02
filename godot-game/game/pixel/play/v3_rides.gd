@@ -74,7 +74,7 @@ func setup(m: Node3D, p: Node) -> void:
 func _add(e: Dictionary, at: Vector2, h: float) -> void:
 	var free: bool = e["place"] == ""
 	list.append({"id": e["id"], "kind": e["kind"], "place": e["place"], "owner": e.get("owner", ""), "spot": at, "h0": h, "at": at, "h": h,
-		"open": free, "hot": e.get("hot", false), "lent": false, "took": false, "blamed": false, "look": e.get("look", 0), "stir": 0, "node": null, "rects": []})
+		"open": free, "hot": e.get("hot", false), "lent": false, "took": false, "blamed": false, "look": e.get("look", 0), "care": null, "stir": 0, "node": null, "rects": []})
 
 
 func of_id(id: String) -> Dictionary:
@@ -150,9 +150,42 @@ func lamps() -> Array:
 	return [[p, Color(1.0, 0.80, 0.55) * main.night, 12.0, -1.0]]
 
 
-## is anything wrong with her that keeps her from running? (the breakdowns' word: then the wires only click)
-func runs(_r: Dictionary) -> bool:
-	return true
+## what wears and gives on her (VehicleCare), made when it is first asked for
+func care_of(r: Dictionary) -> VehicleCare:
+	if r["care"] == null:
+		r["care"] = VehicleCare.new(VehicleCare.kit(Truck.body_of(r["kind"])["axles"].size() * 2))
+	return r["care"]
+
+
+## would she start? (a flat battery: then the wires only click; V3Breakdowns has the part he can put right)
+func runs(r: Dictionary) -> bool:
+	return r["care"] == null or bool(care_of(r).drive()["runs"])
+
+
+## the repairs' word for her: her news, her steam and the marks where he can put his hands come from V3Breakdowns
+func _join(r: Dictionary) -> void:
+	if play.breaks == null or play.breaks.rides.has(r["id"]):
+		return
+	var b := Truck.body_of(r["kind"])
+	play.breaks.join({"who": r["id"], "care": care_of(r), "name": "The " + noun(r), "paint": VehicleKit.colours((r["node"] as Truck).recipe)[0],
+		"at": func(part: String) -> Vector3: return _part_at(r, part, b), "still": func() -> bool: return not (driving() and cur == r)})
+
+
+func _part_at(r: Dictionary, part: String, b: Dictionary) -> Vector3:
+	var hf: Vector2 = b["half"]
+	var q := Vector2(hf.x * 0.92, 0.0)                        # most of it is under the hood
+	var high: float = b["top"] * 0.5
+	var i := VehicleCare.wheel_of(part)
+	if i >= 0:
+		q = Vector2(b["axles"][i / 2], hf.y * (1.0 if i % 2 else -1.0))
+		high = b["wr"]
+	elif part in ["fuel", "spring"]:
+		q = Vector2(-hf.x * 0.5, hf.y)
+	elif part in ["body", "brakes"]:
+		q = Vector2(b["axles"][0], -hf.y)
+	var f := Vector2(cos(r["h"]), -sin(r["h"]))
+	var p: Vector2 = r["at"] + f * q.x + Vector2(-f.y, f.x) * q.y
+	return Vector3(p.x, main.ground.height_at(p.x, p.y) + high, p.y)
 
 
 func sound(n: String, vol := 1.0) -> void:
@@ -196,18 +229,26 @@ func _stream() -> void:
 		if r["node"] == null and d < SHOW_R + far:
 			_show(r)
 		elif r["node"] != null and d > HIDE_R + far and r != cur:
-			_ground(r, false)
-			r["node"].queue_free()
-			r["node"] = null
+			_gone_from(r)
 
 
 func _show(r: Dictionary) -> void:
 	var t := Truck.new()
 	t.setup(main, r["kind"], r["at"], r["h"], r["look"])
+	t.set_meta("care", care_of(r))
 	main.add_child(t)
 	r["node"] = t
+	_join(r)
 	_ground(r, true)
 	main._hf_added = true
+
+
+func _gone_from(r: Dictionary) -> void:
+	_ground(r, false)
+	if play.breaks != null:
+		play.breaks.leave(r["id"])
+	r["node"].queue_free()
+	r["node"] = null
 
 
 ## she stands there, solid to everybody / she doesn't
@@ -432,6 +473,9 @@ func _sit(r: Dictionary) -> void:
 	_hide_him(r["node"])
 	if r["hot"] and runs(r):
 		_start(r)
+	elif r["hot"]:
+		sound("ui_release", 1.4)
+		play.note("She only clicks. Her battery is flat.")
 	elif r["place"] == "" and not r["hot"]:
 		play.note("No key. The wires are under the wheel.")
 
@@ -449,6 +493,7 @@ func _hide_him(n: Node3D) -> void:
 func _start(r: Dictionary) -> void:
 	sound("rover_on", 1.0)
 	_ground(r, false)
+	_join(r)
 	body = DriveVehicle.new()
 	main.add_child(body)
 	body.start(main, r["node"])
@@ -1056,8 +1101,8 @@ func _let_go(r: Dictionary) -> void:
 func save_state() -> Dictionary:
 	var out := {}
 	for r in list:
-		if r["open"] and r["place"] != "" or r["hot"] and r["id"] != "rally" or r["took"] or r["blamed"] or int(r["stir"]) > 0 or (r["at"] as Vector2).distance_to(r["spot"]) > 0.5:
-			out[r["id"]] = {"x": r["at"].x, "z": r["at"].y, "h": r["h"], "open": r["open"], "hot": r["hot"], "lent": r["lent"], "took": r["took"], "blamed": r["blamed"], "told": r.get("told", false)}
+		if r["care"] != null and not (r["care"].faults.is_empty() and r["care"].warns.is_empty()) or r["open"] and r["place"] != "" or r["hot"] and r["id"] != "rally" or r["took"] or r["blamed"] or int(r["stir"]) > 0 or (r["at"] as Vector2).distance_to(r["spot"]) > 0.5:
+			out[r["id"]] = {"x": r["at"].x, "z": r["at"].y, "h": r["h"], "open": r["open"], "hot": r["hot"], "lent": r["lent"], "took": r["took"], "blamed": r["blamed"], "told": r.get("told", false), "care": care_of(r).state()}
 	return out
 
 
@@ -1071,9 +1116,9 @@ func load_state(d) -> void:
 		var e: Dictionary = d[id]
 		r["at"] = Vector2(float(e.get("x", r["at"].x)), float(e.get("z", r["at"].y)))
 		r["h"] = float(e.get("h", r["h"]))
+		if typeof(e.get("care")) == TYPE_DICTIONARY:
+			care_of(r).load_state(e["care"])
 		for k in ["open", "hot", "lent", "took", "blamed", "told"]:
 			r[k] = bool(e.get(k, r.get(k, false)))
 		if r["node"] != null:
-			_ground(r, false)
-			r["node"].queue_free()
-			r["node"] = null
+			_gone_from(r)

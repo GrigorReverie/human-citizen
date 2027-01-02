@@ -4,12 +4,12 @@ extends SceneTree
 ## be innitially able to start using it"). The door and the wires are played through with fingers on the screen, small and big;
 ## in, off down the road, out; the squad along; slips, heads and the owner; Rook; the keys lent; seen taking her and bringing
 ## her back; a driver waved down; saving.
-## Rules: godot --headless --fixed-fps 30 --path . -s tests/v3_rides_test.gd [-- part=take|truck|slips|owner|rook|lend|blame|lift|save]
+## Rules: godot --headless --fixed-fps 30 --path . -s tests/v3_rides_test.gd [-- part=take|truck|slips|owner|rook|lend|blame|lift|save|own]
 ## Stills: xvfb-run -a -s "-screen 0 1200x2600x24" godot --rendering-driver opengl3 --resolution 1179x2556 --fixed-fps 30 ... -- part=take shots=<dir> dpr=3
 var main
 var w                                  # V3Rides
 var b                                  # RideBench
-var parts := ["take", "truck", "slips", "owner", "rook", "lend", "blame", "lift", "save"]
+var parts := ["take", "truck", "slips", "owner", "rook", "lend", "blame", "lift", "save", "own"]
 var part := ""
 var shots := ""
 var dpr := "1"
@@ -19,8 +19,8 @@ var step := 0
 var t0 := 0
 var q := {}
 var r := {}
-const AT := {"take": "134,-13", "truck": "139,-20", "slips": "86,-9", "owner": "134,-13", "rook": "86,-9", "lend": "134,-13", "blame": "134,-13", "lift": "110,-14", "save": "290,-82"}
-const OF := {"take": "h_tools", "truck": "h_trader", "slips": "h_crates", "owner": "h_tools", "rook": "h_crates", "lend": "h_tools", "blame": "h_tools", "lift": "h_tools", "save": "x_drums"}
+const AT := {"take": "134,-13", "truck": "139,-20", "slips": "86,-9", "owner": "134,-13", "rook": "86,-9", "lend": "134,-13", "blame": "134,-13", "lift": "110,-14", "save": "290,-82", "own": "52,8"}
+const OF := {"take": "h_tools", "truck": "h_trader", "slips": "h_crates", "owner": "h_tools", "rook": "h_crates", "lend": "h_tools", "blame": "h_tools", "lift": "h_tools", "save": "x_drums", "own": "rally"}
 
 func ok(c: bool, what: String) -> void:
 	print(("PASS " if c else "FAIL ") + part + ": " + what)
@@ -680,4 +680,74 @@ func _save() -> void:
 		3:
 			if s() > 0.6:
 				ok(r["hot"] and (r["at"] as Vector2).distance_to(q["at"]) < 0.1 and r["node"] != null, "back where he left her, and she starts")
+				end()
+
+## his own rally car: open, runs, goes sideways on the handbrake; then her battery dies and he finds out why
+func _own() -> void:
+	match step:
+		0:
+			ok("p:ride:in" in ids(), "open to him: %s" % [ids()])
+			w.care_of(r).chance = false
+			w.press("ride:in")
+			go(1)
+		1:
+			if w.driving():
+				ok(true, "she starts at once")
+				q["slide"] = 0.0
+				q["from"] = r["at"]
+				go(2)
+			elif s() > 12.0:
+				ok(false, "she does not start")
+				end()
+		2:
+			if s() < 5.0:
+				along(1.0)
+			else:
+				along(0.2, 40.0)
+				if s() < 5.6 and not main.hud.held("p:ride:brake"):
+					main.hud._down(5, main.hud._find("p:ride:brake")["c"])
+				elif s() > 5.6 and main.hud.held("p:ride:brake"):
+					main.hud._up(5, main.hud._find("p:ride:brake")["c"])
+				q["slide"] = maxf(q["slide"], w.body.slide)
+				if q["slide"] > 0.5:
+					snap("drift")
+			if s() > 8.0:
+				stick(Vector2.ZERO)
+				ok((r["at"] as Vector2).distance_to(q["from"]) > 30.0, "drove %.0f m" % (r["at"] as Vector2).distance_to(q["from"]))
+				ok(q["slide"] > 0.3, "she slides on the handbrake (%.2f)" % q["slide"])
+				go(3)
+		3:
+			w.body.body.vel = Vector2.ZERO
+			if s() > 0.5:
+				w.press("ride:out")
+				w.care_of(r).give("battery")
+				go(4)
+		4:
+			if s() > 2.5:
+				ok(main.captain.visible, "he is out")
+				ok(not w.runs(r), "a flat battery")
+				near_him(Vector2(w._part_at(r, "battery", Truck.body_of("rally")).x, w._part_at(r, "battery", Truck.body_of("rally")).z) + Vector2(1.6, 0))
+				ok(main.play.breaks.markers().any(func(m): return String(m["key"]).begins_with("brk_rally_battery")), "a mark where he can mend her")
+				snap("flat")
+				w.press("ride:in")
+				go(5)
+		5:
+			if w.cur == r and not main.auto_busy():
+				ok(not w.driving(), "she only clicks")
+				w.press("ride:out")
+				w.care_of(r).mend("battery", 0.8, false)
+				go(6)
+			elif s() > 12.0:
+				ok(false, "never got in")
+				end()
+		6:
+			if s() > 2.5:
+				w.press("ride:in")
+				go(7)
+		7:
+			if w.driving():
+				ok(true, "mended, she starts")
+				end()
+			elif s() > 12.0:
+				ok(false, "mended, but she does not start")
 				end()

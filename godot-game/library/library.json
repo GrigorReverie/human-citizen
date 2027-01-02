@@ -13702,6 +13702,26 @@
 "files": "pixel/play/v3_encounters.gd pixel/library/road_kits.gd"
 },
 {
+"id": "vehiclecare",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Breakdowns",
+"does": "What a vehicle is made of and how it wears, warns and gives up, in a crash or by chance, and what that costs her in speed, brakes and steering. Any number of wheels, any choice of parts",
+"todo": "",
+"files": "pixel/library/vehicle_care.gd pixel/play/v3_breakdowns.gd"
+},
+{
+"id": "handsbench",
+"shelf": "Doing things",
+"state": "ready",
+"from": "v3",
+"name": "Hands-on work",
+"does": "A window in which he works on something with his fingers: turn, pull, scrub, pour, tighten. Ship systems and vehicles use it, and a job can be played alone, like a lock or a wire. A new job is one small class",
+"todo": "",
+"files": "pixel/bench/hands_bench.gd pixel/bench/ship_job.gd pixel/bench/ship_jobs.gd pixel/bench/vehicle_jobs.gd pixel/ui/ship_bench_view.gd"
+},
+{
 "id": "seats",
 "shelf": "Vehicles",
 "state": "work",

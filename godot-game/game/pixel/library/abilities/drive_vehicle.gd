@@ -66,8 +66,8 @@ func start(m, t: Truck) -> void:
 	if not truck.driven:
 		truck.start()
 	care = truck.get_meta("care") if truck.has_meta("care") else null
-	if care == null and ResourceLoader.exists("res://pixel/library/vehicle_care.gd"):
-		care = load("res://pixel/library/vehicle_care.gd").new(truck.recipe)
+	if care == null:
+		care = VehicleCare.new(VehicleCare.kit(body.wheels.size()))
 		truck.set_meta("care", care)
 	ride = WaterRide.new(main, self, String(VehicleKind.of(kind)["frame"]))
 	_solids(false)
@@ -133,7 +133,7 @@ func step(delta: float, stick: Vector2, hand := false) -> void:
 	_ground_marks(delta)
 	_hit_t -= delta
 	if care != null and body.speed() > 0.3:
-		care.roll(body.speed() * delta, float(body.wheels[0].g.get("rough", 0.0)), body.cargo, delta)
+		care.roll(body.speed() * delta, float(body.wheels[0].g.get("rough", 0.0)), clampf(absf(ask[0]) + body.cargo / 14000.0, 0.0, 1.0), delta)
 
 
 ## the water takes its share of her weight, holds her back and carries her along

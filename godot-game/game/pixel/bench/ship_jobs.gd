@@ -235,6 +235,7 @@ class LifeSupport extends ShipJob:
 	var held := 0.0
 
 	func slot_at() -> Vector2: return Vector2(146, 56)
+	func moves() -> bool: return true
 	func bad() -> String: return "Clogged filter"
 	func task() -> String: return "Rub the dust off the vent"
 

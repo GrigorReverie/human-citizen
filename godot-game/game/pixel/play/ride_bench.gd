@@ -1,19 +1,12 @@
 class_name RideBench
-extends RefCounted
-## The window his hands work in at somebody else's truck: the door's lock, then the wires under the wheel (RideJobs), in the
-## same frame as the ship's machines (ShipBenchView). V3Rides owns one. It has no page before or after the work: a word when
-## it is done and it closes by itself.
+extends HandsBench
+## The window his hands work in at somebody else's truck: the door's lock, then the wires under the wheel (RideJobs). A job by
+## itself (HandsBench.play) with no page before or after it: a word when it is done and it closes. What is its own is the noise:
+## every slip is heard, and V3Rides knows by whom. V3Rides owns one.
 
 var w                                 # V3Rides
-var view: RideBenchView
 var ride := {}                        # which vehicle (V3Rides.list entry)
 var what := ""                        # lock | wires
-var mode := ""                        # "" closed | work
-var job: ShipJob
-var swap := {}                        # (the ship's parts: never here)
-var line := ""
-var warn := 0.0
-var t := 0.0
 var noise := 0.0                      # 0..1 how much he is being heard just now
 var _won := 0.0
 
@@ -23,97 +16,67 @@ func _init(rides) -> void:
 	view = RideBenchView.new(self)
 
 
-func on() -> bool:
-	return mode != ""
+func hud():
+	return w.main.hud
 
 
-func s() -> Dictionary:
-	return {"icon": "lock" if what == "lock" else "bolt", "name": "Driver's door" if what == "lock" else "Under the wheel"}
+func icon() -> String:
+	return "lock" if what == "lock" else "bolt"
+
+
+func sound(n: String, vol := 1.0) -> void:
+	w.sound(n, vol)
 
 
 func open(r: Dictionary, which: String) -> void:
 	ride = r
 	what = which
-	job = RideJobs.make(which, r["kind"], r["node"].recipe if r["node"] != null else {})
-	line = job.task()
-	warn = 0.0
 	noise = 0.0
 	_won = 0.0
-	mode = "work"
-	w.sound("ui_open")
-	view.fresh()
-
-
-func close() -> void:
-	if mode == "":
-		return
-	mode = ""
-	job = null
-	view.shut()
+	play(RideJobs.make(which, r["kind"], r["node"].recipe if r["node"] != null else {}), "Driver's door" if which == "lock" else "Under the wheel")
 
 
 func back() -> void:
-	w.sound("ui_close")
-	close()
+	super()
 	w.left_it()
 
 
 func tick(dt: float) -> void:
+	noise = maxf(0.0, noise - dt * 0.05)
+	var said := warn > 0.0
+	super(dt)
 	if mode == "":
 		return
-	t += dt
-	job.t += dt
-	job.flash = maxf(0.0, job.flash - dt)
-	noise = maxf(0.0, noise - dt * 0.05)
-	if warn > 0.0:
-		warn -= dt
-		if warn <= 0.0:
-			line = job.task()
-	_hear(func(): job.tick(minf(dt, 0.05)))
-	if mode != "" and job.done:
+	if said and warn <= 0.0:
+		line = job.task()
+	if job.done:
 		_won += dt
 		if _won > (1.1 if what == "wires" else 0.45):
 			close()
 			w.worked(ride, what)
 
 
+func down(p: Vector2, i := 0) -> void:
+	if mode == "work" and not job.done:
+		super(p, i)
+
+
+func move(p: Vector2) -> void:
+	if mode == "work" and not job.done:
+		super(p)
+
+
 ## whatever he does may make a noise
-func _hear(f: Callable) -> void:
-	var n := job.slips
-	f.call()
-	for e in job.sounds:
-		w.sound(e[0], e[1])
-	job.sounds.clear()
-	if job.says != "":
-		line = job.says
-		job.says = ""
-	if job.slips > n:
-		warn = 1.8
-		Input.vibrate_handheld(30)
+func _listen(before: int) -> void:
+	super(before)
+	if job != null and job.slips > before:
 		noise = minf(1.0, noise + job.loud * 0.34)
 		w.heard(ride, job.loud)
 
 
-func down(p: Vector2, i := 0) -> void:
-	if not job.done:
-		_hear(func(): job.down(p, i))
-
-
-func move(p: Vector2) -> void:
-	if not job.done:
-		_hear(func(): job.move(p))
-
-
-func up() -> void:
-	_hear(func(): job.up())
-
-
-func steps() -> Array:
-	return [job.step, job.of]
-
-
-func verdict() -> String:
-	return ""
+## (no page with a mark for it: she opens, or she runs)
+func _finish() -> void:
+	pass
 
 
 class RideBenchView extends ShipBenchView:

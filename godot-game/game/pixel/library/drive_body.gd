@@ -285,7 +285,7 @@ func step(dt: float, gas: float, brake: float, hand: float, want: float, ground:
 			w.rolled += w.om * wr * t
 			# what the ground takes: rolling, and ploughing through what it has sunk into
 			var sp := sqrt(u * u + l * l) + 1e-6
-			var R := Fz * (float(g["roll"]) + (float(drags[i]) if i < drags.size() else 0.0) + float(g["cling"]) * w.dig * clampf(sp / 1.1, 0.25, 1.0) + float(g["thick"]) * sp * 0.1) * tanh(sp / 0.4) / sp
+			var R := Fz * (float(g["roll"]) * (float(drags[i]) if i < drags.size() else 1.0) + float(g["cling"]) * w.dig * clampf(sp / 1.1, 0.25, 1.0) + float(g["thick"]) * sp * 0.1) * tanh(sp / 0.4) / sp
 			var X := Fx - R * u
 			var Y := Fy - R * l * 0.6
 			var fx := X * cd - Y * sd

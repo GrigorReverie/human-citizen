@@ -12,8 +12,6 @@ static func make(what: String, kind: String, recipe := {}) -> ShipJob:
 	var j = Lock.new() if what == "lock" else Wires.new()
 	j.hard = 0 if int(VehicleKind.of(kind)["lock"]) < 2 else 1
 	j.paint = VehicleKit.colours(recipe if not recipe.is_empty() else VehicleKit.another(kind))[0]
-	j.live = true
-	j.begin()
 	return j
 
 
