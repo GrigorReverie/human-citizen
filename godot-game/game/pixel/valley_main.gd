@@ -982,7 +982,8 @@ func _shared(delta: float) -> void:
 			_bits_look = 1.1
 			bits.shares = mood.lands(Vector3(_want_mid.x, 0, _want_mid.y))
 		var gs: Vector2 = pixel.low_size() if pixel != null else Vector2(9, 16)
-		bits.follow(_want_mid, rig.size, float(gs.x) / maxf(gs.y, 1.0), wind, _wind_t, delta, walk_in != null and walk_in.cave_fade() > 0.6 or aloft.out_k > 0.9)
+		# (the camera's own size: in flight it sees two to three times as far as rig.size says)
+		bits.follow(_want_mid, rig.camera.size, float(gs.x) / maxf(gs.y, 1.0), wind, _wind_t, delta, walk_in != null and walk_in.cave_fade() > 0.6 or aloft.out_k > 0.9, in_air())
 	var push := []
 	if ship and not _parked:
 		var alt := flight.alt
