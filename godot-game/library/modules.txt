@@ -5,6 +5,7 @@
 land | Land and nature | ready | v3 | Land from regions | Height, ground kinds, plants, rocks and trees from a region table and a seed | | pixel/pixel_ground.gd pixel/wide/wide_map.gd pixel/wide/wide_land.gd
 plants | Land and nature | ready | v3 | Living plants | Grass and brush that sway, bend under feet and wheels and grow back | | pixel/plants
 critters | Land and nature | ready | v3 | Wild animals | Birds and grazers that feed, notice you and flee | More kinds for each biome | pixel/critters.gd
+ropes | Land and nature | ready | v3 | Ropes and cables | Any rope, cord or cable along a list of points, lit by the light that reaches it, with a loose coil for its end | | pixel/fx/rope_line.gd pixel/fx/rope.gdshader
 weather | Land and nature | ready | v3 | Weather | Wind, dust storm, rain and fog that ease in and out and change what you can see | | world/weather.gd pixel/play/v3_storm.gd pixel/play/v3_rain.gd
 surface | Land and nature | work | v3 | Surfaces and water | Wading, mud, wet clothes, slipping, dust and prints by ground kind | Creek and pool are still named in it | pixel/play/v3_surface.gd pixel/play/v3_ground.gd pixel/trail_map.gd
 daynight | Land and nature | work | v2 | Day and night | One clock, a day in 32 minutes, sun and lamps follow it | Needs the pixel light to follow it | systems/day_cycle.gd

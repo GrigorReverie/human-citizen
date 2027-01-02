@@ -13,7 +13,7 @@ uniform float mixk = 1.0;
 uniform vec4 area = vec4(0.0, 0.0, 1.0, 1.0);      // x0, z0, width, depth (m)
 uniform float amt = 0.0;                           // the walk-in fade
 uniform float floor_y = 0.0;                       // the cave's base floor
-uniform float him = 0.0;                           // unused spare
+uniform vec3 him_at = vec3(0.0, -999.0, 0.0);      // where he stands
 uniform sampler2D cut_col : filter_nearest, repeat_disable;     // the cave's cutaway picture (alpha) ...
 uniform sampler2D cut_nh : filter_nearest, repeat_disable;      // ... and its heights (b)
 uniform vec4 cut_rect = vec4(0.0);                 // its place in the atlas (0..1)
@@ -44,10 +44,14 @@ vec3 cave_point(vec2 uv, mat4 ip, mat4 iv) {
 			break;
 		}
 		vec3 d = p - f.xyz;
-		d -= back * dot(d, back);
+		float front = dot(d, back);
+		d -= back * front;
 		float up = d.y / max(1.0 - back.y * back.y, 0.05);
 		float side = length(d - vec3(0.0, 1.0, 0.0) * up + back * back.y * up);
-		if (f.w < 10.0 && up > 0.12 && up < f.w && side < 0.30) {
+		// (01-01: rock in front of one of the crew is what shows there, not them: a pale upright box stood round each one
+		// behind a wall. He himself always shows)
+		bool hid = front - up * back.y > 0.2 && distance(f.xyz, him_at) > 0.5;
+		if (f.w < 10.0 && up > 0.12 && up < f.w && side < 0.30 && !hid) {
 			return f.xyz + vec3(0.0, up, 0.0);
 		}
 	}

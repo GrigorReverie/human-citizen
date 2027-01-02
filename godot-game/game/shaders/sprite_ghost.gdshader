@@ -15,6 +15,9 @@ uniform float push = 0.7;        // the sprite's own push toward the camera, so 
 uniform float slack = 0.08;      // things less than this in front of him (the ground at his feet) do not count
 uniform sampler2D nrm : filter_linear, repeat_disable;   // b = height on him: what is sunk (water, snow) shows no ghost
 uniform float sink = 0.0;
+// Grigor 01-01, a picture of the crew behind the rock in a dark cave: pale grey shapes, brighter than anything there.
+uniform float cave_keep = 0.25;  // how much of the ghost is left in a cave's dark (the captain keeps more: cs._gmat)
+global uniform vec4 wi_t;        // y = the cave's dark, 0..1 (walk_in.gd)
 
 void vertex() {
 	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
@@ -30,5 +33,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = ghost.rgb;
-	ALPHA = strength;
+	ALPHA = strength * mix(1.0, cave_keep, clamp(wi_t.y, 0.0, 1.0));
 }
