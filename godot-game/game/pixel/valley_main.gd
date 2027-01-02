@@ -117,6 +117,7 @@ var grass: LongGrass = null    # the long grass round the view (pixel/plants/gra
 var trail: TrailMap = null     # tracks + run-over plants (pixel/trail_map.gd)
 var _foot_d := 0.0
 var _foot_t := 0.0             # when his last print was laid (trail.now)
+var trial: BodyTrial = null      # the live body's test yard (pixel/play/body_trial/, 01-02; link trial=1), never in the game itself
 var footfall: V3Steps = null     # what each step presses into and throws up (pixel/play/v3_steps.gd)
 var _foot_side := 1.0
 var _foot_last := Vector3.INF
@@ -258,6 +259,12 @@ func _ready() -> void:
 	cs._gmat.set_shader_parameter("ghost", Color(0.86, 0.93, 1.0))
 	cs._gmat.set_shader_parameter("strength", 0.42)
 	cs._gmat.set_shader_parameter("cave_keep", 0.6)
+	if opts.get("trial", "0") == "1":
+		rig.zoom_min = 5.5
+		if not opts.has("zoom"):
+			rig._goal = 11.0
+			rig.size = 11.0
+		_trial_start.call_deferred()
 	lights = MovingLights.new()
 	lights.main = self
 	add_child(lights)
@@ -417,6 +424,14 @@ func _ready() -> void:
 	call_deferred("_unstick_late")
 
 
+func _trial_start() -> void:
+	while not BodyData.here():
+		await get_tree().create_timer(0.2).timeout
+	trial = BodyTrial.new()
+	add_child(trial)
+	trial.setup(self)
+
+
 func _unstick_late() -> void:
 	# after the save's own deferred placing (the parked ship) has run
 	await get_tree().process_frame
@@ -526,6 +541,8 @@ func _read_opts() -> void:
 			opts[kv[0]] = kv[1].uri_decode()
 	if has_meta("opts"):
 		opts.merge(get_meta("opts"), true)
+	if opts.get("trial", "0") == "1":
+		opts.merge({"hud": "0", "save": "0", "new": "1", "wx": "0", "welcome": "0", "traffic": "0", "time_run": "0", "t": "9.5", "blow": "0.3", "fps": "60", "idle": "0"}, true)
 	CityStreet.opts_for(opts)
 	# flight steps by hand (default); scripted test runs keep the old automatic flow unless they ask for steps=1
 	steps = opts.get("steps", "0" if get_tree().get_script() != null else "1") == "1"
@@ -2258,6 +2275,9 @@ func _seat_tick(delta: float) -> void:
 
 # ------------------------------------------------------------------ walking
 func _walk(delta: float) -> void:
+	if trial != null:
+		trial.walk(delta)
+		return
 	if opts.get("dbg", "0") == "1" and Engine.get_process_frames() % 30 == 0:
 		var sp: Vector2 = rig.camera.unproject_position(captain.global_position)
 		var p0: Vector2 = rig.camera.unproject_position(Vector3(0, 0, 0))

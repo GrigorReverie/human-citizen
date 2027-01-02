@@ -45,6 +45,10 @@ uniform float rained = 0.0;
 uniform vec3 snow_in = vec3(0.0);
 uniform vec2 snow_line = vec2(0.0);              // caked on everyone but the captain: up to x m, how thick
 varying vec3 at_w;
+// a live body (people/body): its slope and part pictures lie beside the colour in one picture (xy, zw = how far), and the
+// drawn line round him and where one thing lies over another is laid here, one art pixel wide
+uniform vec4 cells = vec4(0.0);
+uniform float lines = 0.0;
 
 const int LANE[16] = int[](0, 0, 0, 0, 3, 4, 3, 4, 3, 4, 1, 2, 1, 2, 1, 2);
 // how bright each kind of surface is in the painting, so a tint keeps the painted shading and lines
@@ -90,7 +94,7 @@ void fragment() {
 #ifdef PLAIN                            // (pixel/app_start.gd)
 	ALBEDO = c.rgb * 0.8;
 #else
-	vec3 t = texture(nrm, uv).rgb;
+	vec3 t = texture(nrm, uv + cells.xy).rgb;
 	vec2 nxy = t.xy * 2.0 - 1.0;
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(nxy, nz, 0.0)).xyz);
@@ -116,8 +120,8 @@ void fragment() {
 	vec3 base = c.rgb;
 	float wet = 0.0;
 	if (has_prt > 0.5) {
-		vec3 p = texture(prt, uv).rgb;
-		vec2 pl = texture(prt_lin, uv).rg;
+		vec3 p = texture(prt, uv + cells.zw).rgb;
+		vec2 pl = texture(prt_lin, uv + cells.zw).rg;
 		int b = int(round(p.b * 255.0));
 		int pid = b / 16;
 		int cls = b - pid * 16;
@@ -227,6 +231,28 @@ void fragment() {
 		base = mix(base, vec3(0.79, 0.87, 1.0) * (0.85 + 0.15 * vnoise(hs * 0.3)), sk * 0.9);
 	}
 	vec3 wp = foot + vec3(0.0, h, 0.0);
+	if (lines > 0.0) {
+		vec2 px = 1.0 / vec2(textureSize(col, 0));
+		float edge = 0.0;
+		float inner = 0.0;
+		int me = int(round(texture(prt, uv + cells.zw).b * 255.0));
+		for (int i = 0; i < 4; i++) {
+			vec2 d = px * (i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0));
+			if (texture(col, uv + d).a < 0.5) {
+				edge = max(edge, i == 3 ? 0.35 : 1.0);         // (the top edge catches the light)
+			} else {
+				// who lies behind? seen from above at a fixed slant, a row higher means so much higher or so much further back
+				float rise = (texture(nrm, uv + cells.xy + d).b - t.b) * 3.0;
+				float flat_on = float(i == 2 ? -1 : i == 3 ? 1 : 0) * lines;
+				inner = max(inner, smoothstep(0.07, 0.13, rise * -1.0 - 0.0 + flat_on) * (i < 2 ? 0.8 : 0.0));
+				int it = int(round(texture(prt, uv + cells.zw + d).b * 255.0));
+				if (it % 16 != me % 16 && i != 3) {
+					inner = max(inner, 0.45);
+				}
+			}
+		}
+		base *= mix(vec3(1.0), vec3(0.42, 0.38, 0.46), max(edge * 0.75, inner * 0.55));
+	}
 	vec3 lit = base;
 	if (indoor < 0.5) {
 		float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);

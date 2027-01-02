@@ -139,6 +139,49 @@ var _shadow: MeshInstance3D
 var _smat: ShaderMaterial
 
 
+## a live body instead of the drawn sheets (people/body, trial 2027-01-02): null = the sheets, as ever. Everything that picks
+## his moves, wets, wounds, shades and hides him stays the same; only the picture is made on the spot
+var live: LiveBody = null
+
+
+func go_live(on: bool, look: Array = []) -> void:
+	if on == (live != null):
+		return
+	if on:
+		live = LiveBody.new()
+		add_child(live)
+		live.wear(look if not look.is_empty() else Wardrobe.LOOKS["own"])
+		_quads["~live"] = QuadMesh.new()
+	else:
+		live.queue_free()
+		live = null
+	_told = {}
+	for m in [_mat, _umat, _gmat]:
+		m.set_shader_parameter("cells", live.cells if live != null else Vector4.ZERO)
+	_mat.set_shader_parameter("lines", 1.0 if live != null else 0.0)
+
+
+func _live_frame(mv: String) -> void:
+	var sh: Dictionary = _sheet.get(mv, _sheet["idle"])
+	var n := float(sh["n"])
+	var t := _t
+	if mv.begins_with("idle") or mv.begins_with("kneel") and not mv.begins_with("kneelin"):
+		t = fposmod(t, 2.0 * n - 2.0)
+		t = t if t < n - 1.0 else 2.0 * n - 2.0 - t
+	var ph := clampf(t / maxf(n - 1.0, 1.0), 0.0, 0.9999) if _once != "" else fposmod(t / n, 1.0)
+	if _once != "" and _rev:
+		ph = 0.9999 - ph
+	var now := Engine.get_process_frames()
+	if now != _live_f:
+		var dt := get_process_delta_time()
+		_live_f = now
+		live.step(dt, global_position, facing, mv, ph, _speed)
+
+
+var _live_f := -1
+var _speed := 0.0
+
+
 func _ready() -> void:
 	_sheet = _packed_sheets()
 	_mat = ShaderMaterial.new()
@@ -958,6 +1001,7 @@ func soak_line(line: float, wet: float, dirt_h: float, dirt: float, rain := 0.0)
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
+	_speed = speed
 	if speed > 0.4 and shown and is_inside_tree():
 		walkers[get_instance_id()] = [global_position, speed, Time.get_ticks_msec()]
 	elif not walkers.is_empty():
@@ -1220,6 +1264,11 @@ func show_frame() -> void:
 	var mv := _name_of(_once if _once != "" else move)
 	if thin and lean and _shown_mv != "" and not in_picture():
 		return
+	if live != null:
+		_shown_mv = mv
+		_live_frame(mv)
+		_show_live(mv)
+		return
 	mv = _here(mv)
 	_shown_mv = mv
 	_let_go(mv)
@@ -1271,6 +1320,40 @@ func show_frame() -> void:
 		# standing in water or mud: the shadow lies on top of it, and a swimmer's is lost in the water
 		_shadow.global_position.y -= position.y
 		_shadow.visible = sink < 0.8
+	_tell_all(mv, tex, fr, foot, pu)
+
+
+## the live body's own small picture, laid on the game's pixel grid one to one
+func _show_live(mv: String) -> void:
+	var pu := push + water_sink * 0.6 + (1.0 if water_sink > 1.0 else 0.0) + snow_in.y * 1.75
+	var cam_basis := _cam_basis()
+	var foot := global_position
+	var low := Vector2(get_viewport().get_visible_rect().size) if not is_inside_tree() else Vector2(get_viewport().size) * get_viewport().scaling_3d_scale
+	low = low.floor()
+	var texel := (camera.size if camera != null and is_instance_valid(camera) else 12.0) / maxf(low.y, 1.0)
+	var off2 := live.aim(cam_basis, foot, texel, fmod(low.x, 2.0) * 0.5, fmod(low.y, 2.0) * 0.5)
+	var q: QuadMesh = _quads["~live"]
+	var size := Vector2.ONE * live.cell * texel
+	if q.size != size:
+		q.size = size
+	var at := Transform3D(cam_basis, foot + cam_basis.x * off2.x + cam_basis.y * off2.y)
+	for mi in [_sprite, _ghost]:
+		if mi.mesh != q:
+			mi.mesh = q
+		mi.global_transform = at
+	_sprite.visible = shown
+	_ghost.visible = shown and ghost_on
+	_hol.visible = false
+	var tex := [live.picture(), live.picture(), live.picture()]
+	_place_shadow("~live", live.shade_sheet(), tex[0], Vector4(0.5, 0.5, 0.5, 0.5), foot + live.under, cam_basis)
+	if position.y < -0.02 and _shadow.visible:
+		_shadow.global_position.y -= position.y
+		_shadow.visible = sink < 0.8
+	_tell_all("~live", tex, live.frame, foot, pu + live.front)
+
+
+## the materials learn what changed
+func _tell_all(mv: String, tex: Array, fr: Vector4, foot: Vector3, pu: float) -> void:
 	# only what changed is told (12-30): each word to a material sends its whole block to the graphics card again
 	var fresh: bool = not lean or _told.get("mv", "") != mv or _told.get("tex") != tex[0]
 	if fresh:
@@ -1383,6 +1466,8 @@ func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot
 			perp = -perp
 		side = right.lerp(perp, clampf((rl - 0.05) / 0.3, 0.0, 1.0)).normalized()
 	right = side
+	if live != null:
+		live.shade(right, run, cos_e)
 	if pp_on and sunlit > 0.5 and is_visible_in_tree():      # (Grigor 12-23 NOTE: a shadow and no npc = someone hidden indoors still offered his outline)
 		pp_cands.append([get_instance_id(), foot, col, fr, sh, k])
 		if pp_slot.has(get_instance_id()):
