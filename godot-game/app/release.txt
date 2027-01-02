@@ -1,2 +1,2 @@
 Change the line below and push: a new iPhone app is built from that commit and, once Apple's key and app entry exist, sent to TestFlight.
-App: the rover floats and drives like a boat; vehicles break down and are mended by hand (01-02, from the app thread)
+App: the rally car and the new vehicles, breaking in and hotwiring, vehicles that react to the ground (01-02, from the app thread)
