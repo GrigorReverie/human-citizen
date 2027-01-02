@@ -136,6 +136,9 @@ func tick(dt: float) -> void:
 ## a tab has little room: the place's own page always, then what is his and what makes this place look like itself (rooms, ships,
 ## camp, a building style, a land), then the common town kit, then the small ones, as long as they fit
 func _fit(wanted: Dictionary, at: String) -> void:
+	if main.city != null and not main.city._fine.is_empty():          # (the city street's own fine pictures take the room)
+		wanted.clear()
+		return
 	var sum := 0.0
 	var line := wanted.keys()
 	var styled := line.any(func(n): return String(n).begins_with("look_"))        # (a town with a style of its own: not open desert)

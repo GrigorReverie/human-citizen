@@ -339,7 +339,7 @@ func _fine_tick(delta: float) -> void:
 		var need: Array = ["look_city", "look_city_ground"] if level == "" else ["city_cut", "look_city", "look_city_ground"]
 		if not AppBuild.on() and (_wait > 0.0 or not main.pieces.street or main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false))):
 			need = []                          # first the desert's pictures go, then these come: never both held
-			_wait = maxf(_wait - delta, 0.0)
+			_wait = maxf(_wait - delta, 0.0) if main.pieces.street else 0.6      # (counted from when they were told to go)
 		for n in need:
 			if _fine.has(n):
 				continue

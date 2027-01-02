@@ -2560,7 +2560,8 @@ func _solid_still(p: Vector3) -> bool:
 	for r in scatter.solids:
 		if r.has_point(Vector2(p.x, p.z)):
 			return true
-	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
+	# (on a rope he climbs over the cliff's own blocks: they are the cliff)
+	if play != null and play.props != null and not (play.ground != null and play.on("ground") and (rover == null or not rover._checking) and not play.ground.rope_near(p).is_empty()) and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
 	if ground.planet != null and ground.planet.sights.barred(p.x, p.z):
 		return true                       # lava, boiling mud
