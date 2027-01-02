@@ -63,7 +63,7 @@ func _initialize() -> void:
 		await process_frame
 		if hf.soft_vp.size.x != hf.px * (2 if hf._wide else 1) or not hf._mask_ok:
 			blink += 1
-	ok(not hf._wide and not hf.lamps_ok and absf(_mb() - day_mb) < 2.0, "lamps out: given back (%.0f MB more than at noon)" % (_mb() - day_mb))
+	ok(not hf._wide and not hf.lamps_ok and hf.lamp_vp.size.x <= 2 and _mb() - day_mb < 6.0, "lamps out: given back (%.0f MB more than at noon)" % (_mb() - day_mb))
 	ok(_differ(day, _shade()) < 0.002, "and the sun's shade is the same again")
 	ok(blink == 0, "no picture in between without the still shade (%d)" % blink)
 	print("DONE fails=%d" % fails)

@@ -7,7 +7,8 @@ var main
 var f := 0
 var prev: Image
 var counts := []
-var o := {"save": "0", "t": "9.8", "at": "1081,156", "zoom": "49", "hud": "0", "crit": "0"}
+var o := {"save": "0", "t": "9.8", "at": "1081,156", "zoom": "49", "hud": "0", "crit": "0", "wx": "0",
+	"bits": "0", "treewind": "0", "grass": "0"}      # still air: plants moving in the wind are not what is counted
 func _initialize():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("opts="):

@@ -5,6 +5,7 @@ Runs every Version 3 test on a cloud computer, a few at a time, without drawing 
 which passed, which failed, which hung, and every script error the game printed on the way, also in tests that passed.
 Undrawn, a game second takes a tenth of a second, so what waits for a finger held for a real half second fails: what
 fails is run again at the pace of a real clock, still undrawn, and what fails then a last time drawn.
+Tests that judge the picture itself (SEEN) are only run drawn.
 "passes" = in one of those three. Work on a copy of the game while it runs (--game), or a half-made change fails tests.
 
   python3 tools/health_check.py [--out /tmp/health.json] [--before old.json] [--jobs 4] [--limit 240] [name ...]
@@ -19,6 +20,9 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get("GODOT", "godot")
 OURS = re.compile(r"PlaySave|pixel_valley\.tscn|res://pixel/")
 SLOW = {"play_job_run_test": 3, "v3_job_book_test": 2, "v3_road_drive_test": 3, "v3_storm_test": 2, "v3_rain_test": 2, "play_save_test": 2}      # times the limit
+# they judge the picture itself: undrawn it is all black, and a black picture passed v3_sun_fade_test for days
+SEEN = ["app_notes_test", "feet_ground_test", "sights_test", "v3_globe_flight_test", "v3_globe_height_test", "v3_lamp_memory_test",
+        "v3_mover_flicker_test", "v3_ship_ramp_test", "v3_ship_slope_test", "v3_sun_fade_test", "v3_wide_fade_test"]
 # (nothing to do with the game: no sound card here)
 QUIET = re.compile(r"ERR_CANT_OPEN|status < 0|audio|ALSA", re.I)
 
@@ -116,10 +120,13 @@ def main():
     def save():
         json.dump(res, open(a.out, "w"), indent=1)
 
-    todo = jobs
+    seen = [j for j in jobs if j[0].split()[0] in SEEN]
+    todo = [j for j in jobs if j not in seen]
     for how, at_once, limit in [(FAST, a.jobs, a.limit), (CLOCK, a.jobs, a.limit * 2), (DRAWN, max(1, a.jobs // 2), a.limit * 3)]:
-        if not todo or (a.once and how != FAST):
-            break
+        if how == DRAWN:
+            todo = (todo if not a.once else []) + seen
+        if not todo or (a.once and how == CLOCK):
+            continue
         print("-- %s: %d" % (["fast, undrawn", "real clock, undrawn", "drawn"][how], len(todo)), flush=True)
         with concurrent.futures.ThreadPoolExecutor(at_once) as ex:
             for f in concurrent.futures.as_completed([ex.submit(run, j, limit, how) for j in todo]):
