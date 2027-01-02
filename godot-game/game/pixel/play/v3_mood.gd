@@ -114,7 +114,9 @@ func _process(delta: float) -> void:
 	_ground_heat(view, p)
 	var thin: float = high * open * (1.0 - 0.85 * dust)
 	_draw(Vector2(float(now["veil"]) * (1.0 - 0.5 * night) * thin, frost), p, view, night)
-	_lay(Vector2(float(now["mist"]) * (1.0 - fog), float(now["blown"]) * (1.0 - wet) * (1.0 - smoothstep(50.0, 120.0, view))) * thin, p, view, night)
+	# (01-02, Grigor's recording hovering at 123 m over the forest: "Something weird going on with shadows": from the air the
+	# drifting mist reads as bluish shade sliding under the trees; it lies low, so it is for the view on foot and from low)
+	_lay(Vector2(float(now["mist"]) * (1.0 - fog) * (1.0 - smoothstep(55.0, 100.0, view)), float(now["blown"]) * (1.0 - wet) * (1.0 - smoothstep(50.0, 120.0, view))) * thin, p, view, night)
 
 
 func _air() -> float:
