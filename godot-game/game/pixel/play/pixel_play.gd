@@ -46,6 +46,7 @@ var world: V3World
 var combat: V3Combat
 var story: V3Story             ## conversations with something at stake, the captain's traits and skills (12-29)
 var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
+var rides: V3Rides             ## the trucks and pickups that stand about: lock, wires, owners, lifts (2027-01-02)
 var asks: V3Asks               ## everything he can ask the squad for that isn't fighting (12-30)
 var encounters: V3Encounters         # whom he meets on the road and in the open (12-31)
 var care: V3ShipCare           ## Tomas's maintenance and Sefu's checkups aboard (2027-01-01)
@@ -75,7 +76,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "ore", "mine", "body", "wear", "care", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "ore", "mine", "body", "wear", "care", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "rides", "asks", "camp", "surface", "moves"]
 var off := {}
 
 
@@ -179,6 +180,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	encounters = V3Encounters.new()
 	add_child(encounters)
 	encounters.setup(m, self)
+	rides = V3Rides.new()
+	add_child(rides)
+	rides.setup(m, self)
 	asks = V3Asks.new()
 	add_child(asks)
 	asks.setup(m, self)
@@ -223,6 +227,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("ideas", ideas.save_state, ideas.load_state)
 	save.register("asks", asks.save_state, asks.load_state)
 	save.register("camp", camp.save_state, camp.load_state)
+	save.register("rides", rides.save_state, rides.load_state)
 	save.register("encounters", encounters.save_state, encounters.load_state)
 	if main.land != null and main.land.use != null:
 		save.register("ways", main.land.use.save_state, main.land.use.load_state)
@@ -302,6 +307,9 @@ func state() -> Dictionary:
 		cp = t.global_position + Vector3(-6, 0, 4)
 		if main.landed() and kit != null:
 			cp = kit.ramp() + Vector3(-1.5, 0, 1.5)      # never inside the hull (interface thread 12-20: it trapped him)
+		if rides.aboard():
+			var o: Vector2 = rides.out_spot()
+			cp = Vector3(o.x, 0, o.y)
 	d["captain"] = {"x": cp.x, "z": cp.z, "fx": cap.facing.x, "fz": cap.facing.y}
 	if main.aloft.on:
 		var w: Vector3 = main.where()
@@ -755,7 +763,7 @@ func stance() -> int:
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
 	var out: Array = []
-	for n in ["kit", "body", "combat", "cave", "camp", "encounters", "mine", "lava"]:
+	for n in ["kit", "body", "combat", "cave", "camp", "encounters", "rides", "mine", "lava"]:
 		if on(n):
 			out.append_array(get(n).lamps())
 	return out
@@ -860,6 +868,8 @@ func _press(id: String) -> String:
 		return ""
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
+	if head == "ride":
+		return rides.press(id)
 	if head == "care":
 		return care.press(id)
 	if head in ["repair", "clean", "ship_lights", "sys"]:

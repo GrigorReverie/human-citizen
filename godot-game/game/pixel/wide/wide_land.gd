@@ -351,7 +351,7 @@ func lamps() -> Array:
 	for id in BUILD:
 		var c: Vector2 = WideMap.PLACES[id]["at"]
 		_facts[id] = PlaceBuild.facts(main.pieces, main.ground, c, parts(id), id)
-		for q in made(id).get("trucks", []):
+		for q in made(id).get("trucks", []) if not V3Rides.wanted(main.opts) else []:       # (else V3Rides stands them there)
 			_facts[id]["solids"].append_array(Truck.solids(c + Vector2(q["x"], q["z"]), q["h"]))
 		main.scatter.inside.append_array(_facts[id]["inside"])
 		if BUILD[id].has("cave") and main.pieces.has(id):
@@ -467,7 +467,7 @@ func _stand(id: String) -> void:
 	main.pieces.end_chunk()
 	_up[id] = key
 	_trucks[id] = []
-	for q in made(id).get("trucks", []):
+	for q in made(id).get("trucks", []) if not V3Rides.wanted(main.opts) else []:
 		var tr := Truck.new()
 		tr.setup(main, q["id"], c + Vector2(q["x"], q["z"]), q["h"])
 		main.add_child(tr)

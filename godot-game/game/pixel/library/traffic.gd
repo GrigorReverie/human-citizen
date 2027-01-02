@@ -192,7 +192,13 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		_steer(r, who)
 		if way.held > 7.0 and _clear_behind(r, who):
 			way.back = 5.0
-		way.step(dt, _room(r, who, way.off()), _care(r, who))
+		# somebody asked the driver to stop (V3Rides): he draws to the side and stands
+		if r.get("halt", false):
+			way.aim = 1.2
+		way.step(dt, _room(r, who, way.off()), 0.0 if r.get("halt", false) else _care(r, who))
+		if r.get("halt", false) and way.speed < 0.15:
+			r["broken"] = true
+			way.aim = 0.0
 		_put(r, dt)
 		r["honk"] = maxf(0.0, r["honk"] - dt)
 		if r["honk"] <= 0.0 and (way.held > 1.6 or (way.aim != 0.0 and _round_him(r))):
@@ -362,6 +368,8 @@ func _who(r: Dictionary) -> Array:
 		for q in main.folk.folk:
 			if (q["p"] as Vector2).distance_squared_to(near) < 3600.0 and not q.has("bld"):
 				out.append([q["p"], 0.5, Vector2.ZERO])
+	if main.play != null and main.play.get("rides") != null:
+		out.append_array(main.play.rides.in_road())
 	for o in rounds:
 		if o != r and o["truck"] != null:
 			var w: FollowRoad = o["way"]

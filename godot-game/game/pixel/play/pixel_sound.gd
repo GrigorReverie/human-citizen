@@ -79,7 +79,7 @@ func play(n: String, vol := 1.0, pitch := 1.0, delay := 0.0, v := -1) -> void:
 ## he hears the valley through the hull while he is inside the Brask: shut in = muffled, in the hold with the ramp
 ## down = the world is still there
 func _inside_ship_target() -> float:
-	if not main.captain.visible and not (main.get("rover") != null and main.rover.aboard):
+	if not main.captain.visible and main.wheels() == null:
 		return 1.0
 	return 0.8 if not main.ramp_open and main.in_ship(main.captain.global_position) == "hold" else 0.0
 

@@ -298,7 +298,7 @@ func _look() -> void:
 			_up[d["id"]] = d
 			_dirty = true
 	# beside it he sees what it is
-	if main.captain.visible or main.rover != null and main.rover.aboard:
+	if main.captain.visible or main.wheels() != null:
 		for d in _up.values():
 			if not d["known"] and int(d["left"]) > 0 and _edge(d, c) < (3.0 if main.captain.visible else 5.0):
 				reveal(d["id"])

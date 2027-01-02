@@ -13652,6 +13652,26 @@
 "files": "pixel/library/traffic.gd"
 },
 {
+"id": "rides",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Vehicles to take",
+"does": "Any truck or pickup that stands about: a locked door, wires, somebody it belongs to, people who hear and see, keys lent by who likes you, a mechanic who opens it, squad riding along, a lift from a driver. A new one is one line in STAND",
+"todo": "How she rolls comes from the shared driving part next",
+"files": "pixel/play/v3_rides.gd pixel/play/ride_drive.gd"
+},
+{
+"id": "breakin",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Break-in jobs",
+"does": "Two hands-on jobs, easy and hard: a door lock felt in the dark, and wires to find, twist and start. Slips make noise, nobody fails",
+"todo": "",
+"files": "pixel/bench/ride_jobs.gd pixel/play/ride_bench.gd"
+},
+{
 "id": "roadway",
 "shelf": "Vehicles",
 "state": "ready",

@@ -718,6 +718,9 @@ func shot_tail(from: Vector3) -> void:
 # ------------------------------------------------------------------ the rover
 func _rover(dt: float) -> void:
 	var rv = main.get("rover")
+	if main.riding() != null:
+		_truck(main.riding())
+		return
 	if rv == null or not rv.visible:
 		for n in ["rover_idle", "rover_drive", "rover_pull", "tyres_soft", "tyres_hard", "tyres_wet", "rattle"]:
 			_bed(n, 0.0)
@@ -759,6 +762,29 @@ func _rover(dt: float) -> void:
 		one("rover_climb", p, a)
 	if _flip("rover_ping", rv._ping_t >= 0.0) and rv._ping_t >= 0.0:
 		one("scan", p, a)
+
+
+## a truck or pickup he rides in (V3Rides): the same engine beds, lower for the big ones, and no rattle of the rover's own
+func _truck(t: Node3D) -> void:
+	var rd = main.play.rides
+	var p := t.global_position
+	var runs: bool = rd.body != null or rd.lift.get("in", false)
+	var spd := absf(float(t.speed))
+	var k := clampf(spd / 16.0, 0.0, 1.0)
+	var low := 0.78 if Truck.KINDS[t.id].get("body", "truck") == "pickup" else 0.6
+	var push: float = rd.body.push if rd.body != null else 0.4 * k
+	_load = lerpf(_load, push, 0.06)
+	_bed("rover_idle", 1.0 - 0.5 * k if runs else 0.0, low * (1.0 + 0.3 * k), p)
+	_bed("rover_drive", sqrt(k) * (1.0 - 0.45 * _load) if runs else 0.0, low + 0.55 * k, p)
+	_bed("rover_pull", _load * (0.4 + 0.6 * sqrt(k)) if runs else 0.0, low + 0.5 * k, p)
+	var kd: Color = main.ground.kinds_at(p.x, p.z)
+	var wet := kd.g > 0.03
+	var hard := not wet and (kd.b > 0.5 or kd.a > 0.5)
+	var roll := clampf(spd / 9.0, 0.0, 1.0)
+	_bed("tyres_wet", roll if wet else 0.0, 0.85 + 0.3 * k, p)
+	_bed("tyres_hard", roll if hard else 0.0, 0.85 + 0.3 * k, p)
+	_bed("tyres_soft", roll if not wet and not hard else 0.0, 0.85 + 0.3 * k, p)
+	_bed("rattle", roll * (0.3 if hard else 0.5), 0.8 + 0.2 * k, p)
 
 
 # ------------------------------------------------------------------ the Brask: ramp, legs, switches (never her engine)
