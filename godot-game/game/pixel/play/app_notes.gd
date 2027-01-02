@@ -61,7 +61,7 @@ func _pill_shown() -> bool:
 		return false
 	var w = fb.main.get("welcome")
 	var hud = fb.main.get("hud")
-	return hud != null and hud.get("dial") != null and hud.hidden_t <= 0.0 and not (w != null and w.covers())
+	return hud != null and hud.get("dial") != null and hud.visible and hud.hidden_t <= 0.0 and not (w != null and w.covers())
 
 
 func _place_pill() -> void:
