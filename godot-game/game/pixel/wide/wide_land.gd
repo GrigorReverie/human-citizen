@@ -207,14 +207,17 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 			growth.g = g
 			growth.p = p
 			growth.roads_clear = _clear
-		growth.dress(key, small)
-		SnowDress.dress(s, key, small, _clear)                 # the snow land lies by its own rules: drifts, wind, ice
+		await growth.dress(key, small, s)
+		await SnowDress.dress(s, key, small, _clear)                 # the snow land lies by its own rules: drifts, wind, ice
+		await s.pictures()
 		p.end_chunk()
 		return
 	if roads != null:
 		s.way_marks(key, roads)
 	var trees: Array = []
 	for i in 260:
+		if i & 7 == 0:
+			await s.breath()
 		var x := x0 + rng.randf() * ValleyScatter.CH
 		var z := z0 + rng.randf() * ValleyScatter.CH
 		var k := g.kinds_at(x, z)
@@ -257,6 +260,8 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 				near_wet = near_wet or g.kinds_at(x0 + i * 21.0, z0 + j * 21.0).g > 0.02
 		var dens := 0.02 if t > 0.4 else 0.03 if dune else 0.10 if high else 0.08
 		for i in 900:
+			if i & 7 == 0:
+				await s.breath()
 			var x := x0 + rng.randf() * ValleyScatter.CH
 			var z := z0 + rng.randf() * ValleyScatter.CH
 			var roll := rng.randf()
@@ -278,6 +283,7 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 				if maxf(g.kinds_at(x + 9.0, z).g, maxf(g.kinds_at(x - 9.0, z).g, maxf(g.kinds_at(x, z + 9.0).g, g.kinds_at(x, z - 9.0).g))) > 0.03:
 					at.y = g.height_at(x, z)
 					p.add(s._pick(rng, ValleyScatter.WET_SMALL), at, rng.randf_range(0.7, 1.2), rng.randf() < 0.5)
+	await s.pictures()
 	p.end_chunk()
 
 
@@ -361,6 +367,9 @@ func lamps() -> Array:
 
 
 ## places come up as he nears (before they could be in view) and go again behind him
+var _look_t := 0.0
+var _look_at := Vector2.INF
+var _look_r := 0.0
 func stream(focus: Vector2, reach: float) -> void:
 	_say_edge(Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z))
 	if not on:
@@ -372,8 +381,15 @@ func stream(focus: Vector2, reach: float) -> void:
 		traffic.stream(focus, reach, minf(main.get_process_delta_time(), 0.1))
 	_wear_step()
 	if growth != null and not growth.late.is_empty():
-		for k in growth.arrived():             # a land's pictures came in: its squares are set out again
+		for k in growth.arrived(main.scatter.busy):             # a land's pictures came in: its squares are set out again
 			main.pieces.drop_chunk(k)
+	# (twenty places to look up: a few times a second, and at once after a jump)
+	_look_t -= main.get_process_delta_time()
+	if _look_t > 0.0 and focus.distance_to(_look_at) < 4.0 and absf(reach - _look_r) < 10.0:
+		return
+	_look_t = 0.2
+	_look_at = focus
+	_look_r = reach
 	for id in BUILD:
 		var d: float = (WideMap.PLACES[id]["at"] as Vector2).distance_to(focus)
 		var look: String = BUILD[id]["gen"].get("look", "") if BUILD[id].has("gen") else ""

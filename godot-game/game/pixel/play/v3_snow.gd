@@ -101,6 +101,7 @@ func _process(delta: float) -> void:
 		_pack_t = 0.5
 		_find_packed()
 		if not SnowDress.waiting.is_empty() and main.pieces.art_here("snow"):
+			main.scatter.finish()
 			for k in SnowDress.waiting:
 				main.pieces.drop_chunk(k)
 			SnowDress.waiting.clear()

@@ -711,12 +711,29 @@ func _stream() -> void:
 			_wanted.erase(k)
 	# build the nearest missing chunk(s), a couple per frame
 	var todo := []
+	var near_k := false                  # one that could be in sight is missing
 	for k in want:
 		if not pieces.chunks.has(k):
-			todo.append(k)
+			near_k = near_k or ((Vector2(k) + Vector2(0.5, 0.5)) * ValleyScatter.CH).distance_to(fc) < view * 1.4 + ValleyScatter.CH * 0.7
+			if scatter.busy == null or k != scatter.busy:
+				todo.append(k)
 	todo.sort_custom(func(a, b): return Vector2(a).distance_squared_to(Vector2(kc)) < Vector2(b).distance_squared_to(Vector2(kc)))
 	var built := 0
 	var t0 := Time.get_ticks_usec()
+	if scatter.busy != null:
+		if near_k:
+			scatter.finish()
+		else:
+			scatter.carry_on(DRESS_US)
+		if scatter.busy == null:
+			built += 1
+			todo = [] if not near_k else todo.filter(func(k): return not pieces.chunks.has(k))
+	elif not near_k and slow_dress and todo.size() <= 9 and not todo.is_empty():
+		# all he can see stands: the next row, still out of sight, is set out a little a picture (ValleyScatter.dress_slowly)
+		_wanted[todo[0]] = want[todo[0]]
+		scatter.dress_slowly(todo[0], want[todo[0]], DRESS_US)
+	if scatter.busy != null:
+		todo = []
 	for k in todo:
 		scatter.dress(k, want[k])
 		_wanted[k] = want[k]
@@ -1638,6 +1655,7 @@ func _planet_step() -> void:
 		return
 	var d := pl.jump(core.pos)
 	if d != Vector2.ZERO:
+		scatter.finish()
 		numbers_shift(d)
 
 
@@ -1710,6 +1728,7 @@ func _sights_step(fc: Vector2, hurry := false) -> void:
 	rig.high_m = 0.0 if si.wonder.is_empty() else 420.0
 	if si.changed.is_empty():
 		return
+	scatter.finish()
 	for e in si.changed:
 		for k in pieces.chunks.keys():
 			if k is Vector2i and ((Vector2(k) + Vector2(0.5, 0.5)) * ValleyScatter.CH).distance_to(e[0]) < float(e[1]) + 100.0 and ground.planet_w(k.x * ValleyScatter.CH, k.y * ValleyScatter.CH) > 0.0:
@@ -1749,6 +1768,8 @@ func dressed(within := INF) -> bool:
 	return true
 
 
+const DRESS_US := 2500
+var slow_dress := true              # (tests: false = every square at once)
 var _want_now := {}
 var _want_mid := Vector2.ZERO
 var _hf_off := false

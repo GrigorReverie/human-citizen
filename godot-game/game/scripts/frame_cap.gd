@@ -181,6 +181,11 @@ func _watch() -> void:
 		judge(late_share())
 
 
+## at the full rate for a second or more: its speed can be judged
+func settled() -> bool:
+	return not idle and _awake >= 1.0
+
+
 func worst_ms() -> float:
 	var w := 0.0
 	for g in _gaps:

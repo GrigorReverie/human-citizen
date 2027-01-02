@@ -176,7 +176,8 @@ func _minute(delta: float) -> void:
 		return
 	_min_t = 0.0
 	_peak_mb = maxi(_peak_mb, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
-	var fps := INF if FrameCap.idle else FrameCap.picture_fps()
+	# (1-2: the first second after resting still counted the resting rate, so a good minute read "25 fps")
+	var fps := FrameCap.picture_fps() if fc.settled() else INF
 	_min.append([fps, _min_ms])
 	var play = main.get("play")
 	var box = play.get("black_box") if play != null else null
