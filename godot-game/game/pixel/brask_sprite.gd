@@ -172,7 +172,8 @@ func _process(delta: float) -> void:
 		elif not want and _hd:
 			_use(data)
 			_hd = false
-	if lean_data != "" and _ljs.is_empty():
+	# (01-02 the leaning pictures come in a small pack of their own, "ship_mule_lean": until it is here she flies level)
+	if lean_data != "" and _ljs.is_empty() and OutfitPack.fetch("ship_brask" if "brask" in lean_data else "ship_mule_lean", lean_data.get_basename() + "_col.png"):
 		var lb := lean_data.get_basename()
 		_ljs = JSON.parse_string(FileAccess.get_file_as_string(lean_data))
 		_lcol = load(lb + "_col.png")

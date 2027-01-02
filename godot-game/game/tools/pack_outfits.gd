@@ -176,6 +176,7 @@ func _init() -> void:
 	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures, her two decks and what moves inside; her
 	# wreck, her floor maps and her lists stay in the game
 	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return ["fly", "lean", "landed", "move", "main_cut", "upper_cut", "bits_cut"].any(func(k): return f.begins_with("brask_%s_" % k)))
+	_pack("ship_mule_lean", "res://pixel/ships/", out, func(f: String): return f.begins_with("mule_lean_"))      # her leaning in the air (01-02)
 	# the camp kit (12-29): fetched a little after the start (V3Camp); its atlas, its list and its shadow cards
 	var cpk := PCKPacker.new()
 	cpk.pck_start(out.path_join("outfit_camp.pck"))
