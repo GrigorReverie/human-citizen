@@ -1,2 +1,2 @@
 Change the line below and push: a new iPhone app is built from that commit and, once Apple's key and app entry exist, sent to TestFlight.
-App: shadow pictures are checked on the graphics chip while loading and sent again if damaged; the count stands on How the app runs (01-02, from the app thread)
+App: exact heights for the shadows, so no dark line follows the land; less memory for lamp shadows by day; all damaged pictures are sent again (01-02, from the app thread)
