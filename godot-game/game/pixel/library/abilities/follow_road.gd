@@ -231,7 +231,7 @@ func step(dt: float, free := 999.0, most := 99.0) -> void:
 	for q in stops:
 		if s > q[0] - 32.0 and s < q[0] + 2.0:
 			kerb = q[2]
-	var to := clampf((off() - side) * 0.9, -1.0, 1.0) * minf(1.0, speed / 4.0) * 1.7
+	var to := clampf((off() - side) * 0.9, -1.0, 1.0) * minf(1.0, absf(speed) / 4.0) * 1.7
 	_side_v = move_toward(_side_v, to, dt * 2.6)
 	side += _side_v * dt
 	if waiting > 0.0:

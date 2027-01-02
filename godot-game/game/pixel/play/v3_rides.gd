@@ -12,7 +12,7 @@ extends Node
 
 ## kind: Truck.KINDS, at + h: where she stands, place: whose streets ("" = nobody's), owner: who in V3People (by id, or by role)
 const STAND := [
-	{"id": "h_tools", "kind": "p_tools", "place": "halden", "at": Vector2(131, -10), "h": 2.9, "owner": "juno"},
+	{"id": "h_tools", "kind": "p_tools", "place": "halden", "at": Vector2(131, -7), "h": 2.95, "owner": "juno"},
 	{"id": "h_crates", "kind": "p_crates", "place": "halden", "at": Vector2(86, -6), "h": 1.87, "owner": "ama"},
 	{"id": "h_trader", "kind": "trader", "place": "halden", "at": Vector2(142, -24), "h": -1.57, "owner": "teodor"},
 	# his own: the rally car, by the pad, never locked

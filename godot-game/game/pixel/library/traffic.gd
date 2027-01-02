@@ -164,6 +164,11 @@ func busy(p: Vector2, r: float) -> bool:
 	return rounds.any(func(o): return o["truck"] != null and not o["broken"] and o["way"].waiting <= 0.0 and o["way"].place().distance_to(p) < r)
 
 
+## nobody close behind a guest: he may back off a little
+func back_free(r: Dictionary) -> bool:
+	return _clear_behind(r, _who(r))
+
+
 func round_of(id: String) -> Dictionary:
 	for r in rounds:
 		if r["id"] == id:
@@ -202,6 +207,8 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		_steer(r, who)
 		if way.held > 7.0 and _clear_behind(r, who):
 			way.back = 5.0
+			if way.aim != 0.0 and _room(r, who, 0.0, -_half(r).x - 8.0) > 0.5:      # out to pass and nose to nose with somebody: it is he who goes back into his lane
+				way.aim = 0.0
 		# somebody asked the driver to stop (V3Rides): he draws to the side and stands
 		if r.get("halt", false):
 			way.aim = 1.2

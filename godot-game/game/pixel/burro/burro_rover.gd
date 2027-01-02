@@ -2100,7 +2100,9 @@ func _off_and_on() -> void:
 
 ## s he waits behind somebody before he looks for a way round through the yards. Most clear up by themselves: a truck stands at
 ## its stop while another comes the other way, and then there is room to pass (it was 9 s, and he got lost between Halden's houses)
-const PATIENCE := 30.0
+const PATIENCE := 45.0
+var _jam := 0.0                  # s without getting on
+var _yield_t := 0.0              # > 0: he backs off a little on the road
 
 
 ## one step along the road: how fast, and the wheels (_road_steer)
@@ -2121,9 +2123,22 @@ func _keep_road(here: Vector2, delta: float) -> float:
 		if c < m - 2.6 and float(_road_free[0]) > m + 6.0:      # not one of the others: something stands on the road
 			_pick = _best_way(h, m)
 	way.held = way.held + delta if absf(speed) < 0.3 and float(_road_free[0]) < 6.0 else 0.0
-	if way.held > PATIENCE:
+	_jam = 0.0 if speed > 3.0 else _jam + delta if float(_road_free[0]) < 6.0 else _jam
+	if _jam > PATIENCE:
+		_jam = 0.0
 		_off_and_on()
 		return 0.0
+	# held up for a while: a few metres back, straight along the road, so there is room to steer round or to let the other by
+	if way.held > 11.0 and _yield_t < -6.0 and _clear(heading + PI, 8.0, 3.6) > 3.0 and _traffic().back_free(_road):
+		_yield_t = 3.0
+		way.aim = 0.0
+	_yield_t -= delta
+	if _yield_t > 0.0:
+		_road_steer = -clampf(angle_difference(heading, way.heading()) * 1.8, -STEER_MAX, STEER_MAX)
+		_road_lat = way.off()
+		if _clear(heading + PI, 8.0, 3.6) > 2.0 and _traffic().back_free(_road):
+			return -1.6
+		_yield_t = 0.0
 	_road_lat = move_toward(_road_lat, way.off(), delta * 1.7)
 	var to := way.ahead(clampf(absf(speed) * 0.9 + 5.0, 7.0, 18.0), _road_lat) - here
 	var want := atan2(-to.y, to.x)
