@@ -178,7 +178,9 @@ func _tend_speed(delta: float) -> void:
 		_seen = FrameCap.drawn
 		delta = FrameCap.render_dt
 	delta /= maxf(Engine.time_scale, 0.01) if FrameCap.cap_fps <= 0.0 else 1.0
-	var due := 1.0 / clampf(FrameCap.cap_fps if FrameCap.cap_fps > 0.0 else 60.0, 20.0, 60.0)
+	# (an even 30 is enough for the small dots: a phone that can't hold 60 first rests at 30, FrameCap.judge, and the dots keep
+	# their size. Judged by 60, they would have grown and shrunk each time it tries 60 again)
+	var due := 1.0 / clampf(FrameCap.rate() if FrameCap.cap_fps > 0.0 else FrameCap.STEADY, 20.0, FrameCap.STEADY)
 	_slow = clampf(_slow + (delta if delta > due * 1.35 else -delta * 1.5), 0.0, 2.0)
 	_well = _well + delta if delta < due * 1.35 else maxf(_well - delta * 4.0, 0.0)
 	if _slow > 1.5 and screen_px() < STEPS[_step]:
