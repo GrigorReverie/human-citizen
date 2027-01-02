@@ -18,6 +18,8 @@ func _initialize() -> void:
 
 
 func _draw() -> bool:
+	if opt.get("sun", "0") == "1":             # with the ground's own baked shadows, as it looks in the game: that needs more drawn pictures
+		return opt.get("what", "kinds") != "drive" or n < 60 or (shot + 1) * float(opt.get("secs", "8")) / 4.0 - t < 1.2
 	if opt.get("what", "kinds") != "drive":
 		return n > 112
 	return (shot + 1) * float(opt.get("secs", "8")) / 4.0 - t < 0.25

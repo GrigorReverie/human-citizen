@@ -2098,6 +2098,11 @@ func _off_and_on() -> void:
 	_next_leg()
 
 
+## s he waits behind somebody before he looks for a way round through the yards. Most clear up by themselves: a truck stands at
+## its stop while another comes the other way, and then there is room to pass (it was 9 s, and he got lost between Halden's houses)
+const PATIENCE := 30.0
+
+
 ## one step along the road: how fast, and the wheels (_road_steer)
 func _keep_road(here: Vector2, delta: float) -> float:
 	var way: FollowRoad = _road["way"]
@@ -2116,7 +2121,7 @@ func _keep_road(here: Vector2, delta: float) -> float:
 		if c < m - 2.6 and float(_road_free[0]) > m + 6.0:      # not one of the others: something stands on the road
 			_pick = _best_way(h, m)
 	way.held = way.held + delta if absf(speed) < 0.3 and float(_road_free[0]) < 6.0 else 0.0
-	if way.held > 9.0:
+	if way.held > PATIENCE:
 		_off_and_on()
 		return 0.0
 	_road_lat = move_toward(_road_lat, way.off(), delta * 1.7)
