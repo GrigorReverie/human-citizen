@@ -757,6 +757,8 @@ func _rover(dt: float) -> void:
 		_at["bump"] = snd._t + 0.35
 		one("rover_bump", p, a * clampf(absf(v - _bump_v) / 2.5, 0.4, 1.0))
 	_bump_v = lerpf(_bump_v, v, minf(dt * 8.0, 1.0))
+	if rv.get("ride") != null and _flip("rover_in", rv.ride.splashes) and rv.ride.splashes > 0:
+		one("splash_in", p, a)
 	if _flip("rover_seats", rv.seats.filter(func(s): return s != "").size()):
 		one("rover_climb", p, a)
 	if _flip("rover_ping", rv._ping_t >= 0.0) and rv._ping_t >= 0.0:

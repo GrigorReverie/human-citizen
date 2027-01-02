@@ -25,11 +25,12 @@ func pose() -> void:
 	var lean := b0 * Basis(Vector3(0, 0, 1), pitch) * Basis(Vector3(1, 0, 0), -roll) * b0.inverse()
 	var at := global_position
 	body_xf = Transform3D(lean * b0, at + Vector3(0, bob, 0))
-	_mat.set_shader_parameter("rig_at", at)
+	var on := _water(at)
+	_mat.set_shader_parameter("rig_at", on)
 	_mat.set_shader_parameter("lamp_k", lamps)
 	_put("body", 0, i32, false, body_xf.origin, lean, false)
 	if _gm:
-		_gmat.set_shader_parameter("rig_at", at)
+		_gmat.set_shader_parameter("rig_at", on)
 		_gm.set_instance_transform(0, _mm.get_instance_transform(0))
 		_gm.set_instance_color(0, _mm.get_instance_color(0))
 		_gm.set_instance_custom_data(0, _mm.get_instance_custom_data(0))

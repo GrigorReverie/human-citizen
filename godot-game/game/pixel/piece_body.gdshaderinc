@@ -136,6 +136,14 @@ uniform float lamp_k = 1.0;           // her lamps: 1 on, 0 off
 uniform float paint_on = 0.0;
 uniform vec3 paint_main = vec3(1.0);
 uniform vec3 paint_acc = vec3(1.0);
+// 01-02 in water (WaterRide, pixel/library/abilities/water_ride.gd): the surface's height, 1 while she is in it, how white it
+// froths along her, how long a skirt of her shows through below it (m). What lies deeper is the water's
+uniform vec4 rig_water = vec4(0.0);
+uniform vec2 rig_wet = vec2(0.0);      // still wet up to this height (world), how wet 0..1
+float rig_line(vec3 at_p) {             // the water's edge on her: it laps, in steps, never one straight cut
+	float lap = px_noise(vec2(dot(at_p.xz, vec2(1.7, -1.7)), floor(TIME * 5.0) * 0.37)) - 0.5;
+	return rig_water.x + lap * (0.07 + 0.14 * rig_water.z);
+}
 vec3 rig_paint(vec3 c) {
 	float mx = max(c.r, max(c.g, c.b));
 	float sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.004);
@@ -415,6 +423,11 @@ void fragment() {
 		// where they disagreed the pixel stayed empty: specks of the bare background on her as she climbed a ship's ramp)
 		DEPTH = clamp(round((FRAGCOORD.z + dz * DEPTH_K) * 65536.0) / 65536.0, 0.0, 1.0);
 	}
+	float rig_h = base.y + rig_y0 + rig_dh + texture(nh, uv).b * hgt;      // this pixel's height in the world
+	float rig_over = rig_water.y > 0.5 ? rig_h - rig_line(qpos) : 9.0;      // ... and over the water
+	if (rig_over < -rig_water.w) {
+		discard;
+	}
 #endif
 #ifdef GHOST
 	ALBEDO = ghost_col.rgb;
@@ -584,6 +597,12 @@ void fragment() {
 #endif
 	if (paint_on > 0.0 && rig_y0 != 0.0) {          // (the wheels stand on 0: their rims stay bare)
 		c.rgb = mix(c.rgb, rig_paint(c.rgb), paint_on);
+	}
+	// wet: darker up to where the water stood, running off in streaks
+	float rig_w = rig_wet.y * (1.0 - smoothstep(-0.05, 0.12, rig_h - rig_wet.x + 0.25 * (px_noise(vec2(local_x * 5.0, rig_h * 0.8)) - 0.5)));
+	c.rgb *= mix(vec3(1.0), vec3(0.58, 0.61, 0.66), rig_w * step(1.0 - rig_wet.y, 0.25 + 0.75 * px_noise(vec2(local_x * 3.1, rig_h * 2.3) + 7.0)));
+	if (rig_over < 0.0) {
+		c.rgb *= vec3(0.30, 0.44, 0.47);          // what shows of her under the surface
 	}
 #endif
 #if !defined(RIG) && !defined(CUT)
@@ -809,6 +828,14 @@ void fragment() {
 		}
 #endif
 	}
+#ifdef RIG
+	if (rig_over > 0.0 && rig_over < 0.06 + 0.10 * rig_water.z) {
+		// the white line where the water meets her: broken, whiter the faster she goes
+		float fr2 = px_noise(vec2(dot(qpos.xz, vec2(3.1, -3.1)), floor(TIME * 6.0)));
+		vec3 froth = (sun_color.rgb * 0.42 * max(sun_dir.y + 0.3, 0.15) + sky_color.rgb * 0.60) * vec3(0.95, 1.0, 1.02);
+		o = mix(o, froth, step(0.62 - 0.45 * rig_water.z, fr2) * (0.45 + 0.4 * rig_water.z));
+	}
+#endif
 	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
 	float gm = (1.0 - t.a) * step(0.9, c.a);       // never on a sprite's filtered edge (bright rims at night)
 	if (gm > 0.01) {
