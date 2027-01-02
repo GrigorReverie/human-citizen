@@ -41,6 +41,9 @@ func _ready() -> void:
 	if AppBuild.on():
 		on = true                          # the app: no page, but every screenshot he sends carries the lines at the top
 		_start_health()
+		notes = AppNotes.new()
+		notes.setup(self)
+		add_child(notes)
 		return
 	if not OS.has_feature("web"):
 		return
@@ -94,6 +97,7 @@ var _peak_mb := 0
 var _told := false
 var _back := 15.0                 # s in which a long gap is no freeze: loading, or back from another app
 var reports: BugReports
+var notes: AppNotes                # the app's NOTE button and the list of notes (pixel/play/app_notes.gd)
 
 
 var _tm := 0

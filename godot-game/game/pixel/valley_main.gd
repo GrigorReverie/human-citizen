@@ -4769,6 +4769,9 @@ func ui_device_press(id: String) -> void:
 		"t_photo":
 			hud.device.close()
 			hud.photo_on()
+		"t_notes":
+			hud.device.close()
+			feedback.notes.open_list()
 		"t_health":
 			hud.device.close()
 			feedback.health.open()

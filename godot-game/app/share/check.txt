@@ -1,0 +1,2 @@
+Change the line below and push: the app's note pages and share sheet start on a simulated iPhone, pictures in the release "notes-check".
+01-02 first look at the share sheet and the keyboard
