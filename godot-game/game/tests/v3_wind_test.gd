@@ -18,12 +18,12 @@ func ok(what: String, yes: bool) -> void:
 	bad += 0 if yes else 1
 
 
-func _run(frames: int, strong: float, busy := false) -> int:
+func _run(frames: int, strong: float, busy := false, flying := false) -> int:
 	var b: WindBits = main.bits
 	var n := 0
 	for i in frames:
 		main._wind_t += 1.0 / 30.0
-		b.follow(main._want_mid, 40.0, 0.46, Vector4(1, 0, strong, 0), main._wind_t, 1.0 / 30.0, busy)
+		b.follow(main._want_mid, 40.0, 0.46, Vector4(1, 0, strong, 0), main._wind_t, 1.0 / 30.0, busy, flying)
 		n = maxi(n, b.alive())
 	return n
 
@@ -41,6 +41,8 @@ func _process(_d) -> bool:
 	var hard := _run(240, 1.1)
 	ok("leaves fly in a light wind (%d)" % calm, calm > 5)
 	ok("many more in a storm (%d)" % hard, hard > calm * 2)
+	b._ends.fill(-1.0)
+	ok("none start while he flies the ship", _run(120, 1.1, false, true) == 0)
 	_run(1, 1.0, true)
 	ok("none in a cave or a ship's rooms", not b.visible)
 	for id in WindBits.TREE:
