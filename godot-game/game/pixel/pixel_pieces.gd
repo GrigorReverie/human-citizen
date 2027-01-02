@@ -550,6 +550,7 @@ func twin(a: String) -> ShaderMaterial:
 ## "slowest 109 ms"). Where there is time they are read beside the game: ask() starts it, come() says whether they are in,
 ## and the load() that follows finds them there. Not on the web, where there is only the one thread.
 static var beside := OS.has_feature("threads")
+static var beside_n := 0              # how many so far (tests)
 var _asked := {}                     # path -> true while it is being read, or the picture itself
 
 
@@ -573,6 +574,7 @@ func ask(paths: Array) -> void:
 		if not _asked.has(f) and not ResourceLoader.has_cached(f) and ResourceLoader.exists(f):
 			if ResourceLoader.load_threaded_request(f) == OK:
 				_asked[f] = true
+				beside_n += 1
 
 
 func come(paths: Array) -> bool:
