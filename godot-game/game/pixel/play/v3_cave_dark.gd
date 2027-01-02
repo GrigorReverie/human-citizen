@@ -257,6 +257,7 @@ func _process(delta: float) -> void:
 		ray_ms = maxf(ray_ms * 0.98, (Time.get_ticks_usec() - t0) / 1000.0)
 	_mix = minf(1.0, _mix + delta / TICK)
 	mat.set_shader_parameter("mixk", _mix)
+	mat.set_shader_parameter("him_at", main.captain.global_position)
 	if main.get("storm") != null:
 		main.storm.phone_view(mat)             # the phone has no depth picture (fx/scene_point.gdshaderinc)
 	mat.set_shader_parameter("amt", smoothstep(0.35, 1.0, fade))

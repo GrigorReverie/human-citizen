@@ -25,7 +25,6 @@ var slope_ahead := 0.0           # signed degrees along his facing (+ up)
 var on_rope := false
 var _say_t := 0.0
 var _slip_t := 0.0
-var _mat: StandardMaterial3D
 
 
 func setup(m: Node3D, p: Node) -> void:
@@ -213,24 +212,7 @@ func take(i: int) -> String:
 
 
 func _draw(pts: PackedVector3Array) -> MeshInstance3D:
-	if _mat == null:
-		_mat = StandardMaterial3D.new()
-		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mat.albedo_color = Color(0.78, 0.62, 0.36)
-	var im := ImmediateMesh.new()
-	# a flat ribbon 7 cm wide lying on the ground line (reads as a rope at the game's pixel size)
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _mat)
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var fwd := (b - a)
-		var side := Vector3(-fwd.z, 0, fwd.x).normalized() * 0.035
-		for v in [a - side, a + side, b + side, a - side, b + side, b - side]:
-			im.surface_add_vertex(v)
-	im.surface_end()
-	var mi := MeshInstance3D.new()
-	mi.mesh = im
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi := RopeLine.make(pts, "hemp", true)
 	add_child(mi)
 	return mi
 

@@ -845,6 +845,19 @@ func _by_the_cut(n: String, goal: Vector3, placed: bool) -> Vector3:
 	return Vector3(q.x, goal.y, q.y)
 
 
+## the floor under them, a cave's raised and sunken ones too (01-01: up on a ledge beside him they stood on the floor 4 m
+## below it, inside the rock, pale see-through shapes under his feet). Up or down a face they climb, they don't jump
+const FACE_V := 3.0
+var _stood := {}                 ## name -> where they stood last
+func _stand(n: String, nd: Node3D, delta: float) -> void:
+	var p := Vector2(nd.global_position.x, nd.global_position.z)
+	var y: float = main.ground.height_at(p.x, p.y) + main.scatter.cave_floor_dy(p.x, p.y)
+	if main.scatter.below and p.distance_to(_stood.get(n, Vector2.INF)) < 0.6:
+		y = move_toward(nd.global_position.y, y, FACE_V * delta)
+	_stood[n] = p
+	nd.global_position.y = y
+
+
 var _his_level := false
 func _step(n: String, c: Dictionary, delta: float) -> void:
 	var nd: Node3D = c["node"]
@@ -853,11 +866,11 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var ord: String = orders[n]
 	var cb = play.get("combat")
 	if cb != null and cb.crew_down.has(n):
-		nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
+		_stand(n, nd, delta)
 		cs.drive(delta, 0.0, 0 if cs.draws("down") and play.on("moves") else 1)      # down in a fight: they lie where they fell until he helps them up
 		return
 	if play.on("moves") and play.moves.holds(cs):
-		nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
+		_stand(n, nd, delta)
 		_mv[n] = 0.0
 		cs.drive(delta, 0.0, 0)          # getting up, or sliding down a bank
 		return
@@ -1048,7 +1061,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		orders[n] = "hold"
 		_hold_at[n] = nd.global_position
 		cs.facing = Vector2(cap.global_position.x - nd.global_position.x, cap.global_position.z - nd.global_position.z).normalized()
-	nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
+	_stand(n, nd, delta)
 	if main.scatter.in_cut(nd.global_position):
 		cs.push = ValleyScatter.CUT_PUSH
 	elif cs.push == ValleyScatter.CUT_PUSH:
