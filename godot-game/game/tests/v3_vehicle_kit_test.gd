@@ -83,6 +83,9 @@ func _process(dt: float) -> bool:
 	elif n == 310:
 		ok(top > 9.0, "she gets going: %.0f km/h" % (top * 3.6))
 		# a wall square across her way, hit at 40 km/h
+		d.body.place(Vector2(300, -40), 0.0)
+		d.heading = 0.0
+		car.sprite.dents.clear()
 		d.body.vel = Vector2(cos(d.heading), -sin(d.heading)) * 11.0
 		for w in d.body.wheels:
 			w.om = 11.0 / 0.33
@@ -94,7 +97,7 @@ func _process(dt: float) -> bool:
 		m.captain.position = d.position
 	elif n == 345:
 		ok(hit > 5.0, "a wall at 40 km/h is a crash (%.1f m/s)" % hit)
-		ok(car.sprite == null or not car.sprite.dents.is_empty(), "and leaves its dent")
+		ok(not car.sprite.dents.is_empty(), "and leaves its dent")
 		m.scatter.solids.pop_back()
 		d.stop()
 		ok(m.scatter.solids.size() > before and DriveVehicle.now == null, "he got out: she stands in the way")
