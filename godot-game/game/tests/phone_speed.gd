@@ -4,7 +4,7 @@ extends SceneTree
 ## xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 --resolution 786x1504 --path . -s res://tests/phone_speed.gd -- [only=river,wreck,land_snow] [out=/dir] [opts=k:v;k:v]
 var main
 var spots := {
-	"river16": [Vector2(1074, 178), "16", "14.4"], "river49": [Vector2(1081, 156), "49", "9.8"],
+	"line26": [Vector2(112, 8), "26", "16.5"], "river16": [Vector2(1074, 178), "16", "14.4"], "river49": [Vector2(1081, 156), "49", "9.8"],
 	"wreck49": [Vector2(1045, -233), "49", "10.1"], "valley57": [Vector2(1190, -382), "57", "11.8"],
 	"halden50": [Vector2(100, -20), "50", "16.5"], "halden33n": [Vector2(75, -26), "33", "21.0"],
 	"pad50": [Vector2(-12, 38), "50", "18.8"], "field14": [Vector2(66, -190), "14", "11.0"], "field50": [Vector2(66, -190), "50", "11.0"],
@@ -40,6 +40,12 @@ func _initialize():
 		o.merge({"go": only.substr(5), "zoom": "33", "t": "10"})
 	elif only.begins_with("storm"):                   # the middle of a sandstorm in the red canyon, where Grigor stood on 01-01
 		o.merge({"at": "-26300,-34700", "zoom": "40", "t": "14.5", "storm": "1", "stormt": "32" if only == "stormwall" else "90"})
+	elif only in ["duskon", "dawnoff"]:                 # Halden while its lamps go on, and while they go out (the lamps' shadow pictures come and go)
+		o.merge({"at": "75,-26", "zoom": "33", "t": "14" if only == "duskon" else "21"})
+	elif only == "dryship":                            # the same without rain
+		o.merge({"at": "60,-10", "zoom": "40", "t": "13", "fly": "1"})
+	elif only == "rainship":                           # hovering over Halden in a downpour: the ship is cut out of rain and puddles
+		o.merge({"at": "60,-10", "zoom": "40", "t": "13", "fly": "1"})
 	elif only == "drive":                              # over the land at 60 m/s while it is set out and its pictures come in
 		o.merge({"at": "1300,120", "zoom": "40", "t": "12"})
 	elif only == "cave":                               # by the rigged pit in Lowhollow, the squad round him, lamps and torches on
@@ -58,6 +64,16 @@ func _process(_d):
 	var RS := RenderingServer
 	if f == 6 and o_abl != "":
 		_ablate()
+	if name_ == "rainship" and f == 20:
+		main.ui_device_press("t_storm")
+		main.ui_device_press("t_storm=pour")
+	if name_ == "rainship" and f in range(21, 61):
+		for i in 30:
+			main.storm._process(0.1)             # (two minutes of rain: the land is soaked)
+	if name_ == "duskon" and f == 72:
+		main.hour = 21.0
+	if name_ == "dawnoff" and f == 72:
+		main.hour = 14.0
 	if name_ == "drive" and f > 20:
 		var p: Vector3 = main.captain.position + Vector3(2.0, 0.0, 0.3)
 		p.y = main.ground.height_at(p.x, p.z)

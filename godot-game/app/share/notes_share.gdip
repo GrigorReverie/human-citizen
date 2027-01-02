@@ -1,0 +1,15 @@
+[config]
+name="NotesShare"
+binary="notes_share.xcframework"
+initialization="notes_share_init"
+deinitialization="notes_share_deinit"
+
+[dependencies]
+linked=[]
+embedded=[]
+system=["UIKit.framework"]
+capabilities=[]
+files=[]
+linker_flags=[]
+
+[plist]

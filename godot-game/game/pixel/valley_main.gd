@@ -423,6 +423,7 @@ func _unstick_late() -> void:
 	_unstick()
 	_wire_play()
 	_warm_shaders()
+	ChipPictures.watch(self)
 
 
 ## Grigor 12-30 NOTE ("I just landed and I'm lagging a lot", 6 fps, a frame of 847 ms): a game that starts in the air drew
@@ -975,6 +976,7 @@ func _shared(delta: float) -> void:
 	var gk := PackedFloat32Array()
 	gk.resize(16)
 	hf.lamps_lit = lit > 0.12
+	hf.lamps_out = lit < 0.02
 	for i in mini(16, lamps.size()):
 		var l: Array = lamps[i][1]
 		if hf.lamps_ok and i < 16:
@@ -4797,6 +4799,9 @@ func ui_device_press(id: String) -> void:
 		"t_photo":
 			hud.device.close()
 			hud.photo_on()
+		"t_notes":
+			hud.device.close()
+			feedback.notes.open_list()
 		"t_health":
 			hud.device.close()
 			feedback.health.open()

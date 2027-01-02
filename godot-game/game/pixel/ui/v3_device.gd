@@ -2216,6 +2216,8 @@ func _draw_you(c: Control) -> void:
 		if pl.save.has_copy():
 			rows.append({"id": "w_back", "label": "Tap again to go back" if pl.testing.asks("back") else "Back to my game", "value": pl.testing.kept_line(), "icon": "back"})
 	if AppBuild.on():
+		if main.feedback != null and main.feedback.notes != null:
+			rows.append({"id": "t_notes", "label": "My notes", "value": main.feedback.notes.count_line(), "icon": "talk"})
 		rows.append({"id": "t_health", "label": "How the app runs", "icon": "bolt"})
 	for it in rows:
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))

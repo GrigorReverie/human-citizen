@@ -1,0 +1,56 @@
+# The app's note pages (keyboard, list, share sheet) in a tiny app on a simulated iPhone. A push that changes
+# godot-game/app/share/check.txt starts it. This repository is public: the pictures hold nothing but test words.
+name: Notes check
+
+on:
+  push:
+    branches: [claude/project-thread-wrwg6j]
+    paths: ['godot-game/app/share/check.txt']
+
+env:
+  GODOT_VER: 4.7.1
+  GODOT_TAG: 4.7.1-stable
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x" && xcodebuild -version
+
+      - name: Godot
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/$GODOT_TAG
+          curl -sSfL -o godot.zip $base/Godot_v${GODOT_TAG}_macos.universal.zip &
+          curl -sSfL -o tpl.tpz $base/Godot_v${GODOT_TAG}_export_templates.tpz &
+          wait
+          unzip -q godot.zip
+          unzip -q tpl.tpz 'templates/ios.zip' 'templates/version.txt'
+          dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VER}.stable"
+          mkdir -p "$dest" && mv templates/* "$dest/"
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> $GITHUB_ENV
+
+      - name: Start it on a simulated iPhone
+        run: bash godot-game/app/share/check.sh "$RUNNER_TEMP/notes"
+
+      - name: Pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find "$RUNNER_TEMP/notes" -type f -empty -delete || true
+          ls "$RUNNER_TEMP"/notes/* >/dev/null 2>&1 || exit 0
+          gh release view notes-check >/dev/null 2>&1 || gh release create notes-check --prerelease --target "$GITHUB_SHA" \
+            --title "Notes check" --notes "The app's note pages on a simulated iPhone, newest run."
+          gh release upload notes-check "$RUNNER_TEMP"/notes/* --clobber

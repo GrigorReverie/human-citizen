@@ -22,6 +22,15 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Another thread's game
+        # a last line "game=<commit> ..." in check.txt draws that commit's game, with the places known here
+        run: |
+          c=$(tail -1 godot-game/app/metal/check.txt | sed -n 's/^game=\([0-9a-f]\{40\}\).*/\1/p')
+          [ -n "$c" ] || exit 0
+          cp godot-game/game/tests/phone_speed.gd "$RUNNER_TEMP/"
+          git fetch -q --depth 1 origin "$c" && git checkout -q FETCH_HEAD -- godot-game/game
+          cp "$RUNNER_TEMP/phone_speed.gd" godot-game/game/tests/
+          echo "drawing $c"
       - name: Godot and the app's copy of the game
         run: |
           curl -sSfL -o "$RUNNER_TEMP/g.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable/Godot_v4.7.1-stable_macos.universal.zip
@@ -31,7 +40,8 @@ jobs:
       - name: Draw
         working-directory: godot-game/game
         env:
-          PLACES: drive
+          PLACES: line26 halden26 halden33n pad50 wood14 street26 river49
+          CARDS: ""
         run: bash ../app/metal/check.sh "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" "$RUNNER_TEMP/shots"
       - name: Keep
         if: always()

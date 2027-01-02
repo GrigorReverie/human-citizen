@@ -89,7 +89,7 @@ void vertex() {
 			float vis = 1.0;                                   // in a tree's or a house's shade it is as dark as what lies there
 			vec2 muv = (wp.xz - hf_mask_rect.xy) / hf_mask_rect.z;
 			if (hf_mask_on.x > 0.5 && min(min(muv.x, muv.y), min(1.0 - muv.x, 1.0 - muv.y)) > 0.003) {
-				vis = mix(0.45, 1.0, textureLod(hf_mask, hf_mask_on.w > 0.5 ? vec2(muv.x * 0.5, muv.y) : muv, 0.0).r);
+				vis = mix(0.45, 1.0, textureLod(hf_mask, abs(hf_mask_on.w - 1.0) < 0.5 ? vec2(muv.x * 0.5, muv.y) : muv, 0.0).r);
 			}
 			vec3 o = tint * (sun_color.rgb * 0.92 * vis + mix(bounce_color.rgb, sky_color.rgb, 0.92) * 0.54);
 			o *= grade.rgb;

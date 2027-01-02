@@ -41,6 +41,9 @@ func _ready() -> void:
 	if AppBuild.on():
 		on = true                          # the app: no page, but every screenshot he sends carries the lines at the top
 		_start_health()
+		notes = AppNotes.new()
+		notes.setup(self)
+		add_child(notes)
 		return
 	if not OS.has_feature("web"):
 		return
@@ -94,6 +97,7 @@ var _peak_mb := 0
 var _told := false
 var _back := 15.0                 # s in which a long gap is no freeze: loading, or back from another app
 var reports: BugReports
+var notes: AppNotes                # the app's NOTE button and the list of notes (pixel/play/app_notes.gd)
 
 
 var _tm := 0
@@ -137,6 +141,8 @@ func report_facts() -> Dictionary:
 	d["cap"] = FrameCap.cap_fps
 	d["held_at_30"] = FrameCap.held
 	d["graphics"] = AppGraphics.way()
+	if ChipPictures.looked > 0:
+		d["pictures_on_chip"] = ChipPictures.says()
 	d["code_ms"] = snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1)      # (the worst of the last second)
 	if main and main.get("_clock_b") != null:
 		d["script_ms"] = snappedf(float(main._clock_b.ms), 0.1)      # (usual, the last 30 frames)

@@ -1,2 +1,2 @@
 Change the line below and push: a new iPhone app is built from that commit and, once Apple's key and app entry exist, sent to TestFlight.
-App: no stalls while walking and driving, a real rope and the squad's fix in Lowhollow, steadier shadows and no leaves from the ship (01-02, from the app thread)
+App: exact heights for the shadows, so no dark line follows the land; less memory for lamp shadows by day; all damaged pictures are sent again (01-02, from the app thread)
