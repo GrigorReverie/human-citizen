@@ -8129,7 +8129,7 @@
 "loot"
 ],
 "wear": "worn",
-"wide_m": 4.6,
+"wide_m": 4.7,
 "tall_m": 2.1,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
@@ -8601,8 +8601,8 @@
 "enter"
 ],
 "wear": "worn",
-"wide_m": 13.1,
-"tall_m": 6.6,
+"wide_m": 13.4,
+"tall_m": 8.2,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
@@ -8671,7 +8671,7 @@
 "fuel"
 ],
 "wear": "worn",
-"wide_m": 5.9,
+"wide_m": 6.0,
 "tall_m": 3.4,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
@@ -8709,7 +8709,7 @@
 ],
 "wear": "worn",
 "wide_m": 12.8,
-"tall_m": 4.8,
+"tall_m": 5.4,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
@@ -8777,8 +8777,8 @@
 "power"
 ],
 "wear": "worn",
-"wide_m": 15.9,
-"tall_m": 1.6,
+"wide_m": 16.0,
+"tall_m": 1.8,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
@@ -8814,7 +8814,7 @@
 ],
 "wear": "worn",
 "wide_m": 17.4,
-"tall_m": 4.4,
+"tall_m": 5.4,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
@@ -8933,8 +8933,8 @@
 "cover"
 ],
 "wear": "worn",
-"wide_m": 5.2,
-"tall_m": 5.4,
+"wide_m": 5.9,
+"tall_m": 6.0,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
@@ -10930,6 +10930,16 @@
 "does": "Birds and grazers that feed, notice you and flee",
 "todo": "More kinds for each biome",
 "files": "pixel/critters.gd"
+},
+{
+"id": "ropes",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Ropes and cables",
+"does": "Any rope, cord or cable along a list of points, lit by the light that reaches it, with a loose coil for its end",
+"todo": "",
+"files": "pixel/fx/rope_line.gd pixel/fx/rope.gdshader"
 },
 {
 "id": "weather",

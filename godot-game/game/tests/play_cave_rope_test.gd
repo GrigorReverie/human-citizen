@@ -66,6 +66,7 @@ func _process(_d) -> bool:
 			if k == 30:
 				_snap("1_rig")
 			if cv.rigged:
+				ok(cv._rope_node.material_override == RopeLine.material("climbing"), "the pit's rope is lit by what reaches it (RopeLine), no colour of its own in the dark")
 				_put(V3Cave.pt(-15.6, 30.4) if main.scatter.over_cave(V3Cave.pt(-15.6, 30.4).x, V3Cave.pt(-15.6, 30.4).y) else V3Cave.pt(-13.6, 29.0))
 				_next()
 		3:
@@ -104,6 +105,7 @@ func _process(_d) -> bool:
 				ok(c.distance_to(dp.top_spot()) < 0.45, "and ties it at the stake")
 			if m.has("tied") and k == m["tied"] + 20:
 				_snap("3_tie")
+				ok(dp._rope_node.material_override == RopeLine.material("climbing"), "the ledge's rope too")
 			if m.has("tied") and k == m["tied"] + 80:
 				ok(not dp.on_rope and not str(main.cs.cave_move).begins_with("ladder"), "standing by his rope he just stands")
 				_put(dp.top_spot() + (dp.drop_info()["up"] as Vector2).orthogonal() * 1.1 + (dp.drop_info()["up"] as Vector2) * 0.5)
