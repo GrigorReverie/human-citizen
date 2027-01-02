@@ -152,6 +152,9 @@ func drive_on(r: Dictionary, over: float) -> Array:
 		var v := w.place() - way.at()
 		if v.length() < 150.0 and v.dot(f) > -8.0 and Vector2(cos(w.facing()), -sin(w.facing())).dot(f) < -0.3 and not o["broken"]:
 			way.kerb = over
+		# one that stands at its stop right before him drives on when it sees him wait
+		elif w.waiting > 1.5 and way.held > 3.0 and v.dot(f) > 0.0 and v.length() < 30.0 and absf(angle_difference(w.facing(), h)) < 0.8:
+			w.waiting = 1.5
 	_steer(r, who)
 	return [_room(r, who, way.off()), _care(r, who)]
 
