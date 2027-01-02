@@ -13312,6 +13312,16 @@
 "files": "pixel/critters.gd"
 },
 {
+"id": "ropes",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Ropes and cables",
+"does": "Any rope, cord or cable along a list of points, lit by the light that reaches it, with a loose coil for its end",
+"todo": "",
+"files": "pixel/fx/rope_line.gd pixel/fx/rope.gdshader"
+},
+{
 "id": "weather",
 "shelf": "Land and nature",
 "state": "ready",

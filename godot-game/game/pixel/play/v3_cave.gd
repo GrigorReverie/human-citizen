@@ -558,28 +558,12 @@ func _draw_rope() -> void:
 	var a := pit_lip()
 	var p := pit()
 	var c := pt(p[0], p[1])
-	var mesh := ImmediateMesh.new()
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y0: float = _floor(a.x, a.y) + 0.06
 	var d := (c - a)
 	# along the floor from the knob, over the lip, and straight down where he climbs (climb())
 	var e := c - d.normalized() * (float(p[2]) - 0.3)
 	var pts := [Vector3(a.x, y0, a.y), Vector3(e.x, y0, e.y), Vector3(e.x, y0 - PIT_DEPTH + 0.1, e.y)]
-	for i in 2:
-		var p0: Vector3 = pts[i]
-		var p1: Vector3 = pts[i + 1]
-		var s := (p1 - p0).normalized().cross(Vector3(-0.7071, 0.0, 0.7071)).normalized() * 0.045      # faces the camera
-		for v in [p0 - s, p0 + s, p1 + s, p0 - s, p1 + s, p1 - s]:
-			mesh.surface_add_vertex(v)
-	mesh.surface_end()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(0.62, 0.5, 0.3)
-	_rope_node = MeshInstance3D.new()
-	_rope_node.mesh = mesh
-	_rope_node.material_override = mat
-	_rope_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rope_node = RopeLine.make(PackedVector3Array(pts), "climbing")
 	main.add_child(_rope_node)
 
 

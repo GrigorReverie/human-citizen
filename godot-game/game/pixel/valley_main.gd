@@ -257,6 +257,7 @@ func _ready() -> void:
 	# warm roofs and sand (cool white, a little more than V2's 0.2)
 	cs._gmat.set_shader_parameter("ghost", Color(0.86, 0.93, 1.0))
 	cs._gmat.set_shader_parameter("strength", 0.42)
+	cs._gmat.set_shader_parameter("cave_keep", 0.6)
 	lights = MovingLights.new()
 	lights.main = self
 	add_child(lights)
