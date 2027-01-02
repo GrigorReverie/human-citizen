@@ -48,6 +48,8 @@ func _initialize():
 		o.merge({"at": "60,-10", "zoom": "40", "t": "13", "fly": "1"})
 	elif only == "drive":                              # over the land at 60 m/s while it is set out and its pictures come in
 		o.merge({"at": "1300,120", "zoom": "40", "t": "12"})
+	elif only in ["vehicles", "vehnight"]:             # one of every kind of vehicle side by side, by day and by night
+		o.merge({"at": "300,-40", "zoom": "50", "t": "15" if only == "vehicles" else "21"})
 	elif only == "afloat":                             # the rover sailing in the pool west of Halden, with her wake
 		o.merge({"at": "-580,262", "zoom": "24", "t": "15", "wx": "0"})
 	elif only == "cave":                               # by the rigged pit in Lowhollow, the squad round him, lamps and torches on
@@ -94,6 +96,14 @@ func _process(_d):
 			want_ = ""
 		if f == 225:
 			print("READ BESIDE %d pictures, at %s" % [PixelPieces.beside_n, p])
+	if name_ in ["vehicles", "vehnight"] and f == 20:
+		var i := 0
+		for k in VehicleKind.KINDS:
+			var v := Truck.new()
+			var q := Vector2(300, -40) + Vector2(0.7071, 0.7071) * ((i % 3) - 1.0) * 9.0 + Vector2(-0.7071, 0.7071) * (i / 3 - 1.5) * 13.0
+			v.setup(main, k, q, deg_to_rad(-20.0 + i * 23.0), 0)
+			main.add_child(v)
+			i += 1
 	if name_ == "afloat" and f >= 20:
 		if f == 20:
 			main.rover.position = Vector3(-580.0, main.ground.height_at(-580.0, 262.0), 262.0)
