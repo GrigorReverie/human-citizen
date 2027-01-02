@@ -102,7 +102,11 @@ func _bloom_quad() -> void:
 	q.size = Vector2(2, 2)
 	_bloom = MeshInstance3D.new()
 	_bloom.mesh = q
-	_bloom.material_override = _mat("res://pixel/rich_bloom.gdshader", 126)
+	# In a browser (OpenGL) Godot binds the screen's picture once, to picture place 16 - 6 = 10 on a phone or a Mac, and any
+	# see-through thing with 11 or more pictures takes that place: drawn after those, the glow read an animal's sheet and laid
+	# it over the whole night (Mac, 01-02; the cloud has 32 places and never shows it). So there it is drawn before them all
+	var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	_bloom.material_override = _mat("res://pixel/rich_bloom.gdshader", -21 if gl else 126)
 	_bloom.extra_cull_margin = 16000.0
 	_bloom.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	main.rig.camera.add_child(_bloom)

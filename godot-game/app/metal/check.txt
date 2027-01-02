@@ -16,3 +16,4 @@ the height pictures exact in the app: no dark line along the land
 game=df5ecb029a3d582e824b46bd8db4cb1062662c2f the finer picture joined with the newest game
 game=b27970ff691f3122ce7e4c0966eb4bf3baa373d6 the rover afloat
 every kind of vehicle from the new kit, by day and by night
+the glow drawn first in the browser's graphics: no animal sheet over the night
