@@ -48,6 +48,8 @@ func _initialize():
 		o.merge({"at": "60,-10", "zoom": "40", "t": "13", "fly": "1"})
 	elif only == "drive":                              # over the land at 60 m/s while it is set out and its pictures come in
 		o.merge({"at": "1300,120", "zoom": "40", "t": "12"})
+	elif only == "afloat":                             # the rover sailing in the pool west of Halden, with her wake
+		o.merge({"at": "-580,262", "zoom": "24", "t": "15", "wx": "0"})
 	elif only == "cave":                               # by the rigged pit in Lowhollow, the squad round him, lamps and torches on
 		o.merge({"at": "431,-60", "zoom": "18", "t": "14"})
 	else:
@@ -92,6 +94,13 @@ func _process(_d):
 			want_ = ""
 		if f == 225:
 			print("READ BESIDE %d pictures, at %s" % [PixelPieces.beside_n, p])
+	if name_ == "afloat" and f >= 20:
+		if f == 20:
+			main.rover.position = Vector3(-580.0, main.ground.height_at(-580.0, 262.0), 262.0)
+			main.rover.get_in(true)
+			main.rover.speed = 3.3
+		main._stick_id = 99
+		main._stick = Vector2(0.7, 0.7)
 	if name_ == "cave" and f == 20:
 		_go_under()
 	if f == 5:

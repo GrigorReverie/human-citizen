@@ -14,3 +14,4 @@ the lamps' shadow pictures that come and go, from the code health thread (PR 347
 every damaged picture sent again, people too
 the height pictures exact in the app: no dark line along the land
 game=df5ecb029a3d582e824b46bd8db4cb1062662c2f the finer picture joined with the newest game
+game=b27970ff691f3122ce7e4c0966eb4bf3baa373d6 the rover afloat
