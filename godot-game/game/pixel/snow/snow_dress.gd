@@ -39,6 +39,8 @@ static func dress(s: ValleyScatter, key: Vector2i, small: bool, clear: Callable)
 	var big: Array = []
 	var seen := pl.sights.in_square(x0, z0, ch)
 	for i in 230:
+		if i & 7 == 0:
+			await s.breath()
 		var x := x0 + rng.randf() * ch
 		var z := z0 + rng.randf() * ch
 		var roll := rng.randf()
@@ -93,6 +95,8 @@ static func dress(s: ValleyScatter, key: Vector2i, small: bool, clear: Callable)
 	if not small:
 		return
 	for i in 150:
+		if i & 7 == 0:
+			await s.breath()
 		var x := x0 + rng.randf() * ch
 		var z := z0 + rng.randf() * ch
 		var pick := rng.randf()

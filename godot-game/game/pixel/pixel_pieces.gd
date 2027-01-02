@@ -226,6 +226,22 @@ func begin_chunk(key: Variant, split_m := 0.0) -> void:
 	_cur_obs = []
 
 
+## a half-filled chunk put aside (ValleyScatter.breath), so another can be filled meanwhile, and taken up again
+func aside() -> Array:
+	var a := [_cur_key, _split, _cur, _cur_sh, _cur_cards, _cur_obs]
+	begin_chunk(null)
+	return a
+
+
+func again(a: Array) -> void:
+	_cur_key = a[0]
+	_split = a[1]
+	_cur = a[2]
+	_cur_sh = a[3]
+	_cur_cards = a[4]
+	_cur_obs = a[5]
+
+
 ## put a piece on the ground point p. k scales it (0.8..1.2 for variety), flip mirrors it, sway_k scales its sway.
 ## look = its layers as a recipe says them (PieceLooks): paint, rust, dust, with
 func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0, look := {}) -> void:
@@ -530,6 +546,52 @@ func twin(a: String) -> ShaderMaterial:
 ## are an atlas's pictures on its material? They are put there if they are in the game's files. (Grigor 01-01: "a lot of
 ## white squares on each of the new biomes": a land's pack was still on its way after a jump, the empty pictures counted
 ## as loaded and were never asked for again. A batch without pictures is hidden now, never drawn.)
+## 01-02: a set of pictures read from the file when it was first needed stood the game still for 70 ms in the cloud (his phone's
+## "slowest 109 ms"). Where there is time they are read beside the game: ask() starts it, come() says whether they are in,
+## and the load() that follows finds them there. Not on the web, where there is only the one thread.
+static var beside := OS.has_feature("threads")
+var _asked := {}                     # path -> true while it is being read, or the picture itself
+
+
+## the pictures the chunk being filled will want
+func _cur_wants() -> Array:
+	var out := []
+	for at in _cur:
+		var a := String(at).get_slice("|", 0)
+		if mats.has(a) and lib["atlases"].has(a) and not _atlas_on.get(a, false) and art_here(a):
+			out.append(lib["atlases"][a]["col"])
+			out.append(lib["atlases"][a]["nh"])
+	for cd in _cur_cards:
+		out.append(String(cd[0]["img"]))
+	return out
+
+
+func ask(paths: Array) -> void:
+	if not beside:
+		return
+	for f in paths:
+		if not _asked.has(f) and not ResourceLoader.has_cached(f) and ResourceLoader.exists(f):
+			if ResourceLoader.load_threaded_request(f) == OK:
+				_asked[f] = true
+
+
+func come(paths: Array) -> bool:
+	for f in paths:
+		if _asked.get(f) is bool:
+			if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return false
+			_asked[f] = ResourceLoader.load_threaded_get(f)
+	return true
+
+
+## they are in use now (or no longer wanted): nothing is held here
+func took(paths: Array) -> void:
+	for f in paths:
+		if _asked.get(f) is bool:
+			ResourceLoader.load_threaded_get(f)
+		_asked.erase(f)
+
+
 func _need(a: String) -> bool:
 	_atlas_idle[a] = 0.0
 	if _atlas_on.get(a, false) or not mats.has(a) or not lib["atlases"].has(a):
@@ -543,6 +605,7 @@ func _need(a: String) -> bool:
 		t.set_shader_parameter("col", m.get_shader_parameter("col"))
 		t.set_shader_parameter("nh", m.get_shader_parameter("nh"))
 	_atlas_on[a] = true
+	took([lib["atlases"][a]["col"], lib["atlases"][a]["nh"]])
 	return true
 
 
@@ -599,6 +662,8 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			mi.visible = near and (_atlas_on.get(e[2], false) or not _held_back.has(e[2]) and art_here(e[2]))
 			if near or close_r <= 0.0 and d < reach + lead + 90.0:
 				near_atlas[e[2]] = true
+			elif beside and d < reach + lead + 170.0 and not _atlas_on.get(e[2], false) and lib["atlases"].has(e[2]) and art_here(e[2]):
+				ask([lib["atlases"][e[2]]["col"], lib["atlases"][e[2]]["nh"]])
 			elif close_r > 0.0 and _atlas_on.get(e[2], false):
 				let_go[e[2]] = true
 		elif e[3] != null:

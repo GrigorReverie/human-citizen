@@ -379,6 +379,8 @@ class Search:
 		if done:
 			return true
 		var till := Time.get_ticks_usec() + usec
+		if not _pts.is_empty():
+			return _pull(till)
 		var gx := s1 % nx
 		var gz := s1 / nx
 		var no: int = w.SOLID if sw else w.SOLID | w.DEEP
@@ -483,7 +485,7 @@ class Search:
 			if n & 7 == 0 and Time.get_ticks_usec() > till:
 				return false
 		_finish()
-		return true
+		return done or _pull(till)
 
 	func _finish() -> void:
 		done = true
@@ -499,31 +501,48 @@ class Search:
 		if found:
 			pts[-1] = b
 		pts.push_front(a)
-		# pull it straight: from each corner to the furthest point in plain sight (doubling steps, then halving back)
-		var i := 0
-		var n := pts.size()
-		while i < n - 1:
-			var good := i + 1
-			var bad_j := -1
-			var stp := 2
-			while good < n - 1:
-				var j := mini(i + stp, n - 1)
-				if j <= good:
-					break
-				if _see(pts[i], pts[j]):
-					good = j
-					stp *= 2
+		_pts = pts
+		_good = 1
+		done = false
+
+	# pull it straight: from each corner to the furthest point in plain sight (doubling steps, then halving back). On a long
+	# way these looks took 25 to 40 ms in one picture (01-02), so they keep to the same few ms as the search
+	var _pts: Array = []
+	var _pi := 0
+	var _good := 1
+	var _bad_j := -1
+	var _stp := 2
+
+	func _pull(till: int) -> bool:
+		var n := _pts.size()
+		while _pi < n - 1:
+			if _bad_j < 0 and _good < n - 1:
+				var j := mini(_pi + _stp, n - 1)
+				if j <= _good:
+					_bad_j = _good + 1
+				elif _see(_pts[_pi], _pts[j]):
+					_good = j
+					_stp *= 2
 				else:
-					bad_j = j
-					break
-			while bad_j > good + 1:
-				var mid := (good + bad_j) >> 1
-				if _see(pts[i], pts[mid]):
-					good = mid
+					_bad_j = j
+			elif _bad_j > _good + 1:
+				var mid := (_good + _bad_j) >> 1
+				if _see(_pts[_pi], _pts[mid]):
+					_good = mid
 				else:
-					bad_j = mid
-			path.append(pts[good])
-			i = good
+					_bad_j = mid
+			else:
+				path.append(_pts[_good])
+				_pi = _good
+				_good = _pi + 1
+				_bad_j = -1
+				_stp = 2
+				continue
+			if Time.get_ticks_usec() > till:
+				return false
+		_pts = []
+		done = true
+		return true
 
 	func _see(p: Vector2, q: Vector2) -> bool:
 		if not w.sight(p, q, sw, cap, true, true):
@@ -704,7 +723,7 @@ func lead(p: Vector3, goal: Vector3, delta: float) -> Dictionary:
 	var aim := _follow(s, p, goal, delta, true)
 	if s["job"] != null:
 		var t := Time.get_ticks_usec()
-		(s["job"] as Search).step(CAP_US)
+		(s["job"] as Search).step(CAP_US if FrameCap.rate() > 0.0 and FrameCap.rate() < 40.0 else CAP_US / 2)
 		_count(s["job"], Time.get_ticks_usec() - t)
 		if (s["job"] as Search).done:
 			s["chk"] = RECHECK

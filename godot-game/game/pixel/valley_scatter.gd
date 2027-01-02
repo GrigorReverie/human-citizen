@@ -163,9 +163,72 @@ func way_marks(key: Vector2i, roads: Roads) -> void:
 		p.add("trl_seat" if m[1] else "trl_cairn", Vector3(q.x, g.height_at(q.x, q.y), q.y), 1.0 if m[1] else 0.85, fposmod(q.x, 2.0) < 1.0)
 
 
+## 01-02 (the app on his phone: pictures of 28 to 109 ms while walking): setting out one square of land took 30 to 90 ms in
+## one picture. Out of sight, where new ones come up on foot and by rover, it is spread over as many pictures as it needs:
+## dress_slowly starts a square, carry_on goes on with it for a few ms a picture. The same dice fall, so the land is the same.
+signal go_on
+var busy: Variant = null                # the square being set out
+var _slow := false
+var _till := 0
+
+
+func dress_slowly(key: Vector2i, small: bool, usec: int) -> void:
+	finish()
+	busy = key
+	_slow = true
+	_till = Time.get_ticks_usec() + usec
+	_dress_on(key, small)
+
+
+func _dress_on(key: Vector2i, small: bool) -> void:
+	await dress(key, small)
+	p.took(_lent)
+	_lent = []
+	busy = null
+	_slow = false
+
+
+## true once no square is half set out
+func carry_on(usec: int) -> bool:
+	if busy != null:
+		_till = Time.get_ticks_usec() + usec
+		go_on.emit()
+	return busy == null
+
+
+## the rest of it at once: before anything it was reckoned from changes
+func finish() -> void:
+	if busy != null:
+		_slow = false
+		go_on.emit()
+
+
+## in the loops that set a square out: time for the next picture?
+func breath(sure := false) -> void:
+	if _slow and (sure or Time.get_ticks_usec() > _till):
+		var half := p.aside()
+		await go_on
+		p.again(half)
+
+
+## the last step of a square set out slowly: its pictures are read beside the game before it goes up
+func pictures() -> void:
+	if not _slow:
+		return
+	var want := p._cur_wants()
+	p.ask(want)
+	await breath(true)
+	while _slow and not p.come(want):
+		await breath(true)
+	_lent = want
+
+
+var _lent := []                         # let go once the square stands and holds them itself
+
+
 func dress(key: Vector2i, small: bool) -> void:
 	if land != null and land.on and not WideMap.in_valley((key.x + 0.5) * CH, (key.y + 0.5) * CH):
-		land.dress(self, key, small)
+		await land.dress(self, key, small)
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(key.x, key.y, 77))
@@ -177,6 +240,8 @@ func dress(key: Vector2i, small: bool) -> void:
 	var tries := 260
 	var trees_here: Array = []
 	for i in tries:
+		if i & 7 == 0:
+			await breath()
 		var x := x0 + rng.randf() * CH
 		var z := z0 + rng.randf() * CH
 		var k := g.kinds_at(x, z)
@@ -217,6 +282,8 @@ func dress(key: Vector2i, small: bool) -> void:
 	if small:
 		var smalls := 900
 		for i in smalls:
+			if i & 7 == 0:
+				await breath()
 			var x := x0 + rng.randf() * CH
 			var z := z0 + rng.randf() * CH
 			var k := g.kinds_at(x, z)
@@ -242,7 +309,8 @@ func dress(key: Vector2i, small: bool) -> void:
 				# the dry floor: sparse on purpose
 				if rng.randf() < 0.09:
 					p.add(_pick(rng, DRY_SMALL), Vector3(x, y, z), rng.randf_range(0.7, 1.2), rng.randf() < 0.5)
-	_grass(rng, x0, z0, small)
+	await _grass(rng, x0, z0, small)
+	await pictures()
 	p.end_chunk()
 
 
@@ -258,6 +326,8 @@ func _grass(rng: RandomNumberGenerator, x0: float, z0: float, small: bool) -> vo
 	var dc0 := Vector2(x0 + CH * 0.5, z0 + CH * 0.5).distance_to(ValleyMap.CLEARING)
 	if small and dc0 < ValleyMap.CLEARING_R + CH:
 		for i in 1500:
+			if i & 7 == 0:
+				await breath()
 			var x := x0 + rng.randf() * CH
 			var z := z0 + rng.randf() * CH
 			var dc := Vector2(x, z).distance_to(ValleyMap.CLEARING)
@@ -271,6 +341,8 @@ func _grass(rng: RandomNumberGenerator, x0: float, z0: float, small: bool) -> vo
 			p.add(id, Vector3(x, g.height_at(x, z), z), rng.randf_range(0.8, 1.25), rng.randf() < 0.5)
 	# creek banks: walk the creek through this chunk, a reed bed each side just past the water
 	for i in 640:
+		if i & 7 == 0:
+			await breath()
 		var x := x0 + rng.randf() * CH
 		if not ValleyMap.creek_on(x):
 			continue

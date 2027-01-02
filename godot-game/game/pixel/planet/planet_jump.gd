@@ -176,6 +176,7 @@ func _move(at: Vector2) -> void:
 	if m.core != null:
 		up = m.core.y - m.ground.height_at(m.core.pos.x, m.core.pos.y)
 	# the planet's numbers first: everything steps along, then he goes
+	m.scatter.finish()
 	var d := pl.jump(at)
 	if d != Vector2.ZERO:
 		m.numbers_shift(d)

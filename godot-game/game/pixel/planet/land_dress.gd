@@ -18,9 +18,11 @@ var late := {}                         # squares set out while a land's pictures
 
 
 ## the squares whose missing pictures have come: they are set out again
-func arrived() -> Array:
+func arrived(busy: Variant = null) -> Array:
 	var out := []
 	for k in late:
+		if busy is Vector2i and k == busy:
+			continue                       # (still being set out: when it stands)
 		var all := true
 		for a in late[k]:
 			all = p.art_here(a) and all        # (each is asked, so they come in side by side)
@@ -31,7 +33,7 @@ func arrived() -> Array:
 	return out
 
 
-func dress(key: Vector2i, small: bool) -> void:
+func dress(key: Vector2i, small: bool, s: ValleyScatter = null) -> void:
 	var pl := g.planet
 	var ch := ValleyScatter.CH
 	var x0 := key.x * ch
@@ -96,6 +98,8 @@ func dress(key: Vector2i, small: bool) -> void:
 			continue
 		_big(_pick(rng, kit["lone"]), x, z, w, rng, stood, 5.0, whole)
 	for i in BIG:
+		if s != null and i & 7 == 0:
+			await s.breath()
 		var x := x0 + rng.randf() * ch
 		var z := z0 + rng.randf() * ch
 		var roll := rng.randf()
@@ -134,6 +138,8 @@ func dress(key: Vector2i, small: bool) -> void:
 	if not small:
 		return
 	for i in TINY:
+		if s != null and i & 7 == 0:
+			await s.breath()
 		var x := x0 + rng.randf() * ch
 		var z := z0 + rng.randf() * ch
 		var roll := rng.randf()
