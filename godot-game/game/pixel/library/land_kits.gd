@@ -12,11 +12,15 @@ extends RefCounted
 ##   small    the plants underfoot in the open, under: those between the trees; small_n / under_n: share of tries
 ##   wet      [piece, weight, from, to] by metres of water over the ground (under 0: above it), along pools and shores
 ##   wade     how deep in the water its trees may stand
+##   great    the great rocks (blender/pixel_lands/landmarks.py), one drawing each, in this land's own stone and cover
+##            ([piece, weight, look], look as in PieceLooks), great_n: about how many in a square of 128 m. Only where the
+##            pictures have room (the app)
 ##   feels    what steps, dust and tracks take it for: sand, salt, rock, soil, grass, mud, ash, snow
 ##   shore    which trees stand on its beaches (the "coast" kit does the rest); "" = a muddy bank instead of a beach
 
 const KITS := {
 	"desert": {"feels": "sand", "shore": "palm", "gap": 14.0, "tree": 0.05, "open": 0.008, "trees": [["de_ironwood", 3.0], ["dead_tree", 0.7]],
+		"great": [["mesa_butte", 1.0, {}], ["rock_arch", 1.0, {}], ["balanced_rock", 2.0, {"dust": 0.3}], ["cliff_chunk", 1.0, {}]], "great_n": 0.10,
 		"rocks": [["boulder_a", 1.0], ["boulder_cracked", 1.0], ["rock_cluster", 1.0], ["split_rock", 0.6], ["flat_rock", 0.7], ["slab_low", 0.7]], "rock": 0.05,
 		"steep": [["boulder_a", 1.0], ["rubble_pile", 1.0], ["boulder_cracked", 1.0]],
 		"lone": [["saguaro", 3.0], ["de_stack", 1.2]], "lone_n": 1.6,
@@ -25,17 +29,21 @@ const KITS := {
 		"rocks": [["dn_ventifact", 1.0]], "rock": 0.008, "steep": [], "lone": [["dn_ribs", 1.0], ["dn_ventifact", 2.0]], "lone_n": 0.22,
 		"small": [["dn_marram", 5.0], ["dn_ring", 1.4]], "small_n": 0.06, "tufts": 0.85},
 	"salt": {"feels": "salt", "shore": "", "gap": 20.0, "tree": 0.0, "open": 0.0, "trees": [],
+		"great": [["balanced_rock", 2.0, {"stone": "salt", "dust": 0.3}], ["cliff_chunk", 1.0, {"stone": "salt"}], ["rock_arch", 1.0, {"stone": "salt"}]], "great_n": 0.10,
 		"rocks": [["sl_crystals", 1.0]], "rock": 0.02, "steep": [["sl_crystals", 1.0]], "lone": [["sl_tower", 1.4], ["sl_deadtree", 1.0]], "lone_n": 0.6,
 		"small": [["sl_plates", 1.2], ["sl_samphire", 2.4], ["sl_crystals", 0.25]], "small_n": 0.07, "tufts": 0.9},
 	"canyon": {"feels": "sand", "shore": "none", "gap": 9.0, "tree": 0.06, "open": 0.01, "trees": [["cn_juniper", 1.0]],
+		"great": [["mesa_butte", 1.4, {"stone": "rust", "dust": 0.3}], ["cliff_chunk", 2.0, {}], ["balanced_rock", 1.4, {"stone": "rust"}], ["rock_arch", 1.2, {"dust": 0.3}]], "great_n": 0.16,
 		"rocks": [["cn_boulders", 2.0], ["cn_ledge", 0.8]], "rock": 0.06, "steep": [["cn_boulders", 2.2], ["cn_ledge", 1.6]],
 		"lone": [["cn_pinnacle", 1.0]], "lone_n": 0.8,
 		"small": [["cn_redbrush", 3.0], ["cn_sotol", 1.0], ["dry_grass", 1.6]], "small_n": 0.15},
 	"high": {"feels": "grass", "shore": "none", "gap": 12.0, "tree": 0.045, "open": 0.0, "trees": [["hi_rowan", 1.0]],
+		"great": [["cliff_chunk", 2.0, {"stone": "granite", "cover": ["moss", 0.6]}], ["balanced_rock", 1.0, {"stone": "granite", "cover": ["moss", 0.4]}]], "great_n": 0.10,
 		"rocks": [["hi_lichen", 1.0]], "rock": 0.07, "steep": [["hi_lichen", 3.0], ["hi_tor", 0.5]],
 		"lone": [["hi_tor", 1.0]], "lone_n": 0.9,
 		"small": [["hi_heather", 3.4], ["hi_tussock", 2.6], ["hi_gorse", 0.9]], "small_n": 0.36},
 	"forest": {"feels": "soil", "shore": "none", "gap": 5.0, "tree": 0.62, "open": 0.02, "trees": [["fo_oak", 2.2], ["fo_fir", 2.6], ["fo_rust", 1.3]],
+		"great": [["cliff_chunk", 2.0, {"stone": "slate", "cover": ["moss", 0.9]}], ["balanced_rock", 1.0, {"stone": "granite", "cover": ["moss", 0.8]}]], "great_n": 0.04,
 		"edge": [["fo_sapling", 2.0], ["fo_hazel", 1.4]], "edge_n": 0.10,
 		"rocks": [["fo_mossrock", 1.0]], "rock": 0.025, "steep": [["fo_mossrock", 1.0]],
 		"lone": [["fo_windfall", 1.0]], "lone_n": 1.3,
@@ -65,6 +73,7 @@ const KITS := {
 		"under": [["ju_ferns", 3.0], ["ju_taro", 2.0], ["ju_heliconia", 0.8], ["ju_banana", 0.35]], "under_n": 0.48,
 		"wet": [["ju_taro", 1.0, -0.8, 0.1], ["we_cattail", 0.6, -0.3, 0.3]], "wet_n": 0.3},
 	"lava": {"feels": "ash", "shore": "none", "gap": 14.0, "tree": 0.04, "open": 0.01, "trees": [["la_charred", 1.0]],
+		"great": [["cliff_chunk", 2.0, {"stone": "basalt"}], ["rock_arch", 1.0, {"stone": "basalt"}], ["mesa_butte", 0.5, {"stone": "basalt"}]], "great_n": 0.10,
 		"rocks": [["la_scoria", 1.6], ["la_ropes", 1.6]], "rock": 0.10, "steep": [["la_columns", 1.0], ["la_scoria", 1.6]],
 		"lone": [["la_spire", 1.0], ["la_vent", 0.9], ["la_columns", 0.8]], "lone_n": 1.2,
 		"small": [["la_silversword", 1.0], ["la_fireweed", 1.6]], "small_n": 0.09, "tufts": 0.8},
@@ -90,6 +99,10 @@ static func atlases(land_id: String, lib: Dictionary) -> Array:
 	var kit: Dictionary = KITS[land_id]
 	for k in ["trees", "edge", "rocks", "steep", "lone", "small", "under", "wet"]:
 		for e in kit.get(k, []):
+			if lib["pieces"].has(e[0]):
+				out[lib["pieces"][e[0]]["atlas"]] = true
+	if AppBuild.on():
+		for e in kit.get("great", []):
 			if lib["pieces"].has(e[0]):
 				out[lib["pieces"][e[0]]["atlas"]] = true
 	return out.keys()

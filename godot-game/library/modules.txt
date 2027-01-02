@@ -84,3 +84,7 @@ wrist | The wider world | work | v3 | Wrist device | Map, people, jobs, ship, yo
 hints | The wider world | ready | v3 | Learning tips | Shows how something works the first time | | pixel/play/v3_hints.gd
 save | The wider world | ready | v3 | Saving | Remembers where you are and what you did | | pixel/play/play_save.gd
 ghost | The wider world | skip | v2 | Older see-through captain | Outline behind walls | The pixel game has its own | systems/ghost.gd systems/aim_fire.gd
+greatrocks | Land and nature | ready | v3 | Great rocks | A mesa, arch, cliff or any standing rock from a rough solid, a seed and its beds, joints and blocks, drawn with its height picture | New solids for new worlds | pixel/library/piece_looks.gd pixel/library/land_kits.gd ../../blender/pixel_lands/landmarks.py
+stonelayer | Land and nature | ready | v3 | Stone and cover | One drawn rock in seven stones, with moss, snow or sand on top | | pixel/library/piece_looks.gd pixel/piece_body.gdshaderinc
+groundsheets | Land and nature | ready | v3 | Ground layers | Thirty-two fine ground surfaces mixed by land, close up and from the air, without a repeat | | pixel/library/ground_kits.gd pixel/ground_detail.gdshaderinc
+zoomdetail | The wider world | ready | v3 | Detail by zoom | Any picture sheet gets a page three times finer that comes in as you zoom in | | pixel/zoom_detail.gd pixel/zoom/zoom.json

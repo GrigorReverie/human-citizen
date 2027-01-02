@@ -11,7 +11,8 @@ from collections import Counter
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, "..", "game")
 PIECES = ["pixel/atlas/pieces.json", "pixel/atlas/blender_pieces.json", "pixel/atlas/trees_pieces.json",
-          "pixel/camp/camp_pieces.json", "pixel/town/town_pieces.json", "pixel/ships/mule_pieces.json", "pixel/caves/caves.json"]
+          "pixel/camp/camp_pieces.json", "pixel/town/town_pieces.json", "pixel/ships/mule_pieces.json", "pixel/caves/caves.json",
+          "pixel/lands/lands.json", "pixel/snow/snow_pieces.json", "pixel/extras/extras.json"]
 
 # kit id -> [name, id prefixes, what it is for]
 KITS = {
@@ -35,6 +36,20 @@ KITS = {
     "creek": ["Creek", ["ck", "crk", "reeds"], "Banks, reeds and wet stones"],
     "forest": ["Forest", ["fn", "wd", "spruce", "pine", "birch", "fern", "moss", "mossy", "meadow", "clover", "root"], "Trees, logs and undergrowth"],
     "trucks": ["Work trucks", ["truck"], "A chassis, a cab, a back and the colours of a land. They can be drawn from every side"],
+    "great": ["Great rocks", [], "Mesa, arch, balanced rock, cliff. One drawing each, worn in any stone with moss, snow or sand on top"],
+    "extras": ["Roof and wall extras", [], "Laid over a building or tank, as many as one likes"],
+    "l_desert": ["Red desert plants", ["de"], "Ironwood, creosote, stacked stones"],
+    "l_dunes": ["Dune plants", ["dn"], "Marram, saxaul, wind-cut stone"],
+    "l_salt": ["Salt land", ["sl"], "Crystals, towers and salt plants"],
+    "l_canyon": ["Red canyon", ["cn"], "Pinnacles, ledges, juniper"],
+    "l_high": ["High moor", ["hi"], "Tors, heather, rowan"],
+    "l_forest": ["Old forest", ["fo"], "Oaks, firs, bracken, fallen giants"],
+    "l_grass": ["Grass plains", ["gr"], "Umbrella trees, baobabs, termite mounds"],
+    "l_wetland": ["Wetland", ["we"], "Cypress, willow, cattails, lilies"],
+    "l_coast": ["Coast", ["co"], "Palms, sea stacks, driftwood"],
+    "l_jungle": ["Jungle", ["ju"], "Kapok, tree ferns, bamboo"],
+    "l_lava": ["Lava land", ["la"], "Basalt columns, scoria, fireweed"],
+    "l_snow": ["Snow land", ["sno"], "Trees, rocks and ice under snow"],
     "mule": ["The Mule", ["mule"], "Your small ship, in parts"],
 }
 # a style: the layer that turns a plain building or item into one that belongs to a land -> [kit name, what it is for]
@@ -51,6 +66,16 @@ STYLES = {
     "canyon": ["In red banded sandstone", "Flat roofs, parapets, reed shade and turquoise doors, for the red canyon land. The stonecutters' town at Steps lookout is made of these"],
     "fell": ["In fell stone and thatch", "Thick grey walls and low straw roofs, tied down with ropes and stones against the wind. The herders' town at Shoulder relay is made of these"],
 }
+GREAT = ["mesa_butte", "rock_arch", "balanced_rock", "cliff_chunk"]
+# layers the game lays over a base picture as it draws: no picture of their own, no memory (pixel/library/piece_looks.gd)
+LAYERS = [
+    ["paint", "Paint", "Seven colours over bare metal and walls", ["green", "yellow", "blue", "red", "cream", "teal", "white"]],
+    ["wear", "Wear", "Rust that runs, paint gone pale, sand blown against the foot", ["rust", "dust"]],
+    ["stone", "Stone", "What a rock is made of. Its light, beds and cracks stay", ["salt", "chalk", "granite", "basalt", "slate", "rust", "jade"]],
+    ["cover", "Cover", "What lies on top of a rock, a little or a lot", ["moss", "snow", "sand"]],
+    ["ground", "Ground", "Thirty-two fine surfaces mixed by land: sand, soil, leaves, salt, ash, snow", []],
+    ["detail", "Close detail", "Any picture can have a page three times finer for the close view", []],
+]
 LOOKS = "pixel/looks/looks.json"
 LAND = "desert"      # an unlisted natural piece belongs here
 # id, name, what it is made of (module ids), the picture (file, atlas or json, rect), what is missing for it to be a real build
@@ -78,6 +103,7 @@ RECIPES = [
     ["person", "Person", "now", "Name, work, home, clothes and daily life"],
     ["vehicle", "Vehicle or ship", "next", "A body plus the abilities you pick"],
     ["cave", "Cave", "now", "Halls, drops, flooded ways, a hidden room and what lies there, from a number and a land"],
+    ["rock", "Great rock or cliff", "now", "A mesa, arch or cliff from a shape and a number, then any stone and cover"],
     ["biome", "Biome", "later", "Land, plants, weather, buildings and clothes in one pack"],
     ["world", "World", "later", "A story turned into all of the above"],
 ]
@@ -104,8 +130,15 @@ def load():
                         "wide_m": round(p["rect"][2] * mpp, 1), "tall_m": round(p.get("real_height_m", p.get("height_m", 0)), 1),
                         "walk_in": bool(p.get("inside", {}).get("doors")) if isinstance(p.get("inside"), dict) else False,
                         "file": f, "_a": p["atlas"], "_r": p["rect"], "_n": p["anchor"]}
+            if i in GREAT:
+                items[i]["kit"] = "great"
+            if p["kind"] in ("rock", "landmark") and p["tech"] == "natural":
+                items[i]["layers"] = ["stone", "cover", "wear"]
+            if f.startswith("pixel/extras"):
+                items[i]["kit"] = "extras"
+                items[i]["base"] = p["of"]
             for b in p["biomes"]:
-                if i.split("_")[0] not in pre and b in ("forest", "meadow") and "desert" not in p["biomes"]:
+                if i.split("_")[0] not in pre and i not in GREAT and b in ("forest", "meadow") and "desert" not in p["biomes"]:
                     items[i]["kit"] = "forest"
     d = json.load(open(os.path.join(GAME, LOOKS)))
     for a, v in d["atlases"].items():
@@ -145,6 +178,7 @@ def main():
     out = {"items": {i: {k: v for k, v in x.items() if k[0] != "_"} for i, x in sorted(items.items())},
            "kits": {k: {"name": v[0], "about": v[2], "items": sorted(i for i in items if items[i]["kit"] == k)} for k, v in kits.items()},
            "modules": mods, "builds": [dict(zip(["id", "name", "modules", "note"], b)) for b in BUILDS],
+           "layers": [dict(zip(["id", "name", "about", "kinds"], l)) for l in LAYERS],
            "recipes": [dict(zip(["id", "name", "state", "makes"], r)) for r in RECIPES]}
     json.dump(out, open(os.path.join(HERE, "library.json"), "w"), indent=0, ensure_ascii=False)
     print(len(items), "items", len(kits), "kits", len(mods), "modules", dict(Counter(m["state"] for m in mods)))

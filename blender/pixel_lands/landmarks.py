@@ -1,9 +1,11 @@
 """The great rocks of the red desert: the Anvil (a fluted mesa on a banded skirt), a stone arch, a balanced rock, a piece of
 cliff. One way to make any standing rock: a rough solid (add and take away round shapes), then what rock does everywhere:
-beds lie in it, joints stand in it, blocks break off along both. Another world's rock is another solid and other colours.
+beds lie in it, joints stand in it, blocks break off along both. Another world's rock is another solid and other colours;
+what it is made of and what lies on it can also be laid on in the game, without a new drawing (PieceLooks.STONES, COVERS).
 
   python3 blender/pixel_lands/landmarks.py <out dir> [name ...]            cells at the game's dot size
   FINE=1 python3 ...                                                       three times finer (colour only)
+  python3 blender/pixel_lands/landmarks.py <out dir> mesa_butte~7          another rock of the same family (any number)
   python3 blender/pixel_lands/landmarks.py pack <cells dir>                puts them in the desert atlas, in their old places
 """
 import json
@@ -18,9 +20,13 @@ sys.path.insert(0, HERE)
 GAME = os.path.normpath(os.path.join(HERE, "../../godot-game/game"))
 
 
+KIN = [0]          # which of the family: 0 = the one in the game
+
+
 # ---------------------------------------------------------------- numbers that vary smoothly, and cells
 def vnoise(x, y, z, seed):
     """smooth noise, -1..1"""
+    seed = seed + KIN[0] * 977
     def h(i, j, k):
         n = (i * 374761393 + j * 668265263 + k * 1274126177 + seed * 974711) & 0xFFFFFFFF
         n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -179,7 +185,7 @@ def surface(name):
     full = near.repeat(c, 0).repeat(c, 1).repeat(c, 2)[:F.shape[0], :F.shape[1], :F.shape[2]]
     I = np.nonzero(full)
     P = np.stack([ax[k][I[k]] for k in range(3)], 1)
-    F[I] = skin(P, fn(*P.T).astype(np.float32), **marks)
+    F[I] = skin(P, fn(*P.T).astype(np.float32), **dict(marks, seed=marks["seed"] + KIN[0] * 131))
     from scipy import ndimage
     lab, k = ndimage.label(F < 0)                                     # (crumbs that hang in the air are not rock)
     big = np.argmax(np.bincount(lab.ravel())[1:]) + 1
@@ -234,10 +240,14 @@ def draw(out, names):
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     sc.collection.objects.link(cam)
     sc.camera = cam
-    for n in names or ROCKS:
+    for name in names or ROCKS:
+        n, _, kin = name.partition("~")
+        KIN[0] = int(kin or 0)
         L.PIECES[n] = ("desert", 0.08, "landmark", 0, None, 0, 1)
         setattr(L, n, lambda n=n: build(n))
         L.draw(n, out, fine)
+        if kin:
+            os.replace(os.path.join(out, n + ".npz"), os.path.join(out, name + ".npz"))
 
 
 def pack(src):

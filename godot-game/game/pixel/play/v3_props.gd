@@ -89,7 +89,7 @@ const CLASS := {
 	"sf_shade": ["trunk", -0.15, 2.1], "sf_pillar": ["rock", 0.6, 2.6], "sf_survey": ["rock", 0.35, 0.5],
 	# world thread 12-21 (Grigor NOTE "the rocks I'm standing next to I can walk through... medium cover"): the big
 	# rocks and the sturdy yard / pad gear are solid too
-	"cliff_chunk": ["rock", 0.75, 4.0], "balanced_rock": ["rock", 0.7, 4.0], "geo_ventifacts": ["rock", 0.7, 1.2],
+	"cliff_chunk": ["rock", 0.75, 4.0], "balanced_rock": ["rock", 0.7, 4.0], "mesa_butte": ["rock", 0.9, 8.0], "rock_arch": ["rock", 0.0, 8.0], "geo_ventifacts": ["rock", 0.7, 1.2],
 	"town_crates": ["rock", 0.6, 1.2], "town_drums": ["rock", 0.6, 1.0],
 	"town_barrels": ["rock", 0.6, 1.0], "town_tank": ["rock", 0.8, 3.0], "town_bowser": ["rock", 0.6, 1.6],
 	"town_genset": ["rock", 0.7, 1.2], "town_junk": ["rock", 0.55, 1.0], "pd2_drums": ["rock", 0.6, 1.0],
@@ -106,7 +106,8 @@ const CLASS := {
 ## round pieces, so a long fallen trunk is solid along its whole length and you can crouch anywhere behind it.
 const LONG := ["mossy_log", "fn_fallen", "geo_petrlog", "crk_drift", "wd_logpile", "for_woodpile", "wreck_wing",
 	"inf_pipeline", "pen_railstack", "fn_rootarch", "ruin_wall", "wreck_plates", "sf_sled", "sec_sandbags", "sec_barrier",
-	"fo_windfall", "ju_log", "co_drift", "dn_ribs"]
+	"fo_windfall", "ju_log", "co_drift", "dn_ribs",
+	"mesa_butte", "rock_arch", "balanced_rock", "cliff_chunk"]
 const WALKABLE := ["ground", "walk", "crossing", "walk_under", "trail"]
 const NO_BODY_KINDS := ["building", "layer", "landmark", "ship", "ground", "tree", "plant"]
 const PART := 0.7                   # metres between the round pieces a true outline is cut into
@@ -337,8 +338,10 @@ func _outline(id: String, d: Dictionary, flip: bool) -> Array:
 			var rng := float(top.get("range", 24.0))
 			var w := img.get_width()
 			var hh := img.get_height()
-			var nx := maxi(1, int(ceil(sz.x / PART)))
-			var nz := maxi(1, int(ceil(sz.y / PART)))
+			var part := maxf(PART, maxf(sz.x, sz.y) / 42.0)          # (a mesa: coarser pieces, and only its rim, below)
+			var nx := maxi(1, int(ceil(sz.x / part)))
+			var nz := maxi(1, int(ceil(sz.y / part)))
+			var had := {}
 			var sub := 3
 			for ix in nx:
 				for iz in nz:
@@ -353,7 +356,13 @@ func _outline(id: String, d: Dictionary, flip: bool) -> Array:
 								best = maxf(best, px.r * rng)
 					if best > 0.0:
 						var off := Vector2((float(ix) + 0.5) / nx - 0.5, (float(iz) + 0.5) / nz - 0.5) * sz
-						out.append([off, PART * 0.62, best])
+						had[Vector2i(ix, iz)] = [off, part * 0.62, best]
+			for c in had:
+				var inner := had.size() > 120
+				for n in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+					inner = inner and had.has(c + n)
+				if not inner:
+					out.append(had[c])
 	_parts[key] = out
 	return out
 

@@ -21,7 +21,7 @@
 },
 "balanced_rock": {
 "name": "Balanced rock",
-"kit": "desert",
+"kit": "great",
 "kind": "landmark",
 "biomes": [
 "desert"
@@ -31,10 +31,15 @@
 "view"
 ],
 "wear": "new",
-"wide_m": 19.0,
-"tall_m": 18.1,
+"wide_m": 17.6,
+"tall_m": 12.3,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "barrel_cactus": {
 "name": "Barrel cactus",
@@ -84,7 +89,7 @@
 "sway"
 ],
 "wear": "new",
-"wide_m": 6.2,
+"wide_m": 6.0,
 "tall_m": 15.5,
 "walk_in": false,
 "file": "pixel/atlas/trees_pieces.json"
@@ -578,7 +583,12 @@
 "wide_m": 4.0,
 "tall_m": 3.8,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "boulder_banded": {
 "name": "Banded boulder",
@@ -596,7 +606,12 @@
 "wide_m": 3.6,
 "tall_m": 3.1,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "boulder_cracked": {
 "name": "Cracked boulder",
@@ -613,7 +628,12 @@
 "wide_m": 3.6,
 "tall_m": 3.0,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "cairn": {
 "name": "Grey cairn",
@@ -946,7 +966,7 @@
 },
 "cliff_chunk": {
 "name": "Cliff chunk",
-"kit": "desert",
+"kit": "great",
 "kind": "landmark",
 "biomes": [
 "desert",
@@ -958,10 +978,15 @@
 "climb"
 ],
 "wear": "new",
-"wide_m": 28.0,
-"tall_m": 26.0,
+"wide_m": 27.7,
+"tall_m": 18.7,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "clover": {
 "name": "Clover patch",
@@ -1127,6 +1152,124 @@
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
+"cn_boulders": {
+"name": "Red boulders",
+"kit": "l_canyon",
+"kind": "rock",
+"biomes": [
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 5.3,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"cn_juniper": {
+"name": "Juniper",
+"kit": "l_canyon",
+"kind": "tree",
+"biomes": [
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 5.4,
+"tall_m": 3.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"cn_ledge": {
+"name": "Red ledge",
+"kit": "l_canyon",
+"kind": "rock",
+"biomes": [
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 5.7,
+"tall_m": 2.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"cn_pinnacle": {
+"name": "Red pinnacle",
+"kit": "l_canyon",
+"kind": "rock",
+"biomes": [
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 10.0,
+"tall_m": 14.3,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"cn_redbrush": {
+"name": "Red brush",
+"kit": "l_canyon",
+"kind": "plant",
+"biomes": [
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.4,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"cn_sotol": {
+"name": "Sotol",
+"kit": "l_canyon",
+"kind": "plant",
+"biomes": [
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.9,
+"tall_m": 3.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
 "cny_fallslab": {
 "name": "Fallen slab",
 "kit": "canyon",
@@ -1267,6 +1410,152 @@
 "tall_m": 3.5,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
+},
+"co_beachgrass": {
+"name": "Beach grass",
+"kit": "l_coast",
+"kind": "plant",
+"biomes": [
+"coast"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.1,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"co_drift": {
+"name": "Driftwood",
+"kit": "l_coast",
+"kind": "prop",
+"biomes": [
+"coast"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 5.5,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"co_palm": {
+"name": "Palm",
+"kit": "l_coast",
+"kind": "tree",
+"biomes": [
+"coast"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 6.4,
+"tall_m": 10.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"co_palm_short": {
+"name": "Short palm",
+"kit": "l_coast",
+"kind": "tree",
+"biomes": [
+"coast"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 6.5,
+"tall_m": 6.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"co_seagrape": {
+"name": "Sea grape",
+"kit": "l_coast",
+"kind": "plant",
+"biomes": [
+"coast"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 3.5,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"co_shells": {
+"name": "Shells",
+"kit": "l_coast",
+"kind": "prop",
+"biomes": [
+"coast"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 1.6,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"co_stack": {
+"name": "Sea stack",
+"kit": "l_coast",
+"kind": "rock",
+"biomes": [
+"coast"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 8.8,
+"tall_m": 10.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"co_tiderock": {
+"name": "Tide rock",
+"kit": "l_coast",
+"kind": "rock",
+"biomes": [
+"coast"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 4.8,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "crate": {
 "name": "Old crate",
@@ -1448,6 +1737,63 @@
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
+"de_creosote": {
+"name": "Creosote bush",
+"kit": "l_desert",
+"kind": "plant",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.7,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"de_ironwood": {
+"name": "Ironwood",
+"kit": "l_desert",
+"kind": "tree",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 5.8,
+"tall_m": 3.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"de_stack": {
+"name": "Stacked stones",
+"kit": "l_desert",
+"kind": "rock",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 6.8,
+"tall_m": 6.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
 "dead_shrub": {
 "name": "Dead shrub",
 "kit": "desert",
@@ -1484,6 +1830,114 @@
 "tall_m": 6.5,
 "walk_in": false,
 "file": "pixel/atlas/pieces.json"
+},
+"dn_marram": {
+"name": "Marram grass",
+"kit": "l_dunes",
+"kind": "plant",
+"biomes": [
+"dunes"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.4,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"dn_ribs": {
+"name": "Ribs in the sand",
+"kit": "l_dunes",
+"kind": "prop",
+"biomes": [
+"dunes"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 9.6,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"dn_ring": {
+"name": "Ring grass",
+"kit": "l_dunes",
+"kind": "plant",
+"biomes": [
+"dunes"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 3.3,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"dn_saxaul": {
+"name": "Saxaul tree",
+"kit": "l_dunes",
+"kind": "tree",
+"biomes": [
+"dunes"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 3.3,
+"tall_m": 2.7,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"dn_tamarisk": {
+"name": "Tamarisk",
+"kit": "l_dunes",
+"kind": "plant",
+"biomes": [
+"dunes"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 4.9,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"dn_ventifact": {
+"name": "Wind-cut stone",
+"kit": "l_dunes",
+"kind": "rock",
+"biomes": [
+"dunes"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 4.3,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "dry_grass": {
 "name": "Dry grass",
@@ -1755,6 +2209,22 @@
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
+"farm_silo.band": {
+"name": "Silo band",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 8.0,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "farm_silo"
+},
 "farm_tank": {
 "name": "Farm water tank",
 "kit": "farm",
@@ -1843,7 +2313,12 @@
 "wide_m": 4.0,
 "tall_m": 2.4,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "fn_burrow": {
 "name": "Earth burrow",
@@ -1988,6 +2463,150 @@
 "tall_m": 1.5,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
+},
+"fo_bracken": {
+"name": "Bracken",
+"kit": "l_forest",
+"kind": "plant",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 3.4,
+"tall_m": 0.4,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"fo_fir": {
+"name": "Tall fir",
+"kit": "l_forest",
+"kind": "tree",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 7.2,
+"tall_m": 24.0,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"fo_hazel": {
+"name": "Hazel",
+"kit": "l_forest",
+"kind": "plant",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 3.5,
+"tall_m": 2.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"fo_mossrock": {
+"name": "Mossy rock",
+"kit": "l_forest",
+"kind": "rock",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 4.4,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"fo_oak": {
+"name": "Old oak",
+"kit": "l_forest",
+"kind": "tree",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 14.5,
+"tall_m": 16.7,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"fo_rust": {
+"name": "Rust-leaf tree",
+"kit": "l_forest",
+"kind": "tree",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 9.8,
+"tall_m": 12.8,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"fo_sapling": {
+"name": "Young tree",
+"kit": "l_forest",
+"kind": "tree",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.3,
+"tall_m": 3.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"fo_windfall": {
+"name": "Fallen giant",
+"kit": "l_forest",
+"kind": "prop",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 8.5,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
 },
 "for_bridge": {
 "name": "Footbridge",
@@ -2415,6 +3034,171 @@
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
+"gr_aloe": {
+"name": "Aloe",
+"kit": "l_grass",
+"kind": "plant",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.6,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"gr_baobab": {
+"name": "Baobab",
+"kit": "l_grass",
+"kind": "tree",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 9.8,
+"tall_m": 11.4,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"gr_flowers": {
+"name": "Wild flowers",
+"kit": "l_grass",
+"kind": "plant",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.7,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"gr_gold": {
+"name": "Golden grass",
+"kit": "l_grass",
+"kind": "plant",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.4,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"gr_kopje": {
+"name": "Kopje",
+"kit": "l_grass",
+"kind": "rock",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 9.3,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"gr_red": {
+"name": "Red grass",
+"kit": "l_grass",
+"kind": "plant",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.1,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"gr_termite": {
+"name": "Termite mound",
+"kit": "l_grass",
+"kind": "rock",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 2.5,
+"tall_m": 2.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"gr_thorn": {
+"name": "Thorn bush",
+"kit": "l_grass",
+"kind": "plant",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.9,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"gr_umbrella": {
+"name": "Umbrella tree",
+"kit": "l_grass",
+"kind": "tree",
+"biomes": [
+"grass"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 10.9,
+"tall_m": 8.3,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
 "granite_boulder": {
 "name": "Granite boulder",
 "kit": "forest",
@@ -2431,7 +3215,12 @@
 "wide_m": 3.2,
 "tall_m": 2.8,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "gravel_patch": {
 "name": "Gravel patch",
@@ -2448,6 +3237,119 @@
 "tall_m": 0.1,
 "walk_in": false,
 "file": "pixel/atlas/pieces.json"
+},
+"hi_gorse": {
+"name": "Gorse",
+"kit": "l_high",
+"kind": "plant",
+"biomes": [
+"high"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.6,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"hi_heather": {
+"name": "Heather",
+"kit": "l_high",
+"kind": "plant",
+"biomes": [
+"high"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.5,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"hi_lichen": {
+"name": "Lichen rocks",
+"kit": "l_high",
+"kind": "rock",
+"biomes": [
+"high"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 3.6,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"hi_rowan": {
+"name": "Rowan",
+"kit": "l_high",
+"kind": "tree",
+"biomes": [
+"high"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 4.8,
+"tall_m": 4.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"hi_tor": {
+"name": "Granite tor",
+"kit": "l_high",
+"kind": "rock",
+"biomes": [
+"high"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 6.9,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"hi_tussock": {
+"name": "Tussock grass",
+"kit": "l_high",
+"kind": "plant",
+"biomes": [
+"high"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.0,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
 },
 "hoodoo": {
 "name": "Stone chimney",
@@ -2466,7 +3368,12 @@
 "wide_m": 5.7,
 "tall_m": 8.1,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "inf_cache": {
 "name": "Supply hut",
@@ -3887,6 +4794,323 @@
 "style": "fell",
 "base": "it_woolsacks"
 },
+"ju_bamboo": {
+"name": "Bamboo",
+"kit": "l_jungle",
+"kind": "tree",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 6.0,
+"tall_m": 9.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"ju_banana": {
+"name": "Wild banana",
+"kit": "l_jungle",
+"kind": "tree",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 5.0,
+"tall_m": 3.7,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"ju_broad": {
+"name": "Broadleaf giant",
+"kit": "l_jungle",
+"kind": "tree",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 13.1,
+"tall_m": 15.4,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"ju_ferns": {
+"name": "Jungle ferns",
+"kit": "l_jungle",
+"kind": "plant",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.8,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"ju_heliconia": {
+"name": "Heliconia",
+"kit": "l_jungle",
+"kind": "plant",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.6,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"ju_kapok": {
+"name": "Kapok",
+"kit": "l_jungle",
+"kind": "tree",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 17.6,
+"tall_m": 27.0,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"ju_log": {
+"name": "Jungle log",
+"kit": "l_jungle",
+"kind": "prop",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 6.2,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"ju_taro": {
+"name": "Taro",
+"kit": "l_jungle",
+"kind": "plant",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.7,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"ju_treefern": {
+"name": "Tree fern",
+"kit": "l_jungle",
+"kind": "tree",
+"biomes": [
+"jungle"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 4.6,
+"tall_m": 4.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"la_charred": {
+"name": "Charred tree",
+"kit": "l_lava",
+"kind": "tree",
+"biomes": [
+"lava"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 2.4,
+"tall_m": 5.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"la_columns": {
+"name": "Basalt columns",
+"kit": "l_lava",
+"kind": "rock",
+"biomes": [
+"lava"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 9.7,
+"tall_m": 4.9,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"la_fireweed": {
+"name": "Fireweed",
+"kit": "l_lava",
+"kind": "plant",
+"biomes": [
+"lava"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.2,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"la_ropes": {
+"name": "Rope lava",
+"kit": "l_lava",
+"kind": "rock",
+"biomes": [
+"lava"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 5.4,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"la_scoria": {
+"name": "Scoria",
+"kit": "l_lava",
+"kind": "rock",
+"biomes": [
+"lava"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 5.5,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"la_silversword": {
+"name": "Silversword",
+"kit": "l_lava",
+"kind": "plant",
+"biomes": [
+"lava"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.2,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"la_spire": {
+"name": "Lava spire",
+"kit": "l_lava",
+"kind": "rock",
+"biomes": [
+"lava"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 6.4,
+"tall_m": 7.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"la_vent": {
+"name": "Steam vent rock",
+"kit": "l_lava",
+"kind": "rock",
+"biomes": [
+"lava"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 4.8,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
 "lamp_post": {
 "name": "Lantern post",
 "kit": "camp",
@@ -3990,7 +5214,7 @@
 },
 "mesa_butte": {
 "name": "Butte",
-"kit": "desert",
+"kit": "great",
 "kind": "landmark",
 "biomes": [
 "desert",
@@ -4002,10 +5226,15 @@
 "view"
 ],
 "wear": "new",
-"wide_m": 58.0,
-"tall_m": 55.4,
+"wide_m": 57.8,
+"tall_m": 39.5,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "mkt_awning": {
 "name": "Awning stall",
@@ -4985,7 +6214,12 @@
 "wide_m": 4.2,
 "tall_m": 2.7,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "mossy_log": {
 "name": "Mossy log",
@@ -5378,7 +6612,12 @@
 "wide_m": 40.0,
 "tall_m": 34.7,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "pad_beacons": {
 "name": "Pad lights",
@@ -5849,7 +7088,7 @@
 "sway"
 ],
 "wear": "new",
-"wide_m": 7.7,
+"wide_m": 8.6,
 "tall_m": 21.5,
 "walk_in": false,
 "file": "pixel/atlas/trees_pieces.json"
@@ -6502,7 +7741,12 @@
 "wide_m": 4.5,
 "tall_m": 4.0,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "reeds_a": {
 "name": "Reeds",
@@ -6695,7 +7939,7 @@
 },
 "rock_arch": {
 "name": "Rock arch",
-"kit": "desert",
+"kit": "great",
 "kind": "landmark",
 "biomes": [
 "desert",
@@ -6707,10 +7951,15 @@
 "view"
 ],
 "wear": "new",
-"wide_m": 42.0,
-"tall_m": 29.3,
+"wide_m": 41.4,
+"tall_m": 18.6,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "rock_cleft": {
 "name": "Cleft rock",
@@ -6729,7 +7978,12 @@
 "wide_m": 3.6,
 "tall_m": 3.3,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "rock_cluster": {
 "name": "Rock cluster",
@@ -6746,7 +8000,12 @@
 "wide_m": 4.0,
 "tall_m": 3.4,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "root_patch": {
 "name": "Root patch",
@@ -6779,7 +8038,12 @@
 "wide_m": 3.2,
 "tall_m": 2.2,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "ruin_columns": {
 "name": "Fallen columns",
@@ -6948,7 +8212,12 @@
 "wide_m": 4.7,
 "tall_m": 5.1,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "rusty_pipe": {
 "name": "Rusty pipe",
@@ -7476,6 +8745,105 @@
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
+"sl_crystals": {
+"name": "Salt crystals",
+"kit": "l_salt",
+"kind": "rock",
+"biomes": [
+"salt"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 2.1,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sl_deadtree": {
+"name": "Salted dead tree",
+"kit": "l_salt",
+"kind": "tree",
+"biomes": [
+"salt"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 3.5,
+"tall_m": 4.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"sl_plates": {
+"name": "Broken salt plates",
+"kit": "l_salt",
+"kind": "rock",
+"biomes": [
+"salt"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 3.2,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sl_samphire": {
+"name": "Samphire",
+"kit": "l_salt",
+"kind": "plant",
+"biomes": [
+"salt"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.5,
+"tall_m": 0.3,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"sl_tower": {
+"name": "Salt tower",
+"kit": "l_salt",
+"kind": "rock",
+"biomes": [
+"salt"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 4.6,
+"tall_m": 4.5,
+"walk_in": false,
+"file": "pixel/lands/lands.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
 "slab_low": {
 "name": "Low slab",
 "kit": "desert",
@@ -7492,7 +8860,12 @@
 "wide_m": 4.4,
 "tall_m": 2.8,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "slab_stack": {
 "name": "Stacked slabs",
@@ -7511,7 +8884,418 @@
 "wide_m": 4.2,
 "tall_m": 2.8,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sno_birch_a": {
+"name": "Snowy birch",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 7.2,
+"tall_m": 13.4,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_birch_b": {
+"name": "Snowy birch, leaning",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 4.3,
+"tall_m": 10.1,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_drift_a": {
+"name": "Snow drift",
+"kit": "l_snow",
+"kind": "ground",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 4.0,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_drift_b": {
+"name": "Snow drift, long",
+"kit": "l_snow",
+"kind": "ground",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 2.7,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_ghost_a": {
+"name": "Snow ghost, tall",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 4.2,
+"tall_m": 9.8,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_ghost_b": {
+"name": "Snow ghost, bent",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 4.2,
+"tall_m": 6.7,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_ice_ridge": {
+"name": "Ice ridge",
+"kit": "l_snow",
+"kind": "rock",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 6.2,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sno_log": {
+"name": "Snowy log",
+"kit": "l_snow",
+"kind": "rock",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 6.4,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sno_rock_a": {
+"name": "Snow-capped rock",
+"kit": "l_snow",
+"kind": "rock",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 5.9,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sno_rock_b": {
+"name": "Snow-capped rock, low",
+"kit": "l_snow",
+"kind": "rock",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 7.0,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sno_sapling": {
+"name": "Snowy sapling",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 2.8,
+"tall_m": 4.2,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_serac": {
+"name": "Ice tower",
+"kit": "l_snow",
+"kind": "rock",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 8.8,
+"tall_m": 9.2,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sno_shrub_a": {
+"name": "Snowy shrub",
+"kit": "l_snow",
+"kind": "shrub",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 1.1,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_shrub_b": {
+"name": "Snowy shrub, low",
+"kit": "l_snow",
+"kind": "shrub",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 0.9,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_snag": {
+"name": "Snowy snag",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 3.1,
+"tall_m": 5.8,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_spruce_a": {
+"name": "Snowy spruce, tall",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 6.9,
+"tall_m": 17.0,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_spruce_b": {
+"name": "Snowy spruce, wide",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 5.6,
+"tall_m": 13.5,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_spruce_c": {
+"name": "Snowy spruce, slim",
+"kit": "l_snow",
+"kind": "tree",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 6.7,
+"tall_m": 20.0,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_stone": {
+"name": "Snowy stone",
+"kit": "l_snow",
+"kind": "rock",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 2.7,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
+},
+"sno_straw_a": {
+"name": "Straw through snow",
+"kit": "l_snow",
+"kind": "grass",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 1.0,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_straw_b": {
+"name": "Straw through snow, thin",
+"kit": "l_snow",
+"kind": "grass",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 0.9,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json"
+},
+"sno_tor": {
+"name": "Snowy tor",
+"kit": "l_snow",
+"kind": "rock",
+"biomes": [
+"snow"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 7.0,
+"tall_m": 7.4,
+"walk_in": false,
+"file": "pixel/snow/snow_pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "split_rock": {
 "name": "Split rock",
@@ -7530,7 +9314,12 @@
 "wide_m": 3.4,
 "tall_m": 3.1,
 "walk_in": false,
-"file": "pixel/atlas/pieces.json"
+"file": "pixel/atlas/pieces.json",
+"layers": [
+"stone",
+"cover",
+"wear"
+]
 },
 "spruce": {
 "name": "Spruce",
@@ -7546,7 +9335,7 @@
 "sway"
 ],
 "wear": "new",
-"wide_m": 8.2,
+"wide_m": 7.0,
 "tall_m": 19.5,
 "walk_in": false,
 "file": "pixel/atlas/trees_pieces.json"
@@ -8129,7 +9918,7 @@
 "loot"
 ],
 "wear": "worn",
-"wide_m": 4.6,
+"wide_m": 4.7,
 "tall_m": 2.1,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
@@ -8306,6 +10095,70 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "salt",
+"base": "town_garage"
+},
+"town_garage.domes": {
+"name": "Garage roof domes",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 9.3,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_garage"
+},
+"town_garage.ridge": {
+"name": "Garage ridge light",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 8.6,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_garage"
+},
+"town_garage.solar": {
+"name": "Garage solar roof",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 10.8,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_garage"
+},
+"town_garage.strips": {
+"name": "Garage roof light strips",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 10.4,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
 "base": "town_garage"
 },
 "town_garage_cut": {
@@ -8601,8 +10454,8 @@
 "enter"
 ],
 "wear": "worn",
-"wide_m": 13.1,
-"tall_m": 6.6,
+"wide_m": 13.4,
+"tall_m": 8.2,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
@@ -8671,7 +10524,7 @@
 "fuel"
 ],
 "wear": "worn",
-"wide_m": 5.9,
+"wide_m": 6.0,
 "tall_m": 3.4,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
@@ -8709,7 +10562,7 @@
 ],
 "wear": "worn",
 "wide_m": 12.8,
-"tall_m": 4.8,
+"tall_m": 5.4,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
@@ -8728,6 +10581,70 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "town_shed"
+},
+"town_shed.domes": {
+"name": "Shed roof domes",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 7.0,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_shed"
+},
+"town_shed.ridge": {
+"name": "Shed ridge light",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 6.1,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_shed"
+},
+"town_shed.solar": {
+"name": "Shed solar roof",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 8.5,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_shed"
+},
+"town_shed.strips": {
+"name": "Shed roof light strips",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 6.5,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
 "base": "town_shed"
 },
 "town_shed_cut": {
@@ -8777,8 +10694,8 @@
 "power"
 ],
 "wear": "worn",
-"wide_m": 15.9,
-"tall_m": 1.6,
+"wide_m": 16.0,
+"tall_m": 1.8,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
@@ -8814,7 +10731,7 @@
 ],
 "wear": "worn",
 "wide_m": 17.4,
-"tall_m": 4.4,
+"tall_m": 5.4,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
@@ -8903,6 +10820,70 @@
 "style": "salt",
 "base": "town_store"
 },
+"town_store.domes": {
+"name": "Store roof domes",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 7.1,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_store"
+},
+"town_store.ridge": {
+"name": "Store ridge light",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 6.7,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_store"
+},
+"town_store.solar": {
+"name": "Store solar roof",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 8.7,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_store"
+},
+"town_store.strips": {
+"name": "Store roof light strips",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 8.0,
+"tall_m": 8.4,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_store"
+},
 "town_store_cut": {
 "name": "General store, inside",
 "kit": "town",
@@ -8933,10 +10914,90 @@
 "cover"
 ],
 "wear": "worn",
-"wide_m": 5.2,
-"tall_m": 5.4,
+"wide_m": 5.9,
+"tall_m": 6.0,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
+},
+"town_tank.band": {
+"name": "Tank band",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 4.4,
+"tall_m": 9.0,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_tank"
+},
+"town_tank.mast": {
+"name": "Tank mast",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 9.0,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_tank"
+},
+"town_tank.num": {
+"name": "Tank number",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 4.4,
+"tall_m": 9.0,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_tank"
+},
+"town_tank.pipes": {
+"name": "Tank pipes",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.5,
+"tall_m": 9.0,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_tank"
+},
+"town_tank.stairs": {
+"name": "Tank stairs",
+"kit": "extras",
+"kind": "layer",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 4.6,
+"tall_m": 9.0,
+"walk_in": false,
+"file": "pixel/extras/extras.json",
+"base": "town_tank"
 },
 "town_tower": {
 "name": "Control tower",
@@ -9688,6 +11749,126 @@
 "tall_m": 0.7,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
+},
+"we_cattail": {
+"name": "Cattails",
+"kit": "l_wetland",
+"kind": "plant",
+"biomes": [
+"wetland"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.1,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"we_cypress": {
+"name": "Swamp cypress",
+"kit": "l_wetland",
+"kind": "tree",
+"biomes": [
+"wetland"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 10.2,
+"tall_m": 16.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"we_iris": {
+"name": "Water iris",
+"kit": "l_wetland",
+"kind": "plant",
+"biomes": [
+"wetland"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.4,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"we_lily": {
+"name": "Water lilies",
+"kit": "l_wetland",
+"kind": "plant",
+"biomes": [
+"wetland"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 3.6,
+"tall_m": 0.2,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"we_sedge": {
+"name": "Sedge",
+"kit": "l_wetland",
+"kind": "plant",
+"biomes": [
+"wetland"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 2.1,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"we_snag": {
+"name": "Drowned snag",
+"kit": "l_wetland",
+"kind": "tree",
+"biomes": [
+"wetland"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 3.4,
+"tall_m": 6.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
+},
+"we_willow": {
+"name": "Willow",
+"kit": "l_wetland",
+"kind": "tree",
+"biomes": [
+"wetland"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"sway"
+],
+"wear": "new",
+"wide_m": 9.7,
+"tall_m": 8.6,
+"walk_in": false,
+"file": "pixel/lands/lands.json"
 },
 "wood_marker": {
 "name": "Wooden marker",
@@ -10538,14 +12719,12 @@
 "about": "Dry plants, bones and sandstone",
 "items": [
 "acacia",
-"balanced_rock",
 "barrel_cactus",
 "bones",
 "boulder_a",
 "boulder_banded",
 "boulder_cracked",
 "cairn",
-"cliff_chunk",
 "crater",
 "dead_shrub",
 "dead_tree",
@@ -10568,7 +12747,6 @@
 "gnd_rubbish",
 "gnd_salt",
 "hoodoo",
-"mesa_butte",
 "nat_arch",
 "nat_balanced",
 "nat_barrelcacti",
@@ -10585,7 +12763,6 @@
 "pampas",
 "prickly_pear",
 "red_stump_rock",
-"rock_arch",
 "rock_cleft",
 "rock_cluster",
 "rubble_pile",
@@ -10711,6 +12888,209 @@
 "truck_p_wool",
 "truck_tanker",
 "truck_trader"
+]
+},
+"great": {
+"name": "Great rocks",
+"about": "Mesa, arch, balanced rock, cliff. One drawing each, worn in any stone with moss, snow or sand on top",
+"items": [
+"balanced_rock",
+"cliff_chunk",
+"mesa_butte",
+"rock_arch"
+]
+},
+"extras": {
+"name": "Roof and wall extras",
+"about": "Laid over a building or tank, as many as one likes",
+"items": [
+"farm_silo.band",
+"town_garage.domes",
+"town_garage.ridge",
+"town_garage.solar",
+"town_garage.strips",
+"town_shed.domes",
+"town_shed.ridge",
+"town_shed.solar",
+"town_shed.strips",
+"town_store.domes",
+"town_store.ridge",
+"town_store.solar",
+"town_store.strips",
+"town_tank.band",
+"town_tank.mast",
+"town_tank.num",
+"town_tank.pipes",
+"town_tank.stairs"
+]
+},
+"l_desert": {
+"name": "Red desert plants",
+"about": "Ironwood, creosote, stacked stones",
+"items": [
+"de_creosote",
+"de_ironwood",
+"de_stack"
+]
+},
+"l_dunes": {
+"name": "Dune plants",
+"about": "Marram, saxaul, wind-cut stone",
+"items": [
+"dn_marram",
+"dn_ribs",
+"dn_ring",
+"dn_saxaul",
+"dn_tamarisk",
+"dn_ventifact"
+]
+},
+"l_salt": {
+"name": "Salt land",
+"about": "Crystals, towers and salt plants",
+"items": [
+"sl_crystals",
+"sl_deadtree",
+"sl_plates",
+"sl_samphire",
+"sl_tower"
+]
+},
+"l_canyon": {
+"name": "Red canyon",
+"about": "Pinnacles, ledges, juniper",
+"items": [
+"cn_boulders",
+"cn_juniper",
+"cn_ledge",
+"cn_pinnacle",
+"cn_redbrush",
+"cn_sotol"
+]
+},
+"l_high": {
+"name": "High moor",
+"about": "Tors, heather, rowan",
+"items": [
+"hi_gorse",
+"hi_heather",
+"hi_lichen",
+"hi_rowan",
+"hi_tor",
+"hi_tussock"
+]
+},
+"l_forest": {
+"name": "Old forest",
+"about": "Oaks, firs, bracken, fallen giants",
+"items": [
+"fo_bracken",
+"fo_fir",
+"fo_hazel",
+"fo_mossrock",
+"fo_oak",
+"fo_rust",
+"fo_sapling",
+"fo_windfall"
+]
+},
+"l_grass": {
+"name": "Grass plains",
+"about": "Umbrella trees, baobabs, termite mounds",
+"items": [
+"gr_aloe",
+"gr_baobab",
+"gr_flowers",
+"gr_gold",
+"gr_kopje",
+"gr_red",
+"gr_termite",
+"gr_thorn",
+"gr_umbrella"
+]
+},
+"l_wetland": {
+"name": "Wetland",
+"about": "Cypress, willow, cattails, lilies",
+"items": [
+"we_cattail",
+"we_cypress",
+"we_iris",
+"we_lily",
+"we_sedge",
+"we_snag",
+"we_willow"
+]
+},
+"l_coast": {
+"name": "Coast",
+"about": "Palms, sea stacks, driftwood",
+"items": [
+"co_beachgrass",
+"co_drift",
+"co_palm",
+"co_palm_short",
+"co_seagrape",
+"co_shells",
+"co_stack",
+"co_tiderock"
+]
+},
+"l_jungle": {
+"name": "Jungle",
+"about": "Kapok, tree ferns, bamboo",
+"items": [
+"ju_bamboo",
+"ju_banana",
+"ju_broad",
+"ju_ferns",
+"ju_heliconia",
+"ju_kapok",
+"ju_log",
+"ju_taro",
+"ju_treefern"
+]
+},
+"l_lava": {
+"name": "Lava land",
+"about": "Basalt columns, scoria, fireweed",
+"items": [
+"la_charred",
+"la_columns",
+"la_fireweed",
+"la_ropes",
+"la_scoria",
+"la_silversword",
+"la_spire",
+"la_vent"
+]
+},
+"l_snow": {
+"name": "Snow land",
+"about": "Trees, rocks and ice under snow",
+"items": [
+"sno_birch_a",
+"sno_birch_b",
+"sno_drift_a",
+"sno_drift_b",
+"sno_ghost_a",
+"sno_ghost_b",
+"sno_ice_ridge",
+"sno_log",
+"sno_rock_a",
+"sno_rock_b",
+"sno_sapling",
+"sno_serac",
+"sno_shrub_a",
+"sno_shrub_b",
+"sno_snag",
+"sno_spruce_a",
+"sno_spruce_b",
+"sno_spruce_c",
+"sno_stone",
+"sno_straw_a",
+"sno_straw_b",
+"sno_tor"
 ]
 },
 "mule": {
@@ -11720,6 +14100,46 @@
 "does": "Outline behind walls",
 "todo": "The pixel game has its own",
 "files": "systems/ghost.gd systems/aim_fire.gd"
+},
+{
+"id": "greatrocks",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Great rocks",
+"does": "A mesa, arch, cliff or any standing rock from a rough solid, a seed and its beds, joints and blocks, drawn with its height picture",
+"todo": "New solids for new worlds",
+"files": "pixel/library/piece_looks.gd pixel/library/land_kits.gd ../../blender/pixel_lands/landmarks.py"
+},
+{
+"id": "stonelayer",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Stone and cover",
+"does": "One drawn rock in seven stones, with moss, snow or sand on top",
+"todo": "",
+"files": "pixel/library/piece_looks.gd pixel/piece_body.gdshaderinc"
+},
+{
+"id": "groundsheets",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Ground layers",
+"does": "Thirty-two fine ground surfaces mixed by land, close up and from the air, without a repeat",
+"todo": "",
+"files": "pixel/library/ground_kits.gd pixel/ground_detail.gdshaderinc"
+},
+{
+"id": "zoomdetail",
+"shelf": "The wider world",
+"state": "ready",
+"from": "v3",
+"name": "Detail by zoom",
+"does": "Any picture sheet gets a page three times finer that comes in as you zoom in",
+"todo": "",
+"files": "pixel/zoom_detail.gd pixel/zoom/zoom.json"
 }
 ],
 "builds": [
@@ -11916,6 +14336,67 @@
 "note": "A herders' town on the high moor, thatched stone houses and sheepfolds, six people, made by the same generator"
 }
 ],
+"layers": [
+{
+"id": "paint",
+"name": "Paint",
+"about": "Seven colours over bare metal and walls",
+"kinds": [
+"green",
+"yellow",
+"blue",
+"red",
+"cream",
+"teal",
+"white"
+]
+},
+{
+"id": "wear",
+"name": "Wear",
+"about": "Rust that runs, paint gone pale, sand blown against the foot",
+"kinds": [
+"rust",
+"dust"
+]
+},
+{
+"id": "stone",
+"name": "Stone",
+"about": "What a rock is made of. Its light, beds and cracks stay",
+"kinds": [
+"salt",
+"chalk",
+"granite",
+"basalt",
+"slate",
+"rust",
+"jade"
+]
+},
+{
+"id": "cover",
+"name": "Cover",
+"about": "What lies on top of a rock, a little or a lot",
+"kinds": [
+"moss",
+"snow",
+"sand"
+]
+},
+{
+"id": "ground",
+"name": "Ground",
+"about": "Thirty-two fine surfaces mixed by land: sand, soil, leaves, salt, ash, snow",
+"kinds": []
+},
+{
+"id": "detail",
+"name": "Close detail",
+"about": "Any picture can have a page three times finer for the close view",
+"kinds": []
+}
+],
 "recipes": [
 {
 "id": "wild",
@@ -11952,6 +14433,12 @@
 "name": "Cave",
 "state": "now",
 "makes": "Halls, drops, flooded ways, a hidden room and what lies there, from a number and a land"
+},
+{
+"id": "rock",
+"name": "Great rock or cliff",
+"state": "now",
+"makes": "A mesa, arch or cliff from a shape and a number, then any stone and cover"
 },
 {
 "id": "biome",

@@ -11,6 +11,17 @@ extends RefCounted
 ## What it leaves out is picked from KINDS by where the thing stands, so a generated town gets its variety by itself, and
 ## the same thing looks the same every time. {"plain": true} = the bare picture.
 
+## Rocks have layers of their own:
+##   stone   what they are made of (STONES): the drawing's light and dark stay, its stone changes
+##   cover   what lies on top of them (COVERS) and how much [0..1]: ["moss", 0.6]
+## So one drawn mesa, arch or cliff stands in any land: LandKits "great" says which, in what.
+
+const STONES := {
+	"salt": Color(0.66, 0.64, 0.60), "chalk": Color(0.80, 0.74, 0.60), "granite": Color(0.42, 0.43, 0.42), "basalt": Color(0.13, 0.13, 0.15),
+	"slate": Color(0.32, 0.35, 0.40), "rust": Color(0.60, 0.34, 0.24), "jade": Color(0.40, 0.50, 0.42),
+}
+const COVERS := ["moss", "snow", "sand"]
+
 ## a little faded, as paint gets in the desert
 const PAINTS := {
 	"green": Color(0.37, 0.50, 0.33), "yellow": Color(0.74, 0.57, 0.27), "blue": Color(0.27, 0.43, 0.56),
@@ -33,6 +44,12 @@ static func of(id: String, p: Vector3, said: Dictionary) -> Dictionary:
 	if said.get("plain", false):
 		return {}
 	var k: Dictionary = KINDS.get(id, {})
+	if said.has("stone") or said.has("cover"):
+		# (the stone rides as a paint below nothing, the cover where rust and dust would: PixelPieces.add, piece_body)
+		var st: Color = STONES.get(said.get("stone", ""), Color(0, 0, 0))
+		var cv: Array = said.get("cover", ["", 0.0])
+		var ci := COVERS.find(cv[0])
+		return {"paint": Color(-st.r, -st.g, -st.b), "rust": 0.0 if ci < 0 or cv[1] <= 0.0 else (ci * 5.0 + clampf(ceilf(float(cv[1]) * 5.0), 1.0, 5.0)) / 15.0, "dust": float(said.get("dust", 0.0)), "with": [], "stone": true}
 	if k.is_empty() and not (said.has("paint") or said.has("rust") or said.has("dust") or said.has("with")):
 		return {}
 	var rng := RandomNumberGenerator.new()
