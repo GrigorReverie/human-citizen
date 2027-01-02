@@ -229,7 +229,7 @@ func _herds_near(delta: float) -> bool:
 	var c := Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z)
 	var reach: float = maxf(main.rig.size * 1.4, 110.0) + (330.0 if _herd_on else 230.0)
 	if main.flight.phase != "air":         # on foot and on wheels the herd is fetched as it comes near the view's edge
-		reach = maxf(main.rig.size, main.rig._goal) * 1.4 + (45.0 if _herd_on else 30.0) + (25.0 if main.rover != null and main.rover.aboard else 0.0)
+		reach = maxf(main.rig.size, main.rig._goal) * 1.4 + (45.0 if _herd_on else 30.0) + (25.0 if main.wheels() != null else 0.0)
 	if main.pieces.close_r > 0.0:
 		reach = main.pieces.close_r + (45.0 if _herd_on else 20.0)          # (the close view: ZoomDetail)
 	if main.pieces.close_cam != null:      # he is in a ship's rooms, the camera close: only what could walk into view

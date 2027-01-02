@@ -197,7 +197,7 @@ func _others(dt: float) -> void:
 				continue
 			if n[0] == "warn":
 				play.note(VehicleCare.info(n[1])["hint"])
-			else:
+			elif n[0] == "broke":               # (a knock has no part)
 				play.note("%s: %s." % [r["name"], String(VehicleCare.info(n[1])["fault"]).to_lower()])
 				sound("breakers_off")
 		c.news.clear()

@@ -470,6 +470,8 @@ func _rider(seat: int, on: bool) -> void:
 func _crew_step(delta: float) -> void:
 	for n in crew:
 		var c: Dictionary = crew[n]
+		if c["state"] == "ride":       # in or at somebody's truck (pixel/play/v3_rides.gd)
+			continue
 		if c["state"] == "camp" and c.get("v3", false) and not c.has("exit"):      # at the camp (pixel/play/v3_camp.gd)
 			continue
 		if c["state"] == "order":      # moved by the crew orders (pixel/play/v3_crew.gd)

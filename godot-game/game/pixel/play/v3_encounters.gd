@@ -54,11 +54,11 @@ func traffic() -> Traffic:
 
 ## on foot, or at the wheel of the rover; flying past does not count
 func _rolls() -> bool:
-	return not main.captain.visible and main.rover != null and main.rig.target == main.rover
+	return not main.captain.visible and main.wheels() != null and main.rig.target == main.wheels()
 
 
 func _here() -> Vector2:
-	var q: Vector3 = main.rover.global_position if _rolls() else main.captain.global_position
+	var q: Vector3 = main.wheels().global_position if _rolls() else main.captain.global_position
 	return Vector2(q.x, q.z)
 
 
