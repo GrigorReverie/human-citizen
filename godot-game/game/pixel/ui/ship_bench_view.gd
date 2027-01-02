@@ -1,6 +1,6 @@
 class_name ShipBenchView
 extends RefCounted
-## The window on one of her machines (ShipBench): dark glass in the middle, the opened-up machine in pixels at the top, its
+## The window on a thing opened up (HandsBench: a ship's machine, a vehicle's part): dark glass in the middle, the opened-up machine in pixels at the top, its
 ## condition as a bar with what a repair would add, two things it does to her now and after, and what he can do as rows.
 ## Hands on, the picture grows downward by the bench his fingers work on. Upright first; sideways the picture stands on
 ## the left. A tap outside or the X is one step back (hands on, only the X: fingers wander).
@@ -12,7 +12,7 @@ const ROW := 52.0
 const CHIP := 40.0
 const MAX_W := 392.0
 
-var b                                 # ShipBench
+var b                                 # HandsBench
 var pix := Pix.new()
 var _vp: SubViewport
 var _art: Node2D
@@ -26,7 +26,7 @@ func _init(bench) -> void:
 
 
 func hud():
-	return b.w.main.hud
+	return b.hud()
 
 
 func fresh() -> void:
@@ -90,7 +90,7 @@ func layout() -> Dictionary:
 		o["fx_h"] = _fs(12) * 1.55
 		y = o["bar_h"] + fx.size() * o["fx_h"] + pt * 8
 		if b.tell != "" or b.fine():
-			o["tell"] = _wrap(b.tell if b.tell != "" else "Nothing to fix here. She thanks you.", _fs(12), tw)
+			o["tell"] = _wrap(b.tell if b.tell != "" else b.fine_says(), _fs(12), tw)
 			y += o["tell"].size() * _fs(12) * 1.35 + pt * 6
 		for q in b.options():
 			var gw := V3Style.font(600, 100.0, 0.0).get_string_size(q["gain"], HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(12)).x
@@ -214,7 +214,7 @@ func up(i: int, p: Vector2) -> void:
 	var what: String = _on.get(i, "")
 	_on.erase(i)
 	if what == "art":
-		b.up()
+		b.let_go(i)
 		return
 	if what == "" or _hit(p, layout()) != what:
 		return
@@ -223,7 +223,7 @@ func up(i: int, p: Vector2) -> void:
 			b.back()
 		"out":
 			if b.mode != "work":
-				b.w._sound("ui_close")
+				b.sound("ui_close")
 				b.close()
 		_:
 			b.choose(what)
@@ -276,8 +276,8 @@ func _paint() -> void:
 		g.plate(54, 126, 64, 66, Color("39424a"), 0.0, 8)
 		if sw["st"] == 1:
 			if not sw["held"]:
-				g.part(j.part, 86, 159)
-			var h := Vector2(16, 18) if inside else Vector2(27, 19)
+				j.draw_part(86, 159, false)
+			var h := Vector2(16, 18) if inside else j.lay_half()
 			var c := Pix.fade(ShipJob.TEAL, 0.5 + 0.3 * sin(b.t * 5.0))
 			g.box(to.x - h.x, to.y - h.y, h.x * 2, 1, c)
 			g.box(to.x - h.x, to.y + h.y, h.x * 2, 1, c)
@@ -286,7 +286,7 @@ func _paint() -> void:
 		elif not sw["held"]:
 			g.ring(to.x, to.y, 20, 1, Pix.fade(ShipJob.AMBER, 0.55 + 0.3 * sin(b.t * 5.0)))
 		if sw["held"]:
-			g.part(j.part, sw["at"].x, sw["at"].y - 8, sw["st"] == 0)
+			j.draw_part(sw["at"].x, sw["at"].y - 8, sw["st"] == 0)
 	j.bits(_art.get_process_delta_time())
 	if j.flash > 0.0:
 		g.box(0, 0, ShipJob.W, ShipJob.ALL, Color(1.0, 0.35, 0.29, j.flash * 1.4))
@@ -314,8 +314,8 @@ func draw(c, delta: float) -> void:
 	# the head: what it is, the marks of the work, the X
 	var hr: Rect2 = l["head"]
 	var cy := hr.get_center().y
-	V3Style.icon(c, String(b.s()["icon"]), Vector2(hr.position.x + pt * 9, cy), 16, V3Style.a(V3Style.DAY_TEXT, al))
-	c.draw_string(f6, Vector2(hr.position.x + pt * 28, cy + _fs(14) * 0.36), String(b.s()["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(14), TX)
+	V3Style.icon(c, b.icon(), Vector2(hr.position.x + pt * 9, cy), 16, V3Style.a(V3Style.DAY_TEXT, al))
+	c.draw_string(f6, Vector2(hr.position.x + pt * 28, cy + _fs(14) * 0.36), b.title(), HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(14), TX)
 	if b.mode != "info":
 		var st: Array = b.steps()
 		for i in int(st[1]):
@@ -337,7 +337,7 @@ func draw(c, delta: float) -> void:
 	if b.mode == "end":
 		var dn: Rect2 = l["done"]
 		var y0 := (l["art"] as Rect2).end.y if not wide() else at.y
-		var head := "%s, %d %%" % [b.WORDS[b.score], int(round(float(b.w.state.parts[b.id]) * 100.0))]
+		var head: String = b.WORDS[b.score] if b.alone else "%s, %d %%" % [b.WORDS[b.score], int(round(b.shown() * 100.0))]
 		c.draw_string(f6, at + Vector2(0, _fs(14)), head, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(14), V3Style.a(V3Style.TEAL_LINE, al))
 		var vy := y0 + pt * 20 if not wide() else at.y + _fs(14) * 2.4
 		for i in l["say"].size():
@@ -347,7 +347,8 @@ func draw(c, delta: float) -> void:
 		return
 	for i in l["say"].size():
 		c.draw_string(f5, at + Vector2(0, _fs(14) * (0.95 + i * 1.35)), l["say"][i], HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(14), V3Style.a(V3Style.DANGER_LINE, al) if bad else TX)
-	_draw_goal(c, l, al, bad)
+	if not b.alone:
+		_draw_goal(c, l, al, bad)
 
 
 ## while he works: how good she will be, and what his slips have cost so far
@@ -358,7 +359,7 @@ func _draw_goal(c, l: Dictionary, al: float, bad: bool) -> void:
 	var y: float = (l["art"] as Rect2).end.y + pt * 14
 	if wide():
 		y = l["ty"] + l["say"].size() * _fs(14) * 1.35 + pt * 22
-	var now: float = b.w.eff(b.id)
+	var now: float = b.cond()
 	var aim: float = b.aim()
 	var best: float = b.best()
 	var col := V3Style.DANGER_LINE if bad else V3Style.TEAL_LINE
@@ -386,11 +387,11 @@ func _draw_info(c, l: Dictionary, al: float) -> void:
 	var x: float = l["tx"]
 	var y: float = l["ty"]
 	var tw: float = l["tw"]
-	var v: float = b.w.eff(b.id)
-	var hurt: bool = b.w.faults.has(b.id)
+	var v: float = b.cond()
+	var hurt: bool = b.hurt()
 	# what is wrong, on the picture
 	if not b.fine():
-		var s: String = String(V3ShipSys.FAULTS[b.id][0]) if hurt else b.job.bad() if v < 0.7 else "A little worn"
+		var s: String = b.fault() if hurt else b.job.bad() if v < 0.7 else "A little worn"
 		var w := f6.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(12)).x + pt * 14
 		var ar: Rect2 = l["art"]
 		var r := Rect2(Vector2(ar.end.x - w - pt * 6, ar.end.y - _fs(12) * 1.3 - pt * 12), Vector2(w, _fs(12) * 1.3 + pt * 6))
@@ -399,7 +400,7 @@ func _draw_info(c, l: Dictionary, al: float) -> void:
 	# how good it is, and what the best repair adds
 	var fs := _fs(14)
 	c.draw_string(f4, Vector2(x, y + fs), "Condition", HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(12), DIM)
-	var word := "%s, %d %%" % [b.w.word(v).capitalize() if not (b.w.word(v) == "worn" and v >= 0.7) else "Fine", int(round(v * 100.0))]
+	var word := "%s, %d %%" % [b.word(v).capitalize() if not (b.word(v) == "worn" and v >= 0.7) else "Fine", int(round(v * 100.0))]
 	c.draw_string(f6, Vector2(x, y + fs), word, HORIZONTAL_ALIGNMENT_RIGHT, tw, fs, V3Style.a(V3Style.DANGER_LINE if hurt else colour(v), al))
 	var bw := tw / 20.0
 	var aft: float = v if b.fine() else b.after()

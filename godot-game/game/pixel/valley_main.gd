@@ -3784,6 +3784,8 @@ func _outrider_ring() -> Array:
 		more.append({"id": "p:ore_bed", "label": "Ore %d/%d" % [play.ore.bed.size(), V3Ore.BED], "icon": "crate"})
 	if play and play.kit.rover_near():
 		more.append({"id": "r_box", "label": "Rover box", "icon": "cargo"})
+	if near and not rover.aboard and play and play.get("breaks") != null and play.on("breaks"):
+		more.append({"id": "p:brk:check", "label": "Repairs", "icon": "wrench"})
 	more.append({"id": "r_lights", "label": "Lights: auto" if rover.lights_on else "Lights on", "icon": "sun"})
 	more.append({"id": "r_horn", "label": "Horn", "icon": "ping"})
 	if play and play.get("roles") != null and play.roles.can_check_rover():

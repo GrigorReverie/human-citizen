@@ -1,5 +1,5 @@
 class_name ShipBench
-extends RefCounted
+extends HandsBench
 ## One of her systems opened up (Grigor 2027-01-01: "When I check a system, I want a pop up box with the info displayed and
 ## the action that can be taken as options. I want to see more details visually too and have some sort of gameplay mechanic
 ## if I decide to fix it myself or maintain it that is related to each system"). V3ShipSys owns one and opens it at the
@@ -8,44 +8,14 @@ extends RefCounted
 ##         fault, fit a new part with his own hands, service it without one, or give it to the engineer (V3ShipCare)
 ##   work  the machine's own job under his fingers; first the old part out and the new one in
 ##   end   how well it went
-## By hand and without a slip is the best there is: FULL, and it wears CARE slower till the next repair. Slips cost a
-## little (LOSS), never the part. The part is used when the work is done, so walking away costs nothing.
-## Drawn and touched through ShipBenchView; while it is open the screen is the machine's (V3Hud.hands()).
-
-const FULL := 1.0
-const LOSS := [0.0, 0.05, 0.12]
-const CARE := 0.85
-const WORDS := ["Perfect work", "Good work", "It holds"]
-const SWAP_AT := Vector2(86, 159)
-const SWAP_R := 32.0
+## The window, the work and its result are HandsBench's.
 
 var w                                 # V3ShipSys
-var view: ShipBenchView
-var id := ""                          # the open system
-var mode := ""                        # "" closed | info | work | end
-var job: ShipJob
-var fit := false
-var swap := {}                        # {st: 0 pull the old, 1 put the new, held, at, from}; {} = the job itself
-var line := ""                        # what to do now
-var warn := 0.0                       # s the line is a slip's words
-var tell := ""                        # a word about what he just pressed (info)
-var score := 0                        # index in WORDS
-var t := 0.0
-var _from := Vector2.ZERO
-var _was := ""
 
 
 func _init(sys) -> void:
+	super()
 	w = sys
-	view = ShipBenchView.new(self)
-
-
-func on() -> bool:
-	return mode != ""
-
-
-func working(part := "") -> bool:
-	return mode == "work" and (part == "" or part == id)
 
 
 func s() -> Dictionary:
@@ -65,78 +35,64 @@ func open(part: String) -> bool:
 	return true
 
 
-func _info() -> void:
-	mode = "info"
-	swap = {}
-	_was = ""
-	_set_job(false, false)
+func new_job() -> ShipJob:
+	var j := ShipJobs.make(s().get("bench", id))
+	j.part = s()["spare"]
+	return j
 
 
-func _set_job(live: bool, with_part: bool) -> void:
-	job = ShipJobs.make(s().get("bench", id))
-	job.v = w.eff(id)
-	job.live = live
-	job.fit = with_part
-	job.part = s()["spare"]
-	job.begin()
-	view.fresh()
+func hud():
+	return w.main.hud
 
 
-func close() -> void:
-	if mode == "":
-		return
-	mode = ""
-	job = null
-	id = ""
-	view.shut()
+func title() -> String:
+	return String(s()["name"])
 
 
-## the X, a tap beside it: one step back
-func back() -> void:
-	if mode == "work":
-		_info()
-	else:
-		w._sound("ui_close")
-		close()
+func icon() -> String:
+	return String(s()["icon"])
 
 
-func tick(dt: float) -> void:
-	if mode == "":
-		return
+func sound(n: String, vol := 1.0) -> void:
+	w._sound(n, vol)
+
+
+func stays() -> bool:
 	var m = w.main
-	if not m.captain.visible or not m._parked or w._cap().distance_to(_from) > 0.8 or w.play.combat != null and w.play.combat.in_fight() or not w.by.has(id):
-		close()
-		return
-	t += dt
-	job.t += dt
-	job.flash = maxf(0.0, job.flash - dt)
-	warn = maxf(0.0, warn - dt)
-	if mode == "info":
-		var now := "%s%s%d" % [w.faults.has(id), _mate_on(), int(w.eff(id) * 20.0)]
-		if _was != "" and now != _was:            # a fault came or went, the engineer is done: show it as it is now
-			_info()
-		_was = now
-		job.tick(dt) if id == "filter" else null
-	elif mode == "work" and swap.is_empty():
-		var n := job.slips
-		job.tick(minf(dt, 0.05))
-		_listen(n)
-	for e in job.sounds if job != null else []:
-		w._sound(e[0], e[1])
-	if job != null:
-		job.sounds.clear()
+	return m.captain.visible and m._parked and w._cap().distance_to(_from) <= 0.8 and not (w.play.combat != null and w.play.combat.in_fight()) and w.by.has(id)
 
 
-## what the job has to say after a touch or a step of time
-func _listen(before: int) -> void:
-	if job.says != "":
-		line = job.says
-		job.says = ""
-	if job.slips > before:
-		warn = 1.8
-		Input.vibrate_handheld(30)
-	if job.done and mode == "work":
-		_finish()
+func cond() -> float:
+	return w.eff(id)
+
+
+func shown() -> float:
+	return float(w.state.parts[id])
+
+
+func hurt() -> bool:
+	return w.faults.has(id)
+
+
+func fault() -> String:
+	return String(V3ShipSys.FAULTS[id][0])
+
+
+func word(v: float) -> String:
+	return w.word(v)
+
+
+func changed() -> String:
+	return "%s%s%d" % [w.faults.has(id), _mate_on(), int(w.eff(id) * 20.0)]
+
+
+func begins() -> void:
+	if w.play.care != null:
+		w.play.care.hand_back(id)               # the engineer steps aside
+
+
+func finished() -> void:
+	w.hands_done(id, aim(), fit, score == 0)
 
 
 # ------------------------------------------------------------------ what he can do about it
@@ -271,109 +227,3 @@ func _does(v: float, hurt: bool) -> Array:
 		"gear": return ["A hard landing costs the hull", "%d %%" % int(round(6.0 * (1.0 + 1.5 * (1.0 - v))))]
 		"hull": return ["Air lost through it", "none" if v > 0.97 else "%d %% a minute" % int(ceil(21.6 * (1.0 - v)))]
 	return []
-
-
-# ------------------------------------------------------------------ hands on
-func start(with_part: bool) -> void:
-	if with_part and stock() <= 0:
-		return
-	if w.play.care != null:
-		w.play.care.hand_back(id)               # the engineer steps aside
-	fit = with_part
-	mode = "work"
-	warn = 0.0
-	w._sound("ui_confirm")
-	_set_job(true, fit)
-	swap = {}
-	if fit and job.swaps():
-		var hull := job.slot_at() == Vector2.ZERO
-		swap = {"st": 1 if hull else 0, "held": false, "at": Vector2.ZERO, "to": Vector2(86, 56) if hull else job.slot_at(), "slot": not hull}
-		line = "Drag the new patch over the crack" if hull else "Pull out the old %s" % part_name()
-	else:
-		line = job.task()
-
-
-## [done, of]
-func steps() -> Array:
-	var n := 1 if fit and job.swaps() else 0
-	return [0 if not swap.is_empty() else n + job.step, n + job.of]
-
-
-func down(p: Vector2, i := 0) -> void:
-	if mode != "work":
-		return
-	if swap.is_empty():
-		var n := job.slips
-		job.down(p, i)
-		_listen(n)
-	elif p.distance_to(SWAP_AT if swap["st"] == 1 else swap["to"]) < SWAP_R:
-		swap["held"] = true
-		swap["at"] = p
-		w._sound("ui_tick")
-
-
-func move(p: Vector2) -> void:
-	if mode != "work":
-		return
-	if swap.is_empty():
-		var n := job.slips
-		job.move(p)
-		_listen(n)
-	else:
-		swap["at"] = p
-
-
-func up() -> void:
-	if mode != "work":
-		return
-	if swap.is_empty():
-		var n := job.slips
-		job.up()
-		_listen(n)
-		return
-	if not swap["held"]:
-		return
-	swap["held"] = false
-	var at: Vector2 = swap["at"]
-	var to: Vector2 = swap["to"]
-	if swap["st"] == 0:
-		if at.distance_to(to) > 28.0:
-			swap["st"] = 1
-			line = "Now slide the new %s in" % part_name()
-			w._sound("ui_press")
-	elif (at - Vector2(0, 8)).distance_to(to) < 24.0:
-		swap = {}
-		if "laid" in job:
-			job.laid = true
-		job.puff("spark", to.x, to.y)
-		line = job.task()
-		w._sound("ui_confirm")
-
-
-func _finish() -> void:
-	mode = "end"
-	score = _score()
-	job.up()
-	w.hands_done(id, aim(), fit, score == 0)
-	line = ""
-	Input.vibrate_handheld(40)
-
-
-func _score() -> int:
-	return 0 if job.slips == 0 else 1 if job.slips < 3 else 2
-
-
-## what a clean job gives, and what this one gives after the slips so far
-func best() -> float:
-	return FULL if fit else V3ShipSys.SERVED
-
-
-func aim() -> float:
-	return best() - LOSS[_score()]
-
-
-## the words under the result
-func verdict() -> String:
-	if score == 0:
-		return "Not one slip, so it will wear slower." if fit else "Not one slip. A new %s would do even more." % part_name()
-	return "%d slip%s on the way." % [job.slips, "" if job.slips == 1 else "s"]

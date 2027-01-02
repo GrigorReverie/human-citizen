@@ -253,8 +253,9 @@ func _place(delta: float) -> void:
 		_squat = lerpf(_squat, clampf(ac * 0.007, -0.05, 0.05), 1.0 - exp(-delta * 6.0))
 	o.global_position = position
 	o.heading = heading
-	o.pitch = _pitch + _squat
-	o.roll = _roll                       # (right side up +. Until 01-01 it was turned round: on any side slope she leaned out over her low wheels)
+	var sag: Vector2 = main.play.breaks.sag if main.get("play") != null and main.play.breaks != null else Vector2.ZERO
+	o.pitch = _pitch + _squat + sag.y
+	o.roll = _roll + sag.x                       # (right side up +. Until 01-01 it was turned round: on any side slope she leaned out over her low wheels)
 	o.low = low
 	o.ramp = ramp
 	o.mast = mast
@@ -322,6 +323,8 @@ func set_low(on: bool) -> void:
 
 func _top() -> float:
 	var load: float = main.play.ore.rover_factor() if main.get("play") != null and main.play.ore != null else 1.0      # (ore in her bed, a blast she took)
+	if main.get("play") != null and main.play.breaks != null:
+		load *= main.play.breaks.top()                    # (a flat tyre, a boiling engine: V3Breakdowns)
 	return (kind.low_v if stay_low else lerpf(VMAX, kind.low_v, low)) * load
 
 
