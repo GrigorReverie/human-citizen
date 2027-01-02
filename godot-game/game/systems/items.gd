@@ -22,6 +22,8 @@ const TABLE := {
 	"coolant": ["Coolant can", 1, "part"],
 	"clamp": ["Pipe clamp", 1, "part"],
 	"fuse": ["Fuse set", 1, "part"],
+	"tyre": ["Spare wheel", 3, "part"],
+	"belt": ["Drive belt", 1, "part"],
 	"crate": ["Cargo crate", 6, "cargo"],
 	"sample": ["Sample case", 2, "cargo"],
 	"ammo": ["Magazine", 1, "tool"],
@@ -46,7 +48,7 @@ const TABLE := {
 
 ## kg each (default: 0.4 per size unit)
 const KG := {"meal": 0.4, "water": 1.0, "medkit": 0.6, "o2can": 2.2, "rope": 2.5, "lamp": 0.5, "cutter": 0.8, "scanner": 0.7,
-	"patch": 0.5, "coil": 3.0, "seal": 0.4, "filter": 1.0, "battery": 6.0, "coolant": 1.5, "clamp": 0.3, "fuse": 0.1, "crate": 14.0, "sample": 2.0, "ammo": 0.3, "sidearm": 0.9,
+	"patch": 0.5, "coil": 3.0, "seal": 0.4, "filter": 1.0, "battery": 6.0, "coolant": 1.5, "clamp": 0.3, "fuse": 0.1, "tyre": 22.0, "belt": 0.6, "crate": 14.0, "sample": 2.0, "ammo": 0.3, "sidearm": 0.9,
 	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5, "scrap": 3.0, "forage": 0.3, "cell": 0.2, "cell_flat": 0.2, "stew": 0.5, "survey": 3.0, "tablet": 1.4, "hazpack": 1.6, "flask": 0.3}
 
 

@@ -6,6 +6,7 @@ extends RefCounted
 var main
 var car: Node3D
 var blob: MeshInstance3D             # the soft patch under it
+var faint := 1.0                     # on water a shadow is paler, and its edge swims
 var blob_only := false                # the sun's is drawn by the body itself (pixel/rover/outrider_solid.gd)
 var _sh: MeshInstance3D              # the sun's
 var _im := ImmediateMesh.new()
@@ -84,7 +85,8 @@ func step(heading: float, top: float, pts: Callable) -> void:
 	_im.surface_end()
 	_sh.global_transform = Transform3D.IDENTITY
 	_sh.visible = true
-	_mat.set_shader_parameter("k", k)
+	_mat.set_shader_parameter("k", k * faint)
+	_mat.set_shader_parameter("swim", 1.0 - faint)
 
 
 ## the outline of plain boxes at `at`: each [from x, to x, half width, height as a share of the top]

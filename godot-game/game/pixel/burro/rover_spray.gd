@@ -25,6 +25,33 @@ func setup(m, rover) -> void:
 	start(CAP)
 
 
+## what the water falls back on: the water, when she stands in it
+func _floor() -> float:
+	return rv.stand_y() if rv.has_method("stand_y") else rv.position.y
+
+
+## the hull in the water: a few drops off her bow as she goes, and a burst along her sides when she goes in hard
+func _hull(d: float, ride) -> void:
+	var y: float = ride.level() + 0.06
+	var b := Basis(Vector3.UP, rv.heading)
+	var half: Vector2 = Vector2(ride.body.hull.length, ride.body.hull.beam) * 0.5
+	var v: float = ride.move.length()
+	var way := signf(rv.speed) if absf(rv.speed) > 0.1 else 1.0
+	for i in _count(36.0 * smoothstep(1.4, 3.6, v) * (1.0 - ride.grip), d):
+		var s := 1.0 if _rng.randf() < 0.5 else -1.0
+		_throw(DROP, rv.position * Vector3(1, 0, 1) + Vector3(0, y, 0) + b * Vector3(way * half.x * _rng.randf_range(0.55, 1.0), 0, s * half.y * _rng.randf_range(0.5, 1.0)),
+			b * Vector3(way * _rng.randf_range(0.2, 1.0), _rng.randf_range(0.7, 1.7), s * _rng.randf_range(0.3, 1.1)), 0.8, 9.0, 0.5, float(1 + _rng.randi() % 2), _of(WATER), y)
+	if ride.splashes != _in:
+		_in = ride.splashes
+		for i in int(34.0 + 120.0 * ride.slam):
+			var s := 1.0 if _rng.randf() < 0.5 else -1.0
+			_throw(DROP, rv.position * Vector3(1, 0, 1) + Vector3(0, y, 0) + b * Vector3(way * half.x * _rng.randf_range(-0.2, 1.05), 0, s * half.y * _rng.randf_range(0.8, 1.05)),
+				b * Vector3(way * _rng.randf_range(0.0, 1.5), _rng.randf_range(1.6, 2.6 + 2.6 * ride.slam), s * _rng.randf_range(0.5, 2.6)), 1.3, 9.0, 0.5, float(1 + _rng.randi() % 3), _of(WATER), y)
+
+
+var _in := 0
+
+
 ## the ground a wheel rolls on, in shares 0..1
 func ground_at(p: Vector3, wet: bool, bog: float) -> Dictionary:
 	var k: Color = main.ground.kinds_at(p.x, p.z)
@@ -44,12 +71,15 @@ func step(delta: float, spd: float, wet: bool, bog: float, load: Array, skid: fl
 	tick(delta)
 	if delta <= 0.0:
 		return
+	var ride = rv.get("ride")
+	if ride != null and ride.on:
+		_hull(delta, ride)
 	var a := absf(spd)
 	var bt := Basis(Vector3.UP, rv.heading)
 	if drip > 0.0 and not wet:
 		for i in _count(16.0 * drip, delta):
 			var u: Vector3 = rv.position + bt * Vector3(_rng.randf_range(rv.AXLE_R, rv.AXLE_F), 0.45, _rng.randf_range(-0.9, 0.9) * rv.TRACK)
-			_throw(DROP, u, Vector3.ZERO, 0.5, 9.0, 0.3, 1.0, WATER[1], rv.position.y)
+			_throw(DROP, u, Vector3.ZERO, 0.5, 9.0, 0.3, 1.0, WATER[1], _floor())
 	if a < 0.8:
 		return
 	var here := Vector2(rv.position.x, rv.position.z)
@@ -71,10 +101,13 @@ func _side(d: float, a: float, back: float, go: float, bt: Basis, sz: float, g: 
 	var side := signf(sz)
 	if g.wet > 0.5:
 		# through water: a fan off every wheel, thrown out to the side and back
-		for i in _count(270.0 * smoothstep(0.6, 4.0, a), d):
+		# (fewer and lower the deeper she is in: then it is the hull that parts the water, _hull)
+		var ride = rv.get("ride")
+		var tyre: float = 0.25 + 0.75 * ride.grip if ride != null and ride.on else 1.0
+		for i in _count(270.0 * smoothstep(0.6, 4.0, a) * tyre, d):
 			var w: Vector3 = rv.position + bt * Vector3([rv.AXLE_F, rv.AXLE_F, rv.AXLE_M, rv.AXLE_R][_rng.randi() % 4] + back * 0.4, 0, sz * 1.0 + 0.17 * signf(sz))
-			w.y = rv.position.y + 0.25
-			var up := _rng.randf_range(1.2, 3.8) * (0.6 + a * 0.09)
+			w.y = _floor() + 0.25 * tyre
+			var up := _rng.randf_range(1.2, 3.8) * (0.6 + a * 0.09) * (0.45 + 0.55 * tyre)
 			_throw(DROP, w, bt * Vector3(back * _rng.randf_range(0.0, 2.2), up, side * _rng.randf_range(0.4, 2.4)), 0.9, 9.0, 0.5,
 				float(1 + _rng.randi() % 4), _of(WATER), w.y)
 		return

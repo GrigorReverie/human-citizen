@@ -8,7 +8,7 @@ extends RefCounted
 ##   ride    a round of Traffic: that pickup or truck is theirs, wherever it goes. It breaks down before he gets there.
 ##           none = on foot in the open, with `props` round them ([piece, x, z] from where they stand)
 ##   trouble one entry for each time it can break down, the last one again and again: {fx: "steam" or "", at: "front", "side" or
-##           "back" (where they stand and work), s: seconds to put right}
+##           "back" (where they stand and work), s: seconds to put right, part: what it is (VehicleCare.PARTS), if he can mend it with his own hands}
 ##   home    the town they belong to: what he does for them is heard there first
 ##   land    regions of the wide land they turn up in ([] = anywhere)
 ##   pay     credits when it runs again. gift: [item, n]
@@ -20,7 +20,7 @@ extends RefCounted
 
 const KITS := [
 	{"id": "huck", "name": "Huck", "sex": "m", "role": "Carrier", "look": "a1", "home": "halden", "ride": "p_crates", "pay": 60, "seen": "Only saw my own steam all day. Try the gate.",
-		"trouble": [{"fx": "steam", "at": "front", "s": 9}, {"fx": "", "at": "back", "s": 8}],
+		"trouble": [{"fx": "steam", "at": "front", "s": 9, "part": "radiator"}, {"fx": "", "at": "back", "s": 8}],
 		"pass": ["Mind, she's hot.", "Look who it is.", "My favourite pair of hands!"],
 		"done": ["Hear that? That's a cough. A cough's alive.", "Strapped. If I lose one now, it wanted to go."], "by": "Still running, Captain! Still ugly!", "held": "I've got eggs on board! I think they're eggs!", "text": """
 # {me}
@@ -77,7 +77,7 @@ const KITS := [
 . I'd worry too.
 """},
 	{"id": "calla", "name": "Calla", "sex": "w", "role": "Water seller", "look": "c2", "home": "w_saltworks", "ride": "p_drums", "pay": 40, "gift": ["water", 2], "seen": "Everyone comes to me sooner or later. Not that one, not yet.",
-		"trouble": [{"fx": "", "at": "side", "s": 10}, {"fx": "steam", "at": "front", "s": 9}],
+		"trouble": [{"fx": "", "at": "side", "s": 10, "part": "tyre"}, {"fx": "steam", "at": "front", "s": 9, "part": "radiator"}],
 		"pass": ["Water? It's fair priced.", "You look dry.", "For you, the cold barrel."],
 		"done": ["Up she comes. Look at that. Round again.", "Quiet. I'd forgotten she could do quiet."], "by": "Drink something, Captain! You look like a raisin!", "held": "Six full drums and no brakes to speak of, love. I'd move.", "text": """
 # {me}
@@ -127,7 +127,7 @@ const KITS := [
 . That's a good cup.
 """},
 	{"id": "bodil", "name": "Bodil", "sex": "w", "role": "Wool driver", "look": "c3", "old": true, "home": "w_shoulder", "ride": "p_wool", "pay": 50, "seen": "Up the hill, down the hill, and I've seen sheep. Only sheep.",
-		"trouble": [{"fx": "", "at": "front", "s": 8}, {"fx": "", "at": "side", "s": 10}],
+		"trouble": [{"fx": "", "at": "front", "s": 8, "part": "battery"}, {"fx": "", "at": "side", "s": 10, "part": "tyre"}],
 		"pass": ["Hush. It's thinking.", "Oh, good. Company.", "Come and get warm, Captain."],
 		"done": ["There. She only wanted waking up.", "All four on the ground. That's how I like them."], "by": "The radio's off, Captain! I promise!", "held": "Take your time, dear. The wool isn't getting any heavier.", "text": """
 # {me}
@@ -189,7 +189,7 @@ const KITS := [
 . Fair winds, then.
 """},
 	{"id": "dov", "name": "Dov", "sex": "m", "role": "Mender", "look": "b1", "home": "w_mill", "ride": "p_tools", "pay": 30, "gift": ["patch", 1], "seen": "I look at engines. People stand next to them. I couldn't describe one.",
-		"trouble": [{"fx": "", "at": "front", "s": 8}, {"fx": "steam", "at": "front", "s": 10}],
+		"trouble": [{"fx": "", "at": "front", "s": 8}, {"fx": "steam", "at": "front", "s": 10, "part": "fuel"}],
 		"pass": ["I'm resting. She's resting.", "Nothing to see.", "All right, yes, it's broken again."],
 		"done": ["I had that. I'd have had that by tonight.", "It was the one part I didn't check. I said that, didn't I?"], "by": "Never saw you before in my life! Thank you!", "held": "I fix things! Don't become one!", "text": """
 # {me}
@@ -299,7 +299,7 @@ const KITS := [
 . Get home early, then.
 """},
 	{"id": "orrin", "name": "Orrin", "sex": "m", "role": "Fuel seller", "look": "d1", "home": "w_dunecamp", "ride": "p_drums2", "pay": 80, "seen": "Sand, sand, a bird, and sand. I'd remember a person.",
-		"trouble": [{"fx": "", "at": "side", "s": 10}, {"fx": "", "at": "front", "s": 8}],
+		"trouble": [{"fx": "", "at": "side", "s": 10}, {"fx": "", "at": "front", "s": 8, "part": "fuel"}],
 		"pass": ["No open flames, thanks.", "Evening. Or whatever this is.", "There's my tow truck!"],
 		"done": ["Hard ground. I could kiss it. I have, twice this week.", "Right. I'll put the cap on the way it goes, this time."], "by": "I'm staying on the ROAD today, Captain!", "held": "This is mostly fuel! In case that helps you decide!", "text": """
 # {me}
@@ -349,7 +349,7 @@ const KITS := [
 . Then what?
 """},
 	{"id": "imre", "name": "Imre", "sex": "m", "role": "Old driver", "look": "a3", "old": true, "home": "w_shoulder", "ride": "p_wool2", "pay": 40, "gift": ["meal", 1], "seen": "My eyes are for the road, and it takes both of them.",
-		"trouble": [{"fx": "steam", "at": "front", "s": 9}, {"fx": "", "at": "front", "s": 8}],
+		"trouble": [{"fx": "steam", "at": "front", "s": 9, "part": "belt"}, {"fx": "", "at": "front", "s": 8}],
 		"pass": ["I was here first.", "You drive on the wrong side of my patience.", "Ah. The one with manners."],
 		"done": ["Listen. That's a 'thank you'. She doesn't say it to everyone.", "Sixty thousand kilometres, and she still wants attention."], "by": "Straighten your back when you drive, Captain!", "held": "In my day people stood BESIDE the road.", "text": """
 # {me}
@@ -408,7 +408,7 @@ const KITS := [
 . It's a good bend.
 """},
 	{"id": "juna", "name": "Juna", "sex": "w", "role": "New driver", "look": "a4", "home": "w_dunecamp", "ride": "p_tools2", "pay": 20, "seen": "I look at the road and the dial and the mirror. Was I meant to look at people?",
-		"trouble": [{"fx": "steam", "at": "front", "s": 8}, {"fx": "", "at": "side", "s": 9}],
+		"trouble": [{"fx": "steam", "at": "front", "s": 8}, {"fx": "", "at": "side", "s": 9, "part": "tyre"}],
 		"pass": ["Please know about trucks.", "Oh, it's you! Good!", "Watch this! No, wait. Don't."],
 		"done": ["The light went out! The red one! That's the one that should go out, right?", "I did that. You were here, but I did that."], "by": "No red lights, Captain! None!", "held": "I don't know how to reverse yet!", "text": """
 # {me}
@@ -457,7 +457,7 @@ const KITS := [
 . I'd like to meet her. From a distance.
 """},
 	{"id": "ferro", "name": "Ferro", "sex": "m", "role": "Long hauler", "look": "c1", "home": "halden", "ride": "trader2", "pay": 120, "seen": "Up here you see the tops of heads. Was it a hat?",
-		"trouble": [{"fx": "", "at": "side", "s": 12}, {"fx": "steam", "at": "front", "s": 11}],
+		"trouble": [{"fx": "", "at": "side", "s": 12, "part": "brakes"}, {"fx": "steam", "at": "front", "s": 11, "part": "radiator"}],
 		"pass": ["Stand clear, she settles.", "Good to see a face at last.", "There's my partner!"],
 		"done": ["Cold hub, warm engine. That's the right way round.", "Twelve tonnes, and it all hung on that. It always does."], "by": "Need a lift, Captain? Ha! Ha. No.", "held": "Twelve tonnes, friend. She stops when she wants.", "text": """
 # {me}
@@ -507,7 +507,7 @@ const KITS := [
 . Three. I'll wave too.
 """},
 	{"id": "tarek", "name": "Tarek", "sex": "m", "role": "Log driver", "look": "d1", "home": "w_mill", "ride": "logger2", "pay": 100, "seen": "In the trees, maybe. The trees don't tell me and I don't ask.",
-		"trouble": [{"fx": "", "at": "back", "s": 11}, {"fx": "", "at": "front", "s": 9}],
+		"trouble": [{"fx": "", "at": "back", "s": 11}, {"fx": "", "at": "front", "s": 9, "part": "brakes"}],
 		"pass": ["Not under the logs. Not there either.", "Good. A sensible person.", "Hands of a woodsman, that one."],
 		"done": ["Tight. Now they're one log again.", "Spring's back in its seat. So am I."], "by": "They haven't moved a finger, Captain!", "held": "I can't stop them, I can only ASK them!", "text": """
 # {me}

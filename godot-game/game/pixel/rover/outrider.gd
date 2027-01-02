@@ -243,7 +243,8 @@ func _place(delta: float) -> void:
 	for w in WHEELS:
 		var g: Vector2 = WHEELS[w]
 		var p := position + b * Vector3(g.x, 0, g.y)
-		_swheel[i] = lerpf(_swheel[i], clampf(main.rover_ground(p.x, p.z) - position.y, -0.75, 0.75), k)
+		var g_y: float = maxf(ride.body.bed[i], position.y - 0.10) if ride != null and ride.on else main.rover_ground(p.x, p.z)
+		_swheel[i] = lerpf(_swheel[i], clampf(g_y - position.y, -0.75, 0.75), k)
 		o.wheel_y[i] = _swheel[i]
 		i += 1
 	# the push and the brakes show: nose up as she pulls away, down as she stops
@@ -253,9 +254,12 @@ func _place(delta: float) -> void:
 		_squat = lerpf(_squat, clampf(ac * 0.007, -0.05, 0.05), 1.0 - exp(-delta * 6.0))
 	o.global_position = position
 	o.heading = heading
-	o.pitch = _pitch + _squat
-	o.roll = _roll                       # (right side up +. Until 01-01 it was turned round: on any side slope she leaned out over her low wheels)
-	o.low = low
+	if ride != null:
+		ride.paint(o)
+	var sag: Vector2 = main.play.breaks.sag if main.get("play") != null and main.play.breaks != null else Vector2.ZERO
+	o.pitch = _pitch + _squat + sag.y
+	o.roll = _roll + sag.x                       # (right side up +. Until 01-01 it was turned round: on any side slope she leaned out over her low wheels)
+	o.low = _sits()
 	o.ramp = ramp
 	o.mast = mast
 	o.steer = steer * 0.8
@@ -265,6 +269,11 @@ func _place(delta: float) -> void:
 	o.tool = tool
 	o.kick = turret.kick
 	o.hold = main.rover_indoors()
+
+
+## how low her body sits: on its way down for the ramp, or drawn down into the water, her wheels tucked up, while she floats
+func _sits() -> float:
+	return maxf(low, ride.tuck) if ride != null else low
 
 
 func _dress(delta: float) -> void:
@@ -281,7 +290,7 @@ func _dress(delta: float) -> void:
 	o.turret = aim
 	o.tool = tool
 	o.kick = turret.kick
-	o.low = low
+	o.low = _sits()
 	o.ramp = ramp
 	o.mast = mast
 	o.pose()
@@ -307,7 +316,7 @@ func ramp_down() -> bool:
 ## the body first, all the way, then the ramp; up again the other way round. Empty and open she stays open
 func _ways(delta: float) -> void:
 	_use_t = maxf(0.0, _use_t - delta)
-	settle.step(delta, speed, _needed() or camp, not aboard and crew_aboard() == 0, auto_to != null, driven())
+	settle.step(delta, speed, (_needed() or camp) and (ride == null or not ride.deep()), not aboard and crew_aboard() == 0, auto_to != null, driven())
 
 
 ## somebody has her under way: him at the wheel, or Rook on a trip. Otherwise she sits low (12-30: "If there is no one
@@ -322,6 +331,8 @@ func set_low(on: bool) -> void:
 
 func _top() -> float:
 	var load: float = main.play.ore.rover_factor() if main.get("play") != null and main.play.ore != null else 1.0      # (ore in her bed, a blast she took)
+	if main.get("play") != null and main.play.breaks != null:
+		load *= main.play.breaks.top()                    # (a flat tyre, a boiling engine: V3Breakdowns)
 	return (kind.low_v if stay_low else lerpf(VMAX, kind.low_v, low)) * load
 
 
@@ -387,6 +398,8 @@ func mount_up(only: Array = []) -> void:
 
 
 func dismount() -> void:
+	if _stay_dry():
+		return
 	auto_to = null
 	var outside := 0
 	var riders := []
@@ -583,7 +596,7 @@ func at_back(p: Vector3) -> bool:
 ## the ramp's own button for him on foot: it takes him to the back, opens it there, shuts it again. {} = none now
 func ramp_button() -> Dictionary:
 	var aboard_ship: bool = main.rover_zone() != ""            # (beside the ship's own RAMP UP / RAMP DOWN)
-	if camp:
+	if camp or ride != null and ride.deep():
 		return {}
 	if ramp_want and ramp < 1.0 or ramp_shut and ramp > 0.0:
 		return {"label": "Ramp moving", "icon": "down" if ramp_want else "up", "off": true}
@@ -629,8 +642,14 @@ func _use() -> bool:
 
 ## the steps valley_main plays for him: round to the ramp, wait for it, up it and out of sight
 func board_steps(at_wheel: bool) -> Array:
-	_use_t = 14.0
 	var out := []
+	if ride != null and ride.deep():                  # the ramp stays shut: up her side and in by the roof hatch
+		var l := to_local(Vector3(main.captain.position.x, position.y, main.captain.position.z))
+		out.append({"k": "walk", "to": to_global(Vector3(clampf(l.x, -2.0, 2.0), 0, TAIL_Z * (1.0 if l.z >= 0.0 else -1.0))), "max": 9.0})
+		out.append({"k": "wait", "dur": 0.5})
+		out.append({"k": "call", "fn": func(): get_in(at_wheel)})
+		return out
+	_use_t = 14.0
 	var here: Vector3 = main.captain.position
 	for w in way_round(here):
 		out.append({"k": "walk", "to": w, "max": 9.0})
@@ -654,6 +673,12 @@ func get_in(at_wheel := true) -> void:
 
 
 func leave_steps() -> Array:
+	if ride != null and ride.deep():                  # out by the roof hatch and over the side, into the water
+		return [{"k": "wait", "dur": 0.5}, {"k": "call", "fn": func():
+			get_out()
+			var p := to_global(Vector3(0.4, 0, TAIL_Z))
+			p.y = main.ground.height_at(p.x, p.z)
+			main.captain.position = p}]
 	_use_t = 3.0
 	return [{"k": "until", "fn": _use, "max": 14.0},
 		{"k": "call", "fn": func():

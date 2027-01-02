@@ -48,6 +48,7 @@ var story: V3Story             ## conversations with something at stake, the cap
 var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
 var asks: V3Asks               ## everything he can ask the squad for that isn't fighting (12-30)
 var encounters: V3Encounters         # whom he meets on the road and in the open (12-31)
+var breaks: V3Breakdowns      ## what gives up on the rover and on the road, and his hands on it (2027-01-02)
 var care: V3ShipCare           ## Tomas's maintenance and Sefu's checkups aboard (2027-01-01)
 var ideas: V3Ideas             ## problems in town and the crew's plans for them (12-29)
 var camp: V3Camp                      ## camps, the charging station, cooking (12-29)
@@ -75,7 +76,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "ore", "mine", "body", "wear", "care", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "ore", "mine", "body", "wear", "care", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "breaks", "asks", "camp", "surface", "moves"]
 var off := {}
 
 
@@ -179,6 +180,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	encounters = V3Encounters.new()
 	add_child(encounters)
 	encounters.setup(m, self)
+	breaks = V3Breakdowns.new()
+	add_child(breaks)
+	breaks.setup(m, self)
 	asks = V3Asks.new()
 	add_child(asks)
 	asks.setup(m, self)
@@ -224,6 +228,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("asks", asks.save_state, asks.load_state)
 	save.register("camp", camp.save_state, camp.load_state)
 	save.register("encounters", encounters.save_state, encounters.load_state)
+	save.register("breaks", breaks.save_state, breaks.load_state)
 	if main.land != null and main.land.use != null:
 		save.register("ways", main.land.use.save_state, main.land.use.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
@@ -543,6 +548,8 @@ func markers() -> Array:
 		out.append_array(cave.markers())
 	if on("combat"):
 		out.append_array(combat.markers())
+	if on("breaks"):
+		out.append_array(breaks.markers())
 	if on("ideas"):
 		out.append_array(ideas.markers())
 	if on("asks"):
@@ -860,6 +867,8 @@ func _press(id: String) -> String:
 		return ""
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
+	if head == "brk":
+		return breaks.press(id)
 	if head == "care":
 		return care.press(id)
 	if head in ["repair", "clean", "ship_lights", "sys"]:

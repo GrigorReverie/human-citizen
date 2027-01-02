@@ -267,6 +267,10 @@ func _ship_rows() -> Array:
 		out.append(_sec("Rover drawn as"))
 		for l in OutriderRover.LOOKS:
 			out.append({"k": "chip", "id": "rlook:" + l[0], "label": l[1], "on": main.rover.look == l[0]})
+	if main.rover != null and play.on("breaks"):
+		out.append(_sec("Break the rover"))
+		for l in [["tyre", "Tyre"], ["radiator", "Radiator"], ["battery", "Battery"], ["belt", "Belt"], ["fuel", "Fuel line"], ["brakes", "Brakes"], ["spring", "Spring"], ["body", "Wheel arch"], ["none", "Mend it all"]]:
+			out.append({"k": "chip", "id": "brk:" + l[0], "label": l[1], "on": l[0] != "none" and play.breaks.care.faults.keys().any(func(f): return VehicleCare.sort_of(f) == l[0])})
 	out.append(_sec("%s: fuel %d%%" % [main.sk.title, roundi(play.kit.brask.fuel * 100.0)]))
 	out.append({"k": "chip", "id": "fuel", "label": "Fill the tank"})
 	out.append({"k": "chip", "id": "fix", "label": "Good as new"})
@@ -374,6 +378,7 @@ func press(id: String) -> String:
 			if a == "fix" and play.wear.get("faults") != null:
 				play.wear.faults.clear()
 			return "She's as good as new." if a == "fix" else "Everything aboard is worn out."
+		"brk": return play.breaks.break_now(b)
 		"squad": return squad_here()
 		"squad_up":
 			play.combat.crew_down.clear()
@@ -387,7 +392,7 @@ func press(id: String) -> String:
 
 ## does the menu shut itself for this one, so that he sees what it did?
 func closes(id: String) -> bool:
-	return id.get_slice(":", 0) in ["street", "jump", "raiders", "meet", "ship", "rover", "ships_home", "squad", "idea", "talks", "speed"]
+	return id.get_slice(":", 0) in ["street", "jump", "raiders", "meet", "ship", "rover", "brk", "ships_home", "squad", "idea", "talks", "speed"]
 
 
 # ------------------------------------------------------------------ places
