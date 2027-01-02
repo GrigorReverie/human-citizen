@@ -949,6 +949,7 @@ func _shared(delta: float) -> void:
 	var gk := PackedFloat32Array()
 	gk.resize(16)
 	hf.lamps_lit = lit > 0.12
+	hf.lamps_out = lit < 0.02
 	for i in mini(16, lamps.size()):
 		var l: Array = lamps[i][1]
 		if hf.lamps_ok and i < 16:

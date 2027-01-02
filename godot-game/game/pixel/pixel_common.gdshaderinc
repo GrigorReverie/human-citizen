@@ -270,7 +270,7 @@ float cloud_shade(vec2 xz) {
 // which still lamps this spot sees (shadow_lamps.gdshader), all four at once
 vec4 lamp_mask(vec3 p) {
 	vec2 muv = (p.xz - hf_mask_rect.xy) / hf_mask_rect.z;
-	if (hf_mask_on.x < 0.5 || hf_mask_on.w < 0.5 || min(min(muv.x, muv.y), min(1.0 - muv.x, 1.0 - muv.y)) < 0.003) {
+	if (hf_mask_on.x < 0.5 || abs(hf_mask_on.w - 1.0) > 0.5 || min(min(muv.x, muv.y), min(1.0 - muv.x, 1.0 - muv.y)) < 0.003) {
 		return vec4(1.0);
 	}
 	return texture(hf_mask, vec2(0.5 + 0.5 * muv.x, muv.y));

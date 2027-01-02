@@ -31,7 +31,7 @@ vec2 shade_at(vec2 at) {
 	if (hf_mask_on.w < 0.5 || tree_wind.z <= 0.0) {
 		return at;
 	}
-	vec4 from_tree = textureLod(hf_mask, vec2(at.x * 0.5, at.y), 0.0);
+	vec4 from_tree = textureLod(hf_mask, vec2(hf_mask_on.w < 1.5 ? at.x * 0.5 : at.x, at.y), 0.0);
 	if (from_tree.b <= from_tree.a + 0.006) {
 		return at;
 	}

@@ -204,7 +204,7 @@ void vertex() {
 			vec2 muv = (xz - hf_mask_rect.xy) / hf_mask_rect.z;
 			if (hf_mask_on.x > 0.5 && muv.x > 0.002 && muv.y > 0.002 && muv.x < 0.998 && muv.y < 0.998) {
 				muv = shade_at(muv);
-				vis = textureLod(hf_mask, hf_mask_on.w > 0.5 ? vec2(muv.x * 0.5, muv.y) : muv, 0.0).r;
+				vis = textureLod(hf_mask, abs(hf_mask_on.w - 1.0) < 0.5 ? vec2(muv.x * 0.5, muv.y) : muv, 0.0).r;
 			}
 			if (cloud.z > 0.001) {
 				vec2 p = (xz + cloud.xy) / 220.0;

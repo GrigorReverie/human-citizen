@@ -24,13 +24,15 @@ func _initialize() -> void:
 	var l := Listed.new()
 	l.lib = main.pieces.lib
 	var real = main.scatter.p
+	main.set_process(false)
+	main.scatter.finish()             # (a square half set out would go on into the list)
 	main.scatter.p = l
 	var roads = main.land.roads
 	var keys := {}
 	for s in roads.segs:
 		keys[Vector2i(((s[0] + s[1]) * 0.5 / ValleyScatter.CH).floor())] = true
 	for key in keys:
-		main.scatter.dress(key, true)
+		await main.scatter.dress(key, true)
 	main.scatter.p = real
 	var on := []
 	var seen := 0

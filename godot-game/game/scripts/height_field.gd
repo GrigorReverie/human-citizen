@@ -173,6 +173,11 @@ var _lamps: Array = []             # [Vector3 at, reach]
 var _lamp_ch: PackedInt32Array = []
 var _lamp_due := true              # the lamps' picture is older than the square or what stands in it
 var lamps_lit := false
+var lamps_out := true              # they give no light worth a shadow: their pictures can go
+## 01-02: the lamps' two pictures (16 MB, each with the depth a target always brings) are held only while lamps are lit, not
+## at noon or far from any house. They come and go with a bake's last slice, in the same picture as its new shade: no blink
+var _wide := false                 # the softened picture has its right half, the lamps'
+var _wide_next := false
 var lamps_ok := false              # the lamps' half is good to use
 var _lamp_now := false
 var wall_y0 := 0.0
@@ -185,7 +190,7 @@ func set_exact() -> void:
 	m.set_shader_parameter("exact", 1.0)
 	m.set_shader_parameter("blocks", _blk_vp.get_texture())
 	lamp_vp = SubViewport.new()
-	lamp_vp.size = Vector2i(px, px)
+	lamp_vp.size = Vector2i(2, 2)
 	lamp_vp.transparent_bg = true
 	lamp_vp.disable_3d = true
 	lamp_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
@@ -205,8 +210,8 @@ func set_exact() -> void:
 	sm.set_shader_parameter("src", lamp_vp.get_texture())
 	sm.set_shader_parameter("all4", 1.0)
 	_lamp_soft.material = sm
+	_lamp_soft.visible = false
 	soft_vp.add_child(_lamp_soft)
-	soft_vp.size = Vector2i(px * 2, px)
 	# the copy for the cross-fade keeps the sun's half only
 	var at := AtlasTexture.new()
 	at.atlas = soft_vp.get_texture()
@@ -416,7 +421,7 @@ var _hold := 0                     # frames to wait after a move before the stil
 func _process(_delta: float) -> void:
 	if _hold > 0:
 		_hold -= 1
-		RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if (mode == "live" and still_shadows and _mask_ok) else 0.0, 0.3, _old_k(), 1.0 if exact else 0.0))
+		RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if (mode == "live" and still_shadows and _mask_ok) else 0.0, 0.3, _old_k(), _half_k()))
 		return
 	# 2026-12-14 (speed round 2): a re-bake draws ONE pass per frame, top and bottom in turn, instead of both passes
 	# twice in a row (a hitch of four full caster passes every time the square moved). If something keeps changing
@@ -433,6 +438,9 @@ func _process(_delta: float) -> void:
 		_dirty = 1
 	else:
 		_dirty = 0
+	if exact and _mask_wait == 0 and (lamps_lit and not _wide or lamps_out and _wide):
+		_sun_only = true                   # the lamps went on or out: the next bake brings or drops their half
+		_mask_wait = 2
 	# still shadows: bake one frame after the buffer settles, use it the frame after that
 	var valid := false
 	if _fade < 1.0:
@@ -452,6 +460,10 @@ func _process(_delta: float) -> void:
 				_lamp_due = true
 				if exact:
 					(_slab.material as ShaderMaterial).set_shader_parameter("wall_y0", wall_y0)
+			_wide_next = exact and (lamps_lit or _wide and not lamps_out)
+			if _wide_next and not _wide:
+				lamp_vp.size = Vector2i(px, px)
+				_lamp_due = true
 			_lamp_now = exact and _lamp_due and lamps_lit
 			if _lamp_now:
 				_lamps_to_bake()
@@ -465,7 +477,12 @@ func _process(_delta: float) -> void:
 		valid = _mask_wait == 0
 	if mode == "live" and still_shadows and _mask_ok:
 		valid = true
-	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, _old_k(), 1.0 if exact else 0.0))
+	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, _old_k(), _half_k()))
+
+
+## hf_mask_on.w: 1 = the sun's shade is the left half, the lamps' the right; 2 = no lamps in it, all of it is the sun's
+func _half_k() -> float:
+	return 0.0 if not exact else 1.0 if _wide else 2.0
 
 
 func _old_k() -> float:
@@ -492,8 +509,8 @@ func _set_px(n: int) -> void:
 		if c is Control:
 			c.size = Vector2(px, px)
 	if exact:
-		lamp_vp.size = Vector2i(px, px)
-		soft_vp.size = Vector2i(px * 2, px)
+		lamp_vp.size = Vector2i(px, px) if _wide or _wide_next else Vector2i(2, 2)
+		soft_vp.size = Vector2i(px * 2 if _wide else px, px)
 		_lamp_soft.position = Vector2(px, 0)
 		(_hold_rect.texture as AtlasTexture).region = Rect2(0, 0, px, px)
 		lamps_ok = false
@@ -528,5 +545,12 @@ func _bake_slice() -> void:
 	mask_bakes += 1
 	if _lamp_now:
 		_lamp_due = false
-	lamps_ok = exact and not _lamp_due
+	if _wide != _wide_next:
+		_wide = _wide_next
+		soft_vp.size = Vector2i(px * 2 if _wide else px, px)
+		_lamp_soft.visible = _wide
+		if not _wide:
+			lamp_vp.size = Vector2i(2, 2)
+			_lamp_due = true
+	lamps_ok = _wide and not _lamp_due
 	RenderingServer.global_shader_parameter_set("hf_mask_rect", Vector4(origin.x, origin.y, extent, wall_y0 + 1000.0 if exact and wall_y0 > -900.0 else 0.0))
