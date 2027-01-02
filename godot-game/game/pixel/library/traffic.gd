@@ -49,7 +49,7 @@ func setup(m, r: Roads) -> void:
 	for e in ROUNDS:
 		var way := FollowRoad.circuit(roads, e[2], _street)
 		way.s = way.length * float(e[3])
-		if Truck.KINDS[e[1]].get("body", "") == "pickup":
+		if Truck.KINDS[e[1]]["frame"] == "pickup":
 			way.cruise = 15.0
 			way.pull = 2.4
 			way.grip = 2.6
@@ -220,7 +220,7 @@ func _round_him(r: Dictionary) -> bool:
 func show(r: Dictionary) -> void:
 	var way: FollowRoad = r["way"]
 	var t := Truck.new()
-	t.setup(main, r["kind"], way.place(), way.facing())
+	t.setup(main, r["kind"], way.place(), way.facing(), 0 if r["id"] == r["kind"] else int(hash(r["id"]) % 9973) + 1)          # (the first of a kind is the plain one, every other its own)
 	t.start()
 	main.add_child(t)
 	r["truck"] = t

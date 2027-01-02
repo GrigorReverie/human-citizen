@@ -718,6 +718,8 @@ func shot_tail(from: Vector3) -> void:
 # ------------------------------------------------------------------ the rover
 func _rover(dt: float) -> void:
 	var rv = main.get("rover")
+	if DriveVehicle.now != null:                  # (or whatever else he drives)
+		rv = DriveVehicle.now
 	if rv == null or not rv.visible:
 		for n in ["rover_idle", "rover_drive", "rover_pull", "tyres_soft", "tyres_hard", "tyres_wet", "rattle"]:
 			_bed(n, 0.0)

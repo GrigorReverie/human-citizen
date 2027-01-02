@@ -145,6 +145,55 @@ vec3 rig_paint(vec3 c) {
 	vec3 o = mix(c, min(l * 1.08 * paint_main, vec3(1.0)), k);
 	return c.r > c.b * 1.8 && c.r > 0.431 && c.g < c.r * 0.78 ? mx * paint_acc : o;
 }
+#ifdef KIT
+// 01-02 a vehicle put together from parts (library/vehicle_sprite.gd): the picture holds where paint goes, not which. Its alpha says
+// which of the three paints a dot takes (255 none, 224, 192, 160), its red how light it is there. Rust, faded paint, dents and dirt
+// are laid over it by where they are on her, the same from every side.
+uniform vec3 kit_paint[3];
+uniform vec4 kit_wear = vec4(0.0);      // rust 0..1, dirt 0..1, her own pattern, brake lights
+uniform vec3 kit_dirt = vec3(0.78, 0.58, 0.36);
+uniform vec4 kit_dent[6];               // where on her (along, up, to her right) and how deep 0..1
+uniform vec2 kit_head = vec2(1.0, 0.0); // cos, sin of her heading
+uniform float kit_wheel = 0.0;          // 1 = this sheet is wheels
+float kit_n3(vec3 a) {
+	return px_noise(a.xy + a.z * 1.7) * 0.5 + px_noise(a.zy * 1.1 + a.x * 1.3 + 11.0) * 0.5;
+}
+// pc the picture's colour, cls its paint (0 none), a the spot on her (m), facing = how much it looks up
+vec3 kit_look(vec3 pc, int cls, vec3 a, float facing) {
+	vec3 q5 = (floor(a / 0.05) + 0.5) * 0.05;
+	vec3 sd = q5 + kit_wear.z;
+	if (cls > 0) {
+		pc = kit_paint[cls - 1] * pc.r / 0.8;
+	}
+	float lum = dot(pc, vec3(0.3, 0.59, 0.11));
+	if (cls > 0) {
+		float fad = smoothstep(0.45, 0.75, kit_n3(sd * 0.9));
+		pc = mix(pc, mix(vec3(lum), pc, 0.6) * 1.1 + 0.03, fad * kit_wear.x * 0.7);
+		float foot = 1.0 - smoothstep(0.25, 0.85, a.y);
+		float rn = kit_n3(sd * 3.3) * 0.62 + kit_n3(sd * 9.0) * 0.38 + foot * 0.16 + facing * 0.03;
+		float from = mix(0.98, 0.50, kit_wear.x);
+		vec3 rc = mix(vec3(0.34, 0.19, 0.11), vec3(0.58, 0.32, 0.17), kit_n3(sd * 7.0)) * (0.55 + 0.7 * lum);
+		pc = mix(pc, pc * 0.62, smoothstep(from - 0.05, from, rn) * 0.5);
+		pc = mix(pc, rc, smoothstep(from, from + 0.05, rn) * 0.92);
+		for (int di = 0; di < 6; di++) {
+			float dw = kit_dent[di].w;
+			if (dw <= 0.0) {
+				continue;
+			}
+			float dk = 1.0 - smoothstep(0.0, 0.25 + 0.55 * dw, length((q5 - kit_dent[di].xyz) * vec3(1.0, 1.3, 1.0)));
+			if (dk <= 0.0) {
+				continue;
+			}
+			float cre = abs(px_noise(sd.xy * 6.0 + sd.zz * 3.0) - 0.5) * 2.0;
+			pc *= 1.0 - 0.42 * dk * (1.0 - smoothstep(0.0, 0.35, cre));
+			float scr = step(0.80 - 0.30 * dk * dw, px_noise(vec2(sd.y * 16.0, (sd.x + sd.z) * 2.2)));
+			pc = mix(pc, vec3(0.52, 0.53, 0.53) * (0.6 + 0.6 * lum), scr * dk * 0.75);
+		}
+	}
+	float cov = (1.0 - smoothstep(0.12, 0.18 + 1.25 * kit_wear.y, a.y + (kit_n3(sd * 2.6) - 0.5) * 0.55)) * min(1.0, kit_wear.y * 2.0) * 0.85 + smoothstep(0.55, 0.95, facing) * smoothstep(0.45, 0.75, kit_n3(sd * 2.2)) * kit_wear.y * 0.55;
+	return mix(pc, kit_dirt * (0.72 + 0.45 * lum), clamp(cov, 0.0, 0.9));
+}
+#endif
 #endif
 
 // a colour over what is bare on a picture: greys and dull metal take it, keeping their own light and dark; what has a colour of
@@ -221,6 +270,9 @@ void vertex() {
 #endif
 	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
 	nflip = flip;
+#ifdef KIT
+	nflip = flip * (1.0 + COLOR.r * 10.0);          // (how far a piece steps before the others, m: lamps and racks before the body they sit on, wheels behind it)
+#endif
 	front = length(MODEL_MATRIX[2].xyz) - 1.0;
 	axr4.w = 1.0 - step(0.01, COLOR.r);
 	half_w = front * 2.0 * vec2(COLOR.g, 1.0 - COLOR.g);
@@ -354,6 +406,9 @@ void fragment() {
 		gr -= fr * 1.9;                 // (nearer than her own picture: she never ghosts herself)
 #else
 		gr -= fr * 0.7;
+#endif
+#ifdef KIT
+		gr -= fr * (abs(nflip) - 1.0);
 #endif
 		float dz = dot(vec3(VIEW_MATRIX[0][2], VIEW_MATRIX[1][2], VIEW_MATRIX[2][2]), gr - qpos) * PROJECTION_MATRIX[2][2];      // (the camera is orthographic)
 		// (in steps of 1/65536: the depth pass and the colour pass are compiled apart and round the last bit differently, and
@@ -515,6 +570,18 @@ void fragment() {
 	}
 #endif
 #ifdef RIG
+#ifdef KIT
+	{
+		vec3 kd = wp - vec3(0.0, 0.15, 0.0) - rig_at;
+		vec3 ka = vec3(kd.x * kit_head.x - kd.z * kit_head.y, kd.y, kd.x * kit_head.y + kd.z * kit_head.x);
+		int cls = int((1.0 - texelFetch(col, ivec2(uv * vec2(textureSize(col, 0))), 0).a) * 255.0 / 32.0 + 0.5);
+		c.rgb = kit_look(c.rgb, cls, kit_wheel > 0.5 ? ka * 3.0 : ka, n.y);
+		if (kit_wheel > 0.5) {
+			c.rgb = mix(c.rgb, kit_dirt * 0.8, min(0.55, kit_wear.y * 0.6) * step(0.4, px_noise(uv * 190.0)));
+		}
+		c.a = 1.0;
+	}
+#endif
 	if (paint_on > 0.0 && rig_y0 != 0.0) {          // (the wheels stand on 0: their rims stay bare)
 		c.rgb = mix(c.rgb, rig_paint(c.rgb), paint_on);
 	}
@@ -757,6 +824,11 @@ void fragment() {
 		}
 #elif defined(RIG)
 		o = mix(o, albedo * (1.1 + 0.5 * night), gm * max(0.45 * lamp_k, smoothstep(0.15, 0.6, night) * lamp_k));      // her own lamps, in their own colours
+#ifdef KIT
+		if (c.r > c.g * 2.0) {
+			o = mix(o, vec3(1.0, 0.25, 0.16), gm * kit_wear.w);          // brake lights
+		}
+#endif
 #else
 		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm * smoothstep(0.15, 0.6, night));
 #endif

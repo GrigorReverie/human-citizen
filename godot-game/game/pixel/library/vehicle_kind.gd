@@ -40,13 +40,15 @@ const DRIVE := {
 	},
 }
 
-## what a body stands on and what it throws for a shadow: [from, to, half width, foot, top] along her
+## what a body stands on: axles along her (front first), half the track, wheel radius, nose and half width from her middle; the boxes that
+## throw her shadow ([from, to, half width, height as a share of the top]), her height, the soft patch under her; how high a knock lands;
+## where somebody stands to get in (along, to her left)
 const FRAMES := {
-	"car": {"axles": [1.28, -1.28], "track": 0.76, "wr": 0.33, "half": Vector2(2.15, 0.88), "shape": [[-2.05, 2.05, 0.82, 0.2], [-1.1, 0.55, 0.62, 0.9]], "tops": [0.9, 1.4],
+	"car": {"axles": [1.28, -1.28], "track": 0.76, "wr": 0.33, "half": Vector2(2.15, 0.88), "shape": [[-2.05, 2.05, 0.82, 0.0], [-2.05, 2.05, 0.8, 0.6], [-1.1, 0.55, 0.62, 1.0]],
 		"top": 1.45, "shade": Vector2(5.4, 2.8), "dent": 0.6, "door": Vector2(0.1, 1.25)},
-	"pickup": {"axles": [1.5, -1.5], "track": 0.78, "wr": 0.42, "half": Vector2(2.5, 1.05), "shape": [[-2.3, 2.3, 0.88, 0.3], [-0.55, 1.4, 0.8, 1.0], [-2.3, -0.7, 0.8, 0.55]], "tops": [1.15, 1.9, 1.3],
+	"pickup": {"axles": [1.5, -1.5], "track": 0.78, "wr": 0.42, "half": Vector2(2.5, 1.05), "shape": [[-2.3, 2.3, 0.88, 0.3], [-0.55, 1.4, 0.8, 1.0], [-2.3, -0.7, 0.8, 0.55]],
 		"top": 1.95, "shade": Vector2(6.0, 3.0), "dent": 0.8, "door": Vector2(0.5, 1.4)},
-	"truck": {"axles": [2.55, -1.2, -3.0], "track": 1.42, "wr": 0.86, "half": Vector2(4.35, 1.7), "shape": [[-4.1, 3.7, 1.45, 0.0], [1.3, 3.1, 1.24, 1.0], [-4.1, 0.8, 1.42, 0.85]], "tops": [1.9, 3.3, 3.4],
+	"truck": {"axles": [2.55, -1.2, -3.0], "track": 1.42, "wr": 0.86, "half": Vector2(4.35, 1.7), "shape": [[-4.1, 3.7, 1.45, 0.0], [1.3, 3.1, 1.24, 1.0], [-4.1, 0.8, 1.42, 0.85]],
 		"top": 3.4, "shade": Vector2(10.0, 4.6), "dent": 1.5, "door": Vector2(2.2, 2.0)},
 }
 
