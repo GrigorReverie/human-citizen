@@ -209,6 +209,6 @@ func _before(k: float) -> void:
 
 
 func _pick() -> void:
-	var near := BraskSprite.view_m < (40.0 if _hd else 34.0) * (1.5 if AppBuild.on() else 1.0) and Vector2(global_position.x, global_position.z).distance_to(BraskSprite.focus) < BraskSprite.view_m * 1.3 + 12.0
+	var near := BraskSprite.view_m < (40.0 if _hd else 34.0) * (1.5 if AppBuild.on() else 1.0) and Vector2(global_position.x, global_position.z).distance_to(BraskSprite.focus) < BraskSprite.view_m * (1.3 if _hd else 1.0) + 12.0
 	if near != _hd:
 		_use(near)

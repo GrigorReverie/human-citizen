@@ -3,6 +3,7 @@ extends Node3D
 ## A vehicle in the world: a truck, a pickup or a car, standing somewhere, driven along a road (Traffic: drive()) or by hand
 ## (DriveVehicle: carry()). It is put together from the kit's parts (VehicleKit), and its pictures ride in small packs, one for each
 ## sheet of parts ("veh_<sheet>"), fetched when he comes near; until they are here nothing is drawn, but it already stands in the way.
+## Out of sight she gives her pictures back (a town's vehicles together are 13 MB on a phone); her dents and dust stay with her.
 ## A new one: a line in VehicleKind.KINDS. `look` above 0 makes it one of its own (paint, rust, load, wheels); the same number, the same vehicle.
 
 const KINDS := VehicleKind.KINDS
@@ -29,6 +30,7 @@ var _spray: MultiMeshInstance3D
 var _roll := [Vector2.INF, Vector2.INF]
 var _odo := 0.0
 var _y := []                         # eased: height, pitch, roll
+var _pics := []                      # her pictures on their way in, one sheet at a time
 var care: VehicleCare                # what is worn and broken on her, once somebody has driven her: cared()
 
 
@@ -207,8 +209,19 @@ func _process(delta: float) -> void:
 		if _t > 0.0:
 			return
 		_t = 0.5
-		if VehicleSprite.here(recipe):
-			_show()
+		if _away() > 0.0 or not VehicleSprite.here(recipe):
+			return
+		var want := VehicleKit.sheets(recipe)
+		if _pics.size() < want.size():               # a sheet at a time, so nothing stutters as she comes into view
+			_t = 0.05
+			var b: String = VehicleKit.DIR + want[_pics.size()]
+			_pics.append([load(b + "_col.png"), load(b + "_nh.png")])
+			return
+		_show()
+		_pics = []
+		return
+	if (_t <= 0.0 or driven) and _away() > 25.0 and not sprite.ghost:
+		_hide()
 		return
 	if driven:
 		return
@@ -218,6 +231,23 @@ func _process(delta: float) -> void:
 	sprite.lamps = 0.0
 	sprite.pose()
 	_shadow.step(heading, body["top"], func(b, run): return BodyShadow.boxes(position, body["shape"], b, run))
+
+
+## m she is beyond where anybody could see her
+func _away() -> float:
+	return Vector2(position.x, position.z).distance_to(BraskSprite.focus) - BraskSprite.view_m * 1.5 - 18.0
+
+
+func _hide() -> void:
+	recipe["dust"] = sprite.dust
+	recipe["dirt"] = sprite.dirt
+	recipe["dents"] = sprite.dents.duplicate()
+	sprite.queue_free()
+	sprite = null
+	_shadow.blob.queue_free()
+	_shadow._sh.queue_free()
+	_shadow = null
+	_t = 0.5
 
 
 func _show() -> void:
