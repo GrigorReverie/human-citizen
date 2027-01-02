@@ -193,6 +193,8 @@ func _others(dt: float) -> void:
 		if not r["still"].call():
 			c.chance = live and _tick_spot(dt, Vector2(at.x, at.z))
 		for n in c.news:
+			if n[1] == "":                       # (a knock that broke nothing)
+				continue
 			if n[0] == "warn":
 				play.note(VehicleCare.info(n[1])["hint"])
 			else:
