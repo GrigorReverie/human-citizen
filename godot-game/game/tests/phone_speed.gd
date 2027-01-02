@@ -39,6 +39,8 @@ func _initialize():
 		o.merge({"go": only.substr(5), "zoom": "33", "t": "10"})
 	elif only.begins_with("storm"):                   # the middle of a sandstorm in the red canyon, where Grigor stood on 01-01
 		o.merge({"at": "-26300,-34700", "zoom": "40", "t": "14.5", "storm": "1", "stormt": "32" if only == "stormwall" else "90"})
+	elif only == "cave":                               # by the rigged pit in Lowhollow, the squad round him, lamps and torches on
+		o.merge({"at": "431,-60", "zoom": "18", "t": "14"})
 	else:
 		var s: Array = spots[only]
 		o.merge({"at": "%d,%d" % [s[0].x, s[0].y], "zoom": s[1], "t": s[2]})
@@ -53,6 +55,8 @@ func _process(_d):
 	var RS := RenderingServer
 	if f == 6 and o_abl != "":
 		_ablate()
+	if name_ == "cave" and f == 20:
+		_go_under()
 	if f == 5:
 		Engine.max_fps = 0
 		RS.viewport_set_measure_render_time(root.get_viewport_rid(), true)
@@ -70,6 +74,22 @@ func _process(_d):
 			main.pixel.low_size(), RS.get_rendering_info(RS.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RS.get_rendering_info(RS.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, main.hf.extent, main.hf.px])
 		quit(0)
 	return false
+
+
+func _go_under() -> void:
+	var cv = main.play.cave
+	var lip: Vector2 = cv.pit_lip()
+	main.scatter.below = true
+	cv.rigged = true
+	cv._draw_rope()
+	main.captain.position = cv._y(lip)
+	var i := 0
+	for nm in main.rover.crew:
+		var nd = main.rover.crew[nm].get("node")
+		if nd != null:
+			var q: Vector2 = lip + Vector2(0.9 + 0.8 * i, 1.0 - 0.5 * i)
+			nd.global_position = cv._y(q)
+			i += 1
 
 
 func _ablate() -> void:
