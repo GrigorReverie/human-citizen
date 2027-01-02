@@ -40,6 +40,8 @@ func _initialize():
 		o.merge({"go": only.substr(5), "zoom": "33", "t": "10"})
 	elif only.begins_with("storm"):                   # the middle of a sandstorm in the red canyon, where Grigor stood on 01-01
 		o.merge({"at": "-26300,-34700", "zoom": "40", "t": "14.5", "storm": "1", "stormt": "32" if only == "stormwall" else "90"})
+	elif only == "rainship":                           # hovering over Halden in a downpour: the ship is cut out of rain and puddles
+		o.merge({"at": "60,-10", "zoom": "40", "t": "13", "fly": "1"})
 	elif only == "drive":                              # over the land at 60 m/s while it is set out and its pictures come in
 		o.merge({"at": "1300,120", "zoom": "40", "t": "12"})
 	elif only == "cave":                               # by the rigged pit in Lowhollow, the squad round him, lamps and torches on
@@ -58,6 +60,12 @@ func _process(_d):
 	var RS := RenderingServer
 	if f == 6 and o_abl != "":
 		_ablate()
+	if name_ == "rainship" and f == 20:
+		main.ui_device_press("t_storm")
+		main.ui_device_press("t_storm=pour")
+	if name_ == "rainship" and f in range(21, 61):
+		for i in 30:
+			main.storm._process(0.1)             # (two minutes of rain: the land is soaked)
 	if name_ == "drive" and f > 20:
 		var p: Vector3 = main.captain.position + Vector3(2.0, 0.0, 0.3)
 		p.y = main.ground.height_at(p.x, p.z)
