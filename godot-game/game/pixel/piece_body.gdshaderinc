@@ -433,6 +433,11 @@ void fragment() {
 		float r = k < 4 ? 1.0 : 2.0;
 		int kk = k % 4;
 		vec2 o = vec2(kk == 0 ? r : (kk == 1 ? -r : 0.0), kk == 2 ? r : (kk == 3 ? -r : 0.0)) * nts;
+		if (stiff < 0.5) {
+			// a tall trunk: a step of the baked height is a row of its picture, so the rows over and under it count, not those
+			// beside it (the edge of the shade on it came out as a comb)
+			o = vec2(kk < 2 ? 1.0 : -1.0, kk % 2 == 0 ? r : -r) * nts;
+		}
 		vec3 nb = texture(nh, uv + o).xyz;
 		float b2 = nb.z;
 		nsum += nb.xy;
